@@ -90,7 +90,17 @@ let appState = {
   manualEdited: false,
   customPrefix: '',
   customSuffix: '',
-  emitAspectRatio: true
+  emitAspectRatio: true,
+  tagWeights: {},
+  gachaLocks: {
+    body: false,
+    hairColor: false,
+    hairStyle: false,
+    eyes: false,
+    outfit: false,
+    action: false,
+    scene: false
+  }
 };
 
 function mergeWithDefaultConfig(saved) {
@@ -213,6 +223,7 @@ function showToast(msg, type = 'success') {
   el.className = `${bg} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 transition-all duration-200 pointer-events-auto`;
   el.textContent = msg;
   container.appendChild(el);
+  if (typeof reactGuideToToast === 'function') reactGuideToToast(msg, type);
   setTimeout(() => {
     el.classList.add('opacity-0', 'translate-y-2');
     setTimeout(() => el.remove(), 200);
@@ -383,13 +394,30 @@ function buildJapaneseRecipe() {
   return groups.join(' ／ ') || '項目を選択するとここに日本語の要約が表示されます';
 }
 
-function findTag(catKey, id) {
+function findRawTag(catKey, id) {
   const cat = config.categories[catKey];
   if (!cat || !id) return '';
   const item = cat.items.find(i => i.id === id);
   if (!item) return '';
   if (appState.modelDialect === 'sdxl_nai' && item.tagSdxl) return item.tagSdxl;
   return item.tag;
+}
+
+function applyWeightFormat(rawTag, weight, dialect) {
+  if (!rawTag || !weight || weight === 1) return rawTag;
+  if (dialect === 'sdxl_nai') {
+    return `(${rawTag}:${weight})`;
+  }
+  if (weight >= 1.3) return `strongly emphasized ${rawTag}`;
+  if (weight > 1.0) return `prominently featuring ${rawTag}`;
+  return `subtle hint of ${rawTag}`;
+}
+
+function findTag(catKey, id) {
+  const raw = findRawTag(catKey, id);
+  if (!raw) return '';
+  const w = (appState.tagWeights && appState.tagWeights[`${catKey}:${id}`]) || 1;
+  return applyWeightFormat(raw, w, appState.modelDialect || 'gemini_flux');
 }
 
 let activeOutfitGenre = 'all';
@@ -1961,6 +1989,9 @@ function renderAll() {
   updateStep1OutfitUI();
   updatePatchPreviewHint();
   renderPromptOutput();
+  if (typeof renderGachaLockChips === 'function') renderGachaLockChips();
+  if (typeof renderColorBalanceBar === 'function') renderColorBalanceBar();
+  if (typeof renderEmphasisTray === 'function') renderEmphasisTray();
 }
 
 function renderPresetsModal() {
@@ -3446,3 +3477,524 @@ window.addEventListener('DOMContentLoaded', () => {
     showToast('前回の作業状態を自動復元しました');
   }
 });
+
+
+// =====================================================================
+// ver2.36 Features: Guide Character, Color Balance, Emphasis, Locked Gacha
+// =====================================================================
+
+// --- 1. Guide Character Companion ---
+const GUIDE_MOOD_LABELS = {
+  neutral: '待機中',
+  smug: '名案あり',
+  wink: 'いいね！',
+  excited: 'わくわく！',
+  curious: 'どうする？',
+  angry: '要注意',
+  shy: 'てれるな…',
+  shocked: 'おっと！',
+  worried: '確認して',
+  happy: 'ばっちり！'
+};
+const GUIDE_TIPS = [
+  { mood: 'smug', text: '色選びに迷ったら、上の「60/30/10配色バー」を見てみてね。' },
+  { mood: 'curious', text: '髪色や瞳だけ🔒ロックしてガチャを回すと、キャラの軸を保ったまま遊べるよ！' },
+  { mood: 'wink', text: '大切な要素はプレビュー内の「強調度切替」で強め(1.2)にできるよ。' },
+  { mood: 'happy', text: '作った設定は「作成記録」から髪・顔だけ／衣装だけ呼び出せるよ。' },
+  { mood: 'shy', text: 'そんなに何度もタップされると…ちょっと照れるかも。' },
+  { mood: 'neutral', text: '邪魔なときは右上の「×」で小さくたたんでおけるよ。' }
+];
+let _guideTipIdx = 0;
+
+function setGuideMood(mood, text, customLabel = '') {
+  const img = document.getElementById('guide-avatar-img');
+  const txt = document.getElementById('guide-text');
+  const lbl = document.getElementById('guide-mood-label');
+  const btn = document.getElementById('btn-guide-avatar');
+  if (!img || !txt) return;
+  const safeMood = GUIDE_MOOD_LABELS[mood] ? mood : 'neutral';
+  img.src = `./guide/${safeMood}.webp`;
+  if (text) txt.textContent = text;
+  if (lbl) lbl.textContent = customLabel || GUIDE_MOOD_LABELS[safeMood];
+  if (btn) {
+    btn.classList.remove('guide-bounce');
+    void btn.offsetWidth;
+    btn.classList.add('guide-bounce');
+  }
+}
+
+function reactGuideToToast(msg, type) {
+  if (!msg) return;
+  if (type === 'error') {
+    setGuideMood('shocked', msg);
+    return;
+  }
+  if (msg.includes('コピー')) {
+    setGuideMood('happy', 'コピーできたよ！そのままAIに貼り付けてね。');
+  } else if (msg.includes('保存')) {
+    setGuideMood('happy', '記録に残したよ。いつでも呼び出せるね！');
+  } else if (msg.includes('ガチャ')) {
+    setGuideMood('excited', '相性チェック済みで引けたよ！どうかな？');
+  } else if (msg.includes('おまかせ')) {
+    setGuideMood('excited', 'いい組み合わせになったかな？');
+  } else if (msg.includes('衝突') || msg.includes('警告')) {
+    setGuideMood('worried', msg);
+  } else if (msg.includes('復元')) {
+    setGuideMood('wink', '前回の続きから再開できるよ！');
+  }
+}
+
+(function initGuideWidget() {
+  const widget = document.getElementById('guide-widget');
+  const avatarBtn = document.getElementById('btn-guide-avatar');
+  const closeBtn = document.getElementById('btn-guide-close');
+  if (!widget || !avatarBtn || !closeBtn) return;
+
+  try {
+    if (localStorage.getItem('ai_char_guide_collapsed') === '1') {
+      widget.classList.add('guide-collapsed');
+    }
+  } catch (e) {}
+
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    widget.classList.add('guide-collapsed');
+    try { localStorage.setItem('ai_char_guide_collapsed', '1'); } catch (e) {}
+  });
+
+  avatarBtn.addEventListener('click', () => {
+    if (widget.classList.contains('guide-collapsed')) {
+      widget.classList.remove('guide-collapsed');
+      try { localStorage.setItem('ai_char_guide_collapsed', '0'); } catch (e) {}
+      setGuideMood('wink', 'おかえり！また一緒に作ろうね。');
+      return;
+    }
+    const conflicts = typeof getActiveConflicts === 'function' ? getActiveConflicts() : [];
+    if (conflicts.length > 0) {
+      setGuideMood('angry', `今「相性の衝突」が${conflicts.length}件あるみたい。プレビュー欄で解消できるよ！`);
+      return;
+    }
+    const tip = GUIDE_TIPS[_guideTipIdx % GUIDE_TIPS.length];
+    _guideTipIdx += 1;
+    setGuideMood(tip.mood, tip.text);
+  });
+})();
+
+// --- 2. Color Balance Bar (60% / 30% / 10%) ---
+const COLOR_HEX_MAP = {
+  // Hair colors
+  hc1: '#D8DEE9', hc2: '#E9C46A', hc3: '#2B2D42', hc4: '#5E4B8B',
+  hc7: '#7F5539', hc8: '#B53838', hc9: '#31569A', hc10: '#72B6E8',
+  hc11: '#3A7D5C', hc12: '#F2A2B8', hc13: '#F4F6FA', hc5: '#7B6CF6', hc6: '#4A5568',
+  // Eye colors
+  ec1: '#C92A2A', ec2: '#2B6CB0', ec3: '#D69E2E', ec4: '#2F855A',
+  ec5: '#6B46C1', ec6: '#CBD5E1', ec7: '#EC6FA4', ec8: '#2D2A2E',
+  ec9: '#38BDF8', ec10: '#DD6B20',
+  // Outfit colors
+  oc_charcoal: '#36393F', oc_ivory: '#F5EFE6', oc_espresso: '#4A3525', oc_olive: '#556B2F',
+  oc_navy: '#1B365D', oc_burgundy: '#6E1E2A', oc_pastel_pink: '#F4C2C2', oc_dusty_pink: '#C08081',
+  oc_powder_blue: '#9BB7D4', oc_lavender: '#B4A7D6', oc_sage: '#8FA89B', oc_antique_gold: '#C5A059',
+  // Theme palettes [main, sub, accent]
+  cpal1: ['#F8FAFC', '#1E3A8A', '#D4AF37'],
+  cpal2: ['#1F2937', '#CBD5E1', '#3B82F6'],
+  cpal3: ['#9B2C2C', '#5C4033', '#FFF5E1'],
+  cpal4: ['#22543D', '#D6C7B2', '#D4AF37'],
+  cpal5: ['#F7B2C4', '#9BD1F2', '#FFFFFF'],
+  cpal6: ['#1A1A2E', '#8B1E3F', '#6B46C1'],
+  cpal7: ['#111827', '#06B6D4', '#F43F5E'],
+  cpal8: ['#E8B4B8', '#8FA6CB', '#F5EFE6'],
+  cpal9: ['#B8A9D9', '#9DB8A5', '#FFFFFF'],
+};
+
+function hexToHsl(hex) {
+  const clean = (hex || '#64748b').replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (max === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+  }
+  return { h: h * 360, s, l };
+}
+
+function diagnoseHarmony(mainHex, subHex, accHex) {
+  const m = hexToHsl(mainHex);
+  const s = hexToHsl(subHex);
+  const a = hexToHsl(accHex);
+  const lumSpread = Math.max(m.l, s.l, a.l) - Math.min(m.l, s.l, a.l);
+  const hueDiff = Math.min(Math.abs(m.h - a.h), 360 - Math.abs(m.h - a.h));
+  if (m.s < 0.14 || s.s < 0.14) return { text: '無彩色×差し色で王道バランス', cls: 'bg-indigo-100 text-indigo-800' };
+  if (lumSpread > 0.42 && hueDiff > 90) return { text: '明暗差◎ 主役がくっきり映える配色', cls: 'bg-emerald-100 text-emerald-800' };
+  if (hueDiff <= 45) return { text: '同系色で統一感のある上品な配色', cls: 'bg-sky-100 text-sky-800' };
+  if (lumSpread < 0.2) return { text: '明度が近め・差し色を明るくすると◎', cls: 'bg-amber-100 text-amber-800' };
+  return { text: 'バランスの良い調和配色', cls: 'bg-emerald-50 text-emerald-800' };
+}
+
+function renderColorBalanceBar() {
+  const segMain = document.getElementById('cb-seg-main');
+  const segSub = document.getElementById('cb-seg-sub');
+  const segAcc = document.getElementById('cb-seg-accent');
+  const legend = document.getElementById('color-balance-legend');
+  const badge = document.getElementById('color-harmony-badge');
+  if (!segMain || !segSub || !segAcc || !legend) return;
+
+  const pal = COLOR_HEX_MAP[appState.colorPalette];
+  // Main 60%
+  let mainHex = '#334155', mainLabel = '未選択';
+  if (appState.hexMainEnabled && appState.hexMainColor) {
+    mainHex = appState.hexMainColor;
+    mainLabel = appState.hexMainTarget?.trim() || 'HEXメイン';
+  } else if (appState.outfitColor && COLOR_HEX_MAP[appState.outfitColor]) {
+    mainHex = COLOR_HEX_MAP[appState.outfitColor];
+    mainLabel = findLabel('outfitColor', appState.outfitColor) || '衣装色';
+  } else if (Array.isArray(pal)) {
+    mainHex = pal[0];
+    mainLabel = 'パレット主色';
+  }
+  // Sub 30%
+  let subHex = '#64748b', subLabel = '未選択';
+  if (appState.hairColor && COLOR_HEX_MAP[appState.hairColor]) {
+    subHex = COLOR_HEX_MAP[appState.hairColor];
+    subLabel = findLabel('hairColor', appState.hairColor) || '髪色';
+  } else if (Array.isArray(pal)) {
+    subHex = pal[1];
+    subLabel = 'パレット補助';
+  }
+  // Accent 10%
+  let accHex = '#E08A2B', accLabel = '未選択';
+  if (appState.hexAccentEnabled && appState.hexAccentColor) {
+    accHex = appState.hexAccentColor;
+    accLabel = appState.hexAccentTarget?.trim() || 'HEX差し色';
+  } else if ((appState.eyeColor || []).length > 0 && COLOR_HEX_MAP[appState.eyeColor[0]]) {
+    accHex = COLOR_HEX_MAP[appState.eyeColor[0]];
+    accLabel = findLabel('eyeColor', appState.eyeColor[0]) || '瞳色';
+  } else if (Array.isArray(pal)) {
+    accHex = pal[2];
+    accLabel = 'パレット差し';
+  }
+
+  segMain.style.backgroundColor = mainHex;
+  segSub.style.backgroundColor = subHex;
+  segAcc.style.backgroundColor = accHex;
+
+  if (badge) {
+    const hasAny = mainLabel !== '未選択' || subLabel !== '未選択' || accLabel !== '未選択';
+    if (!hasAny) {
+      badge.textContent = '色を選ぶと診断します';
+      badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+    } else {
+      const diag = diagnoseHarmony(mainHex, subHex, accHex);
+      badge.textContent = diag.text;
+      badge.className = `text-[10px] font-semibold px-2 py-0.5 rounded-full ${diag.cls}`;
+    }
+  }
+
+  legend.innerHTML = [
+    { role: '60% 主色', hex: mainHex, label: mainLabel },
+    { role: '30% 補助', hex: subHex, label: subLabel },
+    { role: '10% 差し', hex: accHex, label: accLabel },
+  ].map(x => `
+    <div class="flex items-center gap-1 min-w-0 bg-slate-50 px-1.5 py-1 rounded-md border border-slate-100">
+      <span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background-color:${x.hex}"></span>
+      <span class="truncate"><b class="text-slate-700">${x.role}</b> ${escapeHtml(x.label)}</span>
+    </div>
+  `).join('');
+}
+
+// --- 3. Emphasis / Weight Toggle Tray ---
+const WEIGHT_CYCLE = [1, 1.2, 1.35, 0.85];
+const WEIGHT_TARGET_CATS = [
+  ['style', 'style'], ['hairColor', 'hairColor'], ['hairLength', 'hairLength'],
+  ['hairBangs', 'hairBangs'], ['hairArrange', 'hairArrange'], ['hairTexture', 'hairTexture'],
+  ['eyes', 'eyes'], ['eyeColor', 'eyeColor'], ['charTraits', 'charTraits'],
+  ['expression', 'expression'], ['pose', 'pose'], ['outfit', 'outfit'],
+  ['outfitColor', 'outfitColor'], ['heldItem', 'heldItem'], ['background', 'background'],
+  ['lighting', 'lighting'], ['effect', 'effect'], ['foreground', 'foreground']
+];
+
+function renderEmphasisTray() {
+  const container = document.getElementById('emphasis-chips-container');
+  const badge = document.getElementById('emphasis-active-badge');
+  const resetBtn = document.getElementById('btn-reset-weights');
+  const hint = document.getElementById('emphasis-format-hint');
+  if (!container) return;
+  if (!appState.tagWeights) appState.tagWeights = {};
+
+  const dialect = appState.modelDialect || 'gemini_flux';
+  if (hint) {
+    hint.textContent = dialect === 'sdxl_nai'
+      ? '現在の出力形式: SDXL / NAI → (tag:1.2) の数値ウェイト形式'
+      : '現在の出力形式: 自然文強調 → prominently / strongly emphasized / subtle 形式';
+  }
+
+  const selectedEntries = [];
+  WEIGHT_TARGET_CATS.forEach(([catKey, stateKey]) => {
+    const val = appState[stateKey];
+    const ids = Array.isArray(val) ? val : (val ? [val] : []);
+    ids.forEach(id => {
+      const label = findLabel(catKey, id);
+      if (!label) return;
+      const key = `${catKey}:${id}`;
+      const w = appState.tagWeights[key] || 1;
+      selectedEntries.push({ key, label, weight: w });
+    });
+  });
+
+  const activeCount = selectedEntries.filter(e => e.weight !== 1).length;
+  if (badge) {
+    badge.textContent = activeCount > 0 ? `${activeCount}件 強調中` : '通常のみ';
+    badge.className = activeCount > 0
+      ? 'text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500 text-white font-bold'
+      : 'text-[10px] px-1.5 py-0.5 rounded-full bg-white border border-amber-200 text-amber-800';
+  }
+  if (resetBtn) resetBtn.classList.toggle('hidden', activeCount === 0);
+
+  container.innerHTML = '';
+  if (selectedEntries.length === 0) {
+    container.innerHTML = '<span class="text-[11px] text-slate-400">パーツを選択するとここに表示されます</span>';
+    return;
+  }
+
+  selectedEntries.forEach(entry => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    let cls = 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50';
+    let tag = '';
+    if (entry.weight === 1.2) {
+      cls = 'bg-amber-100 border-amber-400 text-amber-950 font-bold';
+      tag = ' ▲1.2';
+    } else if (entry.weight === 1.35) {
+      cls = 'bg-rose-100 border-rose-500 text-rose-950 font-bold';
+      tag = ' ▲▲1.35';
+    } else if (entry.weight === 0.85) {
+      cls = 'bg-sky-100 border-sky-400 text-sky-900 font-semibold';
+      tag = ' ▼0.85';
+    }
+    btn.className = `px-2 py-1 rounded-lg border text-[11px] transition-colors ${cls}`;
+    btn.textContent = `${entry.label}${tag}`;
+    btn.addEventListener('click', () => {
+      const idx = WEIGHT_CYCLE.indexOf(entry.weight);
+      const next = WEIGHT_CYCLE[(idx + 1) % WEIGHT_CYCLE.length];
+      if (next === 1) delete appState.tagWeights[entry.key];
+      else appState.tagWeights[entry.key] = next;
+      appState.manualEdited = false;
+      renderEmphasisTray();
+      renderPromptOutput();
+      scheduleDraftSave();
+      if (next > 1) setGuideMood('smug', `「${entry.label}」を強め(${next})にしたよ！`);
+      else if (next < 1) setGuideMood('neutral', `「${entry.label}」を控えめ(${next})にしたよ。`);
+    });
+    container.appendChild(btn);
+  });
+}
+
+const btnResetWeights = document.getElementById('btn-reset-weights');
+if (btnResetWeights) {
+  btnResetWeights.addEventListener('click', () => {
+    appState.tagWeights = {};
+    appState.manualEdited = false;
+    renderEmphasisTray();
+    renderPromptOutput();
+    scheduleDraftSave();
+    setGuideMood('happy', '強調度をすべて通常(1.0)に戻したよ！');
+  });
+}
+
+// --- 4. Locked Compatible Character Gacha ---
+const GACHA_AXES = [
+  { key: 'body', label: '性別・体格' },
+  { key: 'hairColor', label: '髪色' },
+  { key: 'hairStyle', label: '髪型' },
+  { key: 'eyes', label: '瞳' },
+  { key: 'outfit', label: '衣装・配色' },
+  { key: 'action', label: '表情・ポーズ' },
+  { key: 'scene', label: '背景・光' },
+];
+
+// Curated harmonious color trios: [hairColor, eyeColor, outfitColor, colorPalette]
+const HARMONY_SETS = [
+  { hair: 'hc9', eye: 'ec2', outfit: 'oc_navy', palette: 'cpal1' },
+  { hair: 'hc1', eye: 'ec5', outfit: 'oc_charcoal', palette: 'cpal2' },
+  { hair: 'hc2', eye: 'ec4', outfit: 'oc_ivory', palette: 'cpal4' },
+  { hair: 'hc3', eye: 'ec1', outfit: 'oc_burgundy', palette: 'cpal6' },
+  { hair: 'hc7', eye: 'ec3', outfit: 'oc_espresso', palette: 'cpal3' },
+  { hair: 'hc12', eye: 'ec9', outfit: 'oc_pastel_pink', palette: 'cpal5' },
+  { hair: 'hc13', eye: 'ec9', outfit: 'oc_powder_blue', palette: 'cpal8' },
+  { hair: 'hc4', eye: 'ec3', outfit: 'oc_lavender', palette: 'cpal9' },
+  { hair: 'hc11', eye: 'ec3', outfit: 'oc_sage', palette: 'cpal4' },
+  { hair: 'hc8', eye: 'ec3', outfit: 'oc_charcoal', palette: 'cpal3' },
+  { hair: 'hc10', eye: 'ec5', outfit: 'oc_powder_blue', palette: 'cpal7' },
+];
+
+let _gachaUndoSnap = null;
+
+function renderGachaLockChips() {
+  const wrap = document.getElementById('gacha-lock-chips');
+  if (!wrap) return;
+  if (!appState.gachaLocks) {
+    appState.gachaLocks = { body: false, hairColor: false, hairStyle: false, eyes: false, outfit: false, action: false, scene: false };
+  }
+  wrap.innerHTML = '';
+  GACHA_AXES.forEach(ax => {
+    const locked = !!appState.gachaLocks[ax.key];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = locked
+      ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-white border border-amber-600 shadow-sm transition-all'
+      : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 transition-all';
+    btn.textContent = `${locked ? '🔒' : '🔓'} ${ax.label}`;
+    btn.addEventListener('click', () => {
+      appState.gachaLocks[ax.key] = !locked;
+      renderGachaLockChips();
+      scheduleDraftSave();
+      setGuideMood(
+        appState.gachaLocks[ax.key] ? 'smug' : 'neutral',
+        appState.gachaLocks[ax.key] ? `「${ax.label}」をロックしたよ！` : `「${ax.label}」のロックを外したよ。`
+      );
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+function pickCompatibleId(catKey, excludeIds = []) {
+  const items = (config.categories[catKey]?.items || []).filter(item => {
+    if (!appState.extendedMode && item.extendedOnly) return false;
+    if (excludeIds.includes(item.id)) return false;
+    return !getConflictReason(catKey, item.id);
+  });
+  if (items.length === 0) return pickRandomItem(catKey);
+  return items[Math.floor(Math.random() * items.length)].id;
+}
+
+function runLockedCompatibleGacha() {
+  _gachaUndoSnap = JSON.parse(JSON.stringify(appState));
+  const undoBtn = document.getElementById('btn-gacha-undo');
+  if (undoBtn) undoBtn.classList.remove('hidden');
+
+  const locks = appState.gachaLocks || {};
+  const changedLabels = [];
+  const harmony = HARMONY_SETS[Math.floor(Math.random() * HARMONY_SETS.length)];
+
+  if (!locks.body) {
+    appState.gender = pickCompatibleId('gender');
+    appState.ageGroup = pickCompatibleId('ageGroup');
+    appState.bodyType = pickCompatibleId('bodyType');
+    if (appState.gender === 'gd1') {
+      appState.facialHair = '';
+    }
+    changedLabels.push('性別・体格');
+  }
+
+  if (!locks.hairColor) {
+    appState.hairColor = harmony.hair;
+    changedLabels.push('髪色');
+  }
+
+  if (!locks.hairStyle) {
+    appState.hairLength = pickCompatibleId('hairLength');
+    appState.hairBangs = pickCompatibleId('hairBangs');
+    appState.hairArrange = Math.random() < 0.55 ? [pickCompatibleId('hairArrange')].filter(Boolean) : [];
+    appState.hairTexture = [pickCompatibleId('hairTexture')].filter(Boolean);
+    changedLabels.push('髪型');
+  }
+
+  if (!locks.eyes) {
+    appState.eyes = [pickCompatibleId('eyes')].filter(Boolean);
+    appState.eyeColor = [harmony.eye];
+    changedLabels.push('瞳');
+  }
+
+  if (!locks.outfit) {
+    appState.outfit = pickCompatibleId('outfit');
+    appState.outfitColor = harmony.outfit;
+    appState.colorPalette = harmony.palette;
+    changedLabels.push('衣装・配色');
+  }
+
+  if (!locks.action) {
+    appState.expression = pickCompatibleId('expression');
+    appState.pose = [pickCompatibleId('pose')].filter(Boolean);
+    appState.gaze = pickCompatibleId('gaze');
+    appState.heldItem = Math.random() < 0.45 ? [pickCompatibleId('heldItem')].filter(Boolean) : [];
+    changedLabels.push('表情・ポーズ');
+  }
+
+  if (!locks.scene) {
+    appState.whiteBg = false;
+    const bgId = pickCompatibleId('background');
+    appState.background = bgId;
+    const bgItem = (config.categories.background?.items || []).find(i => i.id === bgId);
+    const matched = bgItem && bgItem.genre && STANDARD_BG_GENRE_MAP && STANDARD_BG_GENRE_MAP[bgItem.genre];
+    if (matched && matched.lighting) {
+      appState.lighting = matched.lighting.slice();
+      appState.foreground = matched.foreground || '';
+    } else {
+      appState.lighting = [pickCompatibleId('lighting')].filter(Boolean);
+      appState.foreground = Math.random() < 0.45 ? pickCompatibleId('foreground') : '';
+    }
+    appState.effect = Math.random() < 0.55 ? [pickCompatibleId('effect')].filter(Boolean) : [];
+    changedLabels.push('背景・光');
+  }
+
+  // Final conflict-scrubbing pass on unlocked axes
+  const remaining = getActiveConflicts();
+  let fixedCount = 0;
+  remaining.forEach(c => {
+    const isLockedCat =
+      (locks.eyes && ['eyes','eyeColor','eyePupil','eyelashShape','eyelashColor'].includes(c.catKey)) ||
+      (locks.outfit && ['outfit','outfitColor','colorPalette'].includes(c.catKey)) ||
+      (locks.scene && ['background','lighting','effect','foreground'].includes(c.catKey));
+    if (isLockedCat) return;
+    if (Array.isArray(appState[c.catKey])) {
+      appState[c.catKey] = appState[c.catKey].filter(id => id !== c.itemId);
+    } else if (appState[c.catKey] === c.itemId) {
+      appState[c.catKey] = '';
+    }
+    fixedCount += 1;
+  });
+
+  appState.manualEdited = false;
+  renderAll();
+
+  const note = document.getElementById('gacha-result-note');
+  if (note) {
+    note.classList.remove('hidden');
+    if (changedLabels.length === 0) {
+      note.textContent = 'すべてロック中です！外したい項目をタップしてから回してね。';
+    } else {
+      note.textContent = `変更: ${changedLabels.join('・')} ／ 相性チェックOK${fixedCount > 0 ? `（衝突${fixedCount}件を自動調整）` : '（衝突ゼロ）'}`;
+    }
+  }
+  showToast(changedLabels.length === 0 ? 'ロックが全てONです' : 'ロック付きガチャを回しました！');
+}
+
+const btnRunGacha = document.getElementById('btn-run-locked-gacha');
+if (btnRunGacha) btnRunGacha.addEventListener('click', runLockedCompatibleGacha);
+
+const btnGachaUnlockAll = document.getElementById('btn-gacha-unlock-all');
+if (btnGachaUnlockAll) {
+  btnGachaUnlockAll.addEventListener('click', () => {
+    GACHA_AXES.forEach(ax => { appState.gachaLocks[ax.key] = false; });
+    renderGachaLockChips();
+    scheduleDraftSave();
+    setGuideMood('wink', 'ロックを全部解除したよ！思いっきり回せるね。');
+  });
+}
+
+const btnGachaUndo = document.getElementById('btn-gacha-undo');
+if (btnGachaUndo) {
+  btnGachaUndo.addEventListener('click', () => {
+    if (!_gachaUndoSnap) return;
+    appState = _gachaUndoSnap;
+    _gachaUndoSnap = null;
+    btnGachaUndo.classList.add('hidden');
+    renderAll();
+    setGuideMood('neutral', 'ガチャ前の設定に戻したよ。');
+  });
+}
