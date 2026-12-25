@@ -128,15 +128,49 @@
           </div>
         </div>
         <div id="global-search-results" class="hidden mt-2.5 pt-2.5 border-t border-slate-100 space-y-2 max-h-60 overflow-y-auto custom-scrollbar"></div>
+        <!-- Live Color Balance Bar (60 / 30 / 10) -->
+        <div id="color-balance-widget" class="mt-2.5 pt-2.5 border-t border-slate-100 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span class="font-bold text-slate-700 flex items-center gap-1">
+              <span>🎨 配色バランス（60 / 30 / 10）</span>
+            </span>
+            <span id="color-harmony-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">色を選ぶと診断します</span>
+          </div>
+          <div id="color-balance-bar" class="h-3.5 w-full rounded-full overflow-hidden flex border border-slate-200/90 shadow-inner bg-slate-100">
+            <div id="cb-seg-main" style="width: 60%; background-color: #1B365D;" class="h-full transition-all duration-300" title="主色 60%"></div>
+            <div id="cb-seg-sub" style="width: 30%; background-color: #64748b;" class="h-full transition-all duration-300" title="補助色 30%"></div>
+            <div id="cb-seg-accent" style="width: 10%; background-color: #E08A2B;" class="h-full transition-all duration-300" title="差し色 10%"></div>
+          </div>
+          <div id="color-balance-legend" class="grid grid-cols-3 gap-1.5 text-[10px] text-slate-600"></div>
+        </div>
       </div>
 
       <!-- Creative Helpers: 1-Axis Random Spin & Mood Scene Packs -->
-      <details id="creative-tools-panel" class="bg-white rounded-2xl border border-indigo-200/80 px-4 py-2.5 shadow-sm">
+      <details id="creative-tools-panel" open class="bg-white rounded-2xl border border-indigo-200/80 px-4 py-3 shadow-sm">
         <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-indigo-900">
           <span>✨ 発想サポート（1軸ランダム回転・ムード変換シーンパック）</span>
           <span class="text-[10px] font-normal text-indigo-500">キャラ固定のまま展開</span>
         </summary>
         <div class="pt-2.5 mt-2 border-t border-indigo-100 space-y-2.5">
+          <!-- Locked Compatible Character Gacha -->
+          <div class="p-3 rounded-xl bg-gradient-to-br from-indigo-50/90 via-white to-sky-50/80 border border-indigo-200/80 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-indigo-950">🔒 ロック付きキャラガチャ</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">相性自動チェック</span>
+              </div>
+              <button type="button" id="btn-gacha-unlock-all" class="text-[10px] text-slate-500 hover:text-indigo-700 underline">ロック全解除</button>
+            </div>
+            <div id="gacha-lock-chips" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-run-locked-gacha" class="flex-1 min-w-[180px] py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5">
+                <span>🎲 ロック以外をおまかせガチャ</span>
+              </button>
+              <button type="button" id="btn-gacha-undo" class="hidden py-2 px-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition-colors">↩ 戻す</button>
+            </div>
+            <div id="gacha-result-note" class="hidden text-[11px] text-indigo-900 bg-white/90 border border-indigo-100 rounded-lg px-2.5 py-1.5 leading-relaxed"></div>
+          </div>
+
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold text-slate-600 mr-1">1軸ランダム回転:</span>
             <button type="button" id="btn-spin-outfit" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-semibold transition-colors">🎲 衣装だけ</button>
@@ -757,6 +791,22 @@
         <!-- Visual Color Breakdown -->
         <div id="prompt-visual-preview" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs leading-relaxed flex flex-wrap gap-1 max-h-40 overflow-y-auto custom-scrollbar"></div>
 
+        <!-- Tag Emphasis / Weight Tray -->
+        <details id="emphasis-tray-details" class="rounded-xl border border-amber-200/80 bg-amber-50/40 px-3 py-2 text-xs">
+          <summary class="cursor-pointer select-none font-semibold text-amber-950 flex items-center justify-between gap-2">
+            <span>⚖️ 強調度（ウェイト）切替</span>
+            <span id="emphasis-active-badge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-white border border-amber-200 text-amber-800">通常のみ</span>
+          </summary>
+          <div class="pt-2 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-amber-900">
+              <span>タグをタップで <b>通常 → 強(1.2) → 超強(1.35) → 弱(0.85)</b> に切替</span>
+              <button type="button" id="btn-reset-weights" class="hidden px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 font-semibold">すべて通常に戻す</button>
+            </div>
+            <div id="emphasis-format-hint" class="text-[10px] text-slate-600"></div>
+            <div id="emphasis-chips-container" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scrollbar"></div>
+          </div>
+        </details>
+
         <!-- Editable Prompt Box -->
         <div>
           <div class="flex items-center justify-between mb-1">
@@ -1085,6 +1135,22 @@
 
       <div id="records-list" class="p-5 overflow-y-auto custom-scrollbar flex-1 space-y-3"></div>
     </div>
+  </div>
+
+  <!-- Floating Guide Character Widget -->
+  <div id="guide-widget" class="guide-widget" aria-live="polite">
+    <div id="guide-bubble" class="guide-bubble">
+      <button type="button" id="btn-guide-close" class="guide-close-btn" title="たたむ" aria-label="ガイドをたたむ">×</button>
+      <div class="text-[10px] font-bold text-indigo-700 mb-0.5 flex items-center gap-1">
+        <span>ガイド</span>
+        <span id="guide-mood-label" class="font-normal text-slate-400">待機中</span>
+      </div>
+      <p id="guide-text" class="text-[11px] sm:text-xs text-slate-700 leading-snug">一緒にキャラを作ろうね。私をタップするとヒントも話すよ！</p>
+    </div>
+    <button type="button" id="btn-guide-avatar" class="guide-avatar-btn" title="タップしてヒントを見る" aria-label="ガイドキャラ">
+      <img id="guide-avatar-img" src="./guide/neutral.webp" alt="ガイドキャラ" class="w-full h-full object-cover" />
+      <span id="guide-avatar-dot" class="guide-avatar-dot"></span>
+    </button>
   </div>
 
   <script type="module" src="./src/app.js"></script>
