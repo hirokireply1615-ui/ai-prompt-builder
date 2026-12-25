@@ -1,1 +1,16 @@
-{"name":"ai-char-prompt-builder","version":"2.35.0","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build","build:single":"vite build --mode single --outDir dist-single","preview":"vite preview"}}
+{
+  "name": "ai-char-prompt-builder",
+  "version": "2.35.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode single --outDir dist-single",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.1.0"
+  }
+}
