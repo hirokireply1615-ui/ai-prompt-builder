@@ -4326,3 +4326,29 @@ if (btnShareBackup) {
     showToast(`共有非対応のため ${filename} を保存しました`);
   });
 }
+
+// --- ver2.38 Beginner Quick-Start Button Bindings ---
+const btnQsGacha = document.getElementById('btn-quickstart-gacha');
+if (btnQsGacha) {
+  btnQsGacha.addEventListener('click', () => {
+    if (typeof runLockedCompatibleGacha === 'function') runLockedCompatibleGacha();
+  });
+}
+const btnQsPresets = document.getElementById('btn-quickstart-presets');
+if (btnQsPresets) {
+  btnQsPresets.addEventListener('click', () => {
+    const b = document.getElementById('btn-open-presets');
+    if (b) b.click();
+  });
+}
+const btnQsTools = document.getElementById('btn-quickstart-tools');
+if (btnQsTools) {
+  btnQsTools.addEventListener('click', () => {
+    const hub = document.getElementById('tools-hub-details');
+    if (hub) {
+      hub.open = true;
+      hub.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (typeof setGuideMood === 'function') setGuideMood('smug', '検索や配色バー、ガチャ、季節フィルターがここにあるよ！');
+    }
+  });
+}
