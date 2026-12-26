@@ -3505,7 +3505,7 @@ const GUIDE_MOOD_LABELS = {
 const GUIDE_TIPS = [
   { mood: 'smug', text: '色選びに迷ったら、上の「60/30/10配色バー」を見てみてね。' },
   { mood: 'curious', text: '髪色や瞳だけ🔒ロックしてガチャを回すと、キャラの軸を保ったまま遊べるよ！' },
-  { mood: 'wink', text: '大切な要素はプレビュー内の「強調度切替」で強め(1.2)にできるよ。' },
+  { mood: 'wink', text: '大切な要素はプロンプト欄の「強調度切替」で強め(1.2)にできるよ。' },
   { mood: 'happy', text: '作った設定は「作成記録」から髪・顔だけ／衣装だけ呼び出せるよ。' },
   { mood: 'shy', text: 'そんなに何度もタップされると…ちょっと照れるかも。' },
   { mood: 'neutral', text: '邪魔なときは右上の「×」で小さくたたんでおけるよ。' }
@@ -3577,7 +3577,7 @@ function reactGuideToToast(msg, type) {
     }
     const conflicts = typeof getActiveConflicts === 'function' ? getActiveConflicts() : [];
     if (conflicts.length > 0) {
-      setGuideMood('angry', `今「相性の衝突」が${conflicts.length}件あるみたい。プレビュー欄で解消できるよ！`);
+      setGuideMood('angry', `今「相性の衝突」が${conflicts.length}件あるみたい。プロンプト欄で解消できるよ！`);
       return;
     }
     const tip = GUIDE_TIPS[_guideTipIdx % GUIDE_TIPS.length];
@@ -4352,3 +4352,139 @@ if (btnQsTools) {
     }
   });
 }
+
+// =====================================================================
+// ver2.39: Simple 2-Question Start Screen Controller
+// =====================================================================
+(function initStartScreen() {
+  const startScreen = document.getElementById('start-screen');
+  const builderShell = document.getElementById('builder-shell');
+  const modelBtns = document.querySelectorAll('.start-model-btn');
+  const stepBtns = document.querySelectorAll('.start-step-btn');
+  const extToggle = document.getElementById('start-extended-toggle');
+  const extNote = document.getElementById('start-extended-note');
+  const btnResume = document.getElementById('btn-start-resume');
+  const btnStartGacha = document.getElementById('btn-start-gacha');
+  const btnStartPresets = document.getElementById('btn-start-presets');
+  const btnBackToStart = document.getElementById('btn-back-to-start');
+
+  if (!startScreen || !builderShell) return;
+
+  function syncStartScreenUI() {
+    const extOn = Boolean(appState.extendedMode);
+    if (extToggle) extToggle.checked = extOn;
+    if (extNote) extNote.classList.toggle('hidden', !extOn);
+
+    const curModel = appState.modelDialect || 'gemini_flux';
+    modelBtns.forEach(btn => {
+      const m = btn.dataset.startModel;
+      const disabled = extOn && m !== 'sdxl_nai';
+      const active = m === curModel;
+      btn.disabled = disabled;
+      if (disabled) {
+        btn.className = 'start-model-btn text-left p-3 rounded-xl border border-slate-200 bg-slate-100 opacity-50 cursor-not-allowed transition-all';
+      } else if (active) {
+        btn.className = 'start-model-btn text-left p-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/60 transition-all';
+      } else {
+        btn.className = 'start-model-btn text-left p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-all';
+      }
+    });
+
+    if (btnResume) {
+      let hasDraft = false;
+      try { hasDraft = Boolean(localStorage.getItem(DRAFT_STORAGE_KEY)); } catch (e) {}
+      btnResume.classList.toggle('hidden', !hasDraft);
+    }
+  }
+
+  function enterBuilder(targetStep, runGachaAfter = false) {
+    startScreen.classList.add('hidden');
+    builderShell.classList.remove('hidden');
+    builderShell.classList.add('flex');
+    document.body.classList.remove('start-active');
+
+    if (targetStep >= 1 && targetStep <= 3) {
+      appState.step = targetStep;
+      updateStepUI();
+    }
+    renderAll();
+    if (runGachaAfter && typeof runLockedCompatibleGacha === 'function') {
+      runLockedCompatibleGacha();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function returnToStart() {
+    syncStartScreenUI();
+    builderShell.classList.add('hidden');
+    builderShell.classList.remove('flex');
+    startScreen.classList.remove('hidden');
+    document.body.classList.add('start-active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  modelBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.startModel;
+      if (appState.extendedMode && m !== 'sdxl_nai') return;
+      appState.modelDialect = m;
+      const sel = document.getElementById('select-model-dialect');
+      if (sel) sel.value = m;
+      appState.manualEdited = false;
+      syncStartScreenUI();
+      renderAll();
+      scheduleDraftSave();
+    });
+  });
+
+  if (extToggle) {
+    extToggle.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      const mainExt = document.getElementById('chk-extended-mode');
+      if (mainExt) {
+        mainExt.checked = checked;
+        mainExt.dispatchEvent(new Event('change'));
+      } else {
+        appState.extendedMode = checked;
+        if (checked) appState.modelDialect = 'sdxl_nai';
+      }
+      syncStartScreenUI();
+    });
+  }
+
+  stepBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const s = Number(btn.dataset.startStep) || 1;
+      enterBuilder(s, false);
+    });
+  });
+
+  if (btnStartGacha) {
+    btnStartGacha.addEventListener('click', () => {
+      enterBuilder(1, true);
+    });
+  }
+
+  if (btnResume) {
+    btnResume.addEventListener('click', () => {
+      enterBuilder(appState.step || 1, false);
+    });
+  }
+
+  if (btnStartPresets) {
+    btnStartPresets.addEventListener('click', () => {
+      enterBuilder(1, false);
+      const b = document.getElementById('btn-open-presets');
+      if (b) b.click();
+    });
+  }
+
+  if (btnBackToStart) {
+    btnBackToStart.addEventListener('click', returnToStart);
+  }
+
+  // Sync after DOMContentLoaded draft load
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(syncStartScreenUI, 0);
+  });
+})();
