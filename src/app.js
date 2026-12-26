@@ -431,7 +431,7 @@ const COMPATIBILITY_CONFLICTS = [
   {
     when: (s) => (s.pose || []).some(id => ['ps1', 'ps2', 'ps3', 'ps4', 'ps8', 'ps13', 'ps15', 'ps19', 'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps39', 'ps42'].includes(id)),
     targetCat: 'heldItem',
-    targetIds: ['hi1', 'hi2', 'hi3', 'hi4', 'hi5', 'hi6', 'hi7', 'hi8', 'hi9'],
+    targetIds: ['hi1', 'hi2', 'hi3', 'hi4', 'hi5', 'hi6', 'hi7', 'hi8', 'hi9', 'hi12', 'hi13', 'hi14', 'hi15', 'hi16', 'hi17', 'hi18', 'hi19', 'hi20', 'hi21', 'hi22', 'hi23', 'hi24', 'hi25', 'hi26', 'hi27', 'hi28', 'hi29', 'hi30'],
     reason: '両手や片手を使うポーズに別の持ち物を重ねると、腕が3本になる破綻（例：楽器を弾きながら剣を持つ等）が起きやすいです'
   },
   {
@@ -3964,7 +3964,11 @@ function runLockedCompatibleGacha() {
     if (pickedPose === 'ps6' || pickedPose === 'ps7' || pickedPose === 'ps41') {
       appState.heldItem = [pickedPose === 'ps6' ? 'hi1' : 'hi2'];
     } else if (HAND_BUSY_POSES.has(pickedPose)) {
-      appState.heldItem = [];
+      // Hands-free wearable / companion props stay safe even on two-handed poses!
+      const HANDS_FREE_PROPS = ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'];
+      appState.heldItem = Math.random() < 0.35
+        ? [HANDS_FREE_PROPS[Math.floor(Math.random() * HANDS_FREE_PROPS.length)]]
+        : [];
     } else {
       appState.heldItem = Math.random() < 0.4 ? [pickCompatibleId('heldItem')].filter(Boolean) : [];
     }
