@@ -3360,13 +3360,19 @@ const searchResultsEl = document.getElementById('global-search-results');
 
 function renderGlobalSearchResults() {
   if (!searchInput || !searchResultsEl) return;
-  const q = searchInput.value.trim().toLowerCase();
-  if (searchClearBtn) searchClearBtn.classList.toggle('hidden', !q);
-  if (!q) {
+  const rawQ = searchInput.value.trim().toLowerCase();
+  if (searchClearBtn) searchClearBtn.classList.toggle('hidden', !rawQ);
+  if (!rawQ) {
     searchResultsEl.classList.add('hidden');
     searchResultsEl.innerHTML = '';
     return;
   }
+
+  // Split by half/full-width space, comma, Japanese comma, or middle dot
+  const terms = Array.from(new Set(
+    rawQ.split(/[\s　,、・]+/).map(t => t.trim()).filter(Boolean)
+  ));
+
   const matches = [];
   Object.entries(config.categories || {}).forEach(([catKey, cat]) => {
     const stateKey = CAT_TO_STATE_KEY[catKey];
@@ -3374,25 +3380,34 @@ function renderGlobalSearchResults() {
     cat.items.forEach(item => {
       if (!appState.extendedMode && item.extendedOnly) return;
       const hay = `${item.label || ''} ${item.tag || ''} ${cat.name || ''}`.toLowerCase();
-      if (hay.includes(q)) {
-        matches.push({ catKey, catName: cat.name || catKey, stateKey, isRadio: !cat.multi, item });
+      const hitTerms = terms.filter(t => hay.includes(t));
+      if (hitTerms.length > 0) {
+        const labelLower = (item.label || '').toLowerCase();
+        const score = hitTerms.length * 10 + hitTerms.filter(t => labelLower.includes(t)).length * 5;
+        matches.push({ catKey, catName: cat.name || catKey, stateKey, isRadio: !cat.multi, item, score });
       }
     });
   });
+
+  matches.sort((a, b) => b.score - a.score);
+
   searchResultsEl.classList.remove('hidden');
   searchResultsEl.innerHTML = '';
   if (matches.length === 0) {
     searchResultsEl.innerHTML = '<div class="text-xs text-slate-400 py-2 text-center">該当するパーツが見つかりませんでした</div>';
     return;
   }
+
   const header = document.createElement('div');
   header.className = 'text-[11px] font-semibold text-slate-500';
-  header.textContent = `見つかったパーツ: ${matches.length}件（タップで選択/解除）`;
+  const modeHint = terms.length > 1 ? `（${terms.length}語いずれかに一致）` : '';
+  header.textContent = `見つかったパーツ: ${matches.length}件${modeHint}・タップで連続選択/解除できます`;
   searchResultsEl.appendChild(header);
 
   const wrap = document.createElement('div');
   wrap.className = 'flex flex-wrap gap-1.5';
-  matches.slice(0, 60).forEach(m => {
+  const maxShow = terms.length > 1 ? 80 : 60;
+  matches.slice(0, maxShow).forEach(m => {
     const curVal = appState[m.stateKey];
     const isSelected = Array.isArray(curVal) ? curVal.includes(m.item.id) : curVal === m.item.id;
     const btn = document.createElement('button');
@@ -3400,7 +3415,12 @@ function renderGlobalSearchResults() {
     btn.className = isSelected
       ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white border border-indigo-600 transition-colors'
       : 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-50 hover:bg-indigo-50 text-slate-700 border border-slate-200 transition-colors';
-    btn.innerHTML = `<span>${escapeHtml(m.item.label)}</span> <span class="text-[10px] opacity-75">(${escapeHtml(m.catName.replace(/（.*?）/g, ''))})</span>`;
+    const catShort = m.catName.replace(/（.*?）/g, '');
+    const kindMark = m.isRadio ? '' : '＋';
+    btn.innerHTML = `${isSelected ? '✓ ' : ''}<span>${escapeHtml(m.item.label)}</span> <span class="text-[10px] opacity-75">(${escapeHtml(catShort)}${kindMark})</span>`;
+    btn.title = m.isRadio
+      ? `${catShort}: 同カテゴリ内は1つだけ選択（入れ替え）`
+      : `${catShort}: 同じカテゴリ内で複数選択OK`;
     btn.addEventListener('click', () => {
       applyCategorySelection(m.catKey, m.stateKey, m.item, m.isRadio);
       appState.manualEdited = false;
@@ -3412,7 +3432,6 @@ function renderGlobalSearchResults() {
   });
   searchResultsEl.appendChild(wrap);
 }
-
 if (searchInput) {
   searchInput.addEventListener('input', renderGlobalSearchResults);
 }
