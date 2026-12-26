@@ -2020,6 +2020,7 @@ function renderAll() {
   if (typeof renderColorBalanceBar === 'function') renderColorBalanceBar();
   if (typeof renderEmphasisTray === 'function') renderEmphasisTray();
   if (typeof updateDetailCountBadges === 'function') updateDetailCountBadges();
+  if (typeof updateBlockSummaries === 'function') updateBlockSummaries();
 }
 
 function renderPresetsModal() {
@@ -4991,16 +4992,123 @@ function updateDetailCountBadges() {
   setBadgeCount('outfit-custom-count', countSelectedValues(['outfitColorPattern', 'colorPalette', 'outfitParts', 'outfitBottom', 'outfitGear', 'outfitMaterial']));
 }
 
+// =====================================================================
+// ver2.45: Initial Collapsed Block Cards + Live Summaries
+// =====================================================================
+function setBlockExpanded(bNum, expanded) {
+  const body = document.getElementById(`block-body-${bNum}`);
+  const btn = document.querySelector(`[data-block-toggle="${bNum}"]`);
+  if (!body || !btn) return;
+  body.classList.toggle('hidden', !expanded);
+  btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  const lbl = btn.querySelector('.block-toggle-label');
+  if (lbl) lbl.textContent = expanded ? '閉じる ▲' : '開く ▼';
+}
+
+document.querySelectorAll('[data-block-toggle]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const bNum = btn.dataset.blockToggle;
+    const body = document.getElementById(`block-body-${bNum}`);
+    if (!body) return;
+    setBlockExpanded(bNum, body.classList.contains('hidden'));
+  });
+});
+
+function summarizeBlockKeys(items) {
+  const labels = [];
+  items.forEach(([cat, val]) => {
+    if (Array.isArray(val)) {
+      val.forEach(id => {
+        const l = findLabel(cat, id);
+        if (l) labels.push(l);
+      });
+    } else if (val) {
+      const l = findLabel(cat, val);
+      if (l) labels.push(l);
+    }
+  });
+  return labels;
+}
+
+function setBlockSummaryText(bNum, labels, extraCount = 0) {
+  const el = document.getElementById(`block-summary-${bNum}`);
+  if (!el) return;
+  const total = labels.length + extraCount;
+  if (total === 0) {
+    el.textContent = '未選択';
+    el.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+    return;
+  }
+  const preview = labels.slice(0, 2).join('・');
+  const suffix = total > 2 ? ` ほか${total - 2}件` : '';
+  el.textContent = preview ? `${preview}${suffix}` : `${total}件設定中`;
+  el.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800';
+}
+
+function updateBlockSummaries() {
+  const b1 = summarizeBlockKeys([
+    ['style', appState.style], ['deliverable', appState.deliverable],
+    ['linework', appState.linework], ['shadingBoundary', appState.shadingBoundary],
+    ['proportion', appState.proportion], ['finishing', appState.finishing]
+  ]);
+  setBlockSummaryText(1, b1, appState.styleExtra?.trim() ? 1 : 0);
+
+  const b2 = summarizeBlockKeys([
+    ['sheetMode', appState.sheetMode], ['composition', appState.composition],
+    ['lens', appState.lens], ['negativeSpace', appState.negativeSpace],
+    ['aspectRatio', appState.aspectRatio]
+  ]);
+  setBlockSummaryText(2, b2, appState.compExtra?.trim() ? 1 : 0);
+
+  const b3 = summarizeBlockKeys([
+    ['gender', appState.gender], ['hairColor', appState.hairColor],
+    ['hairLength', appState.hairLength], ['hairBangs', appState.hairBangs],
+    ['hairArrange', appState.hairArrange], ['hairTexture', appState.hairTexture],
+    ['eyes', appState.eyes], ['eyeColor', appState.eyeColor],
+    ['eyebrowShape', appState.eyebrowShape], ['mouthMakeup', appState.mouthMakeup],
+    ['ageGroup', appState.ageGroup], ['bodyType', appState.bodyType],
+    ['skinTone', appState.skinTone], ['charTraits', appState.charTraits]
+  ]);
+  setBlockSummaryText(3, b3, appState.charExtra?.trim() ? 1 : 0);
+
+  const b4 = summarizeBlockKeys([
+    ['expression', appState.expression], ['pose', appState.pose],
+    ['outfit', appState.outfit], ['outfitColor', appState.outfitColor],
+    ['heldItem', appState.heldItem], ['gaze', appState.gaze],
+    ['motionCue', appState.motionCue]
+  ]);
+  setBlockSummaryText(4, b4, appState.actionExtra?.trim() ? 1 : 0);
+
+  if (appState.whiteBg) {
+    const el5 = document.getElementById('block-summary-5');
+    if (el5) {
+      el5.textContent = '白背景（切り抜き用）';
+      el5.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+    }
+  } else {
+    const b5 = summarizeBlockKeys([
+      ['background', appState.background], ['lighting', appState.lighting],
+      ['effect', appState.effect], ['foreground', appState.foreground]
+    ]);
+    setBlockSummaryText(5, b5, (appState.bgExtra?.trim() ? 1 : 0) + (appState.atmosphereFilter ? 1 : 0));
+  }
+}
+
 const btnToggleAllDetails = document.getElementById('btn-toggle-all-details');
 if (btnToggleAllDetails) {
   btnToggleAllDetails.addEventListener('click', () => {
-    const details = Array.from(document.querySelectorAll('#block-1 details, #block-2 details, #block-3 details, #block-4 details, #block-5 details'))
-      .filter(el => el.offsetParent !== null); // Only visible blocks in current step
-    const allOpen = details.length > 0 && details.every(d => d.open);
-    details.forEach(d => { d.open = !allOpen; });
-    btnToggleAllDetails.textContent = allOpen ? '詳細をすべて開く' : '詳細をすべて閉じる';
+    const visibleBodies = [1, 2, 3, 4, 5]
+      .filter(n => {
+        const sec = document.getElementById(`block-${n}`);
+        return sec && sec.offsetParent !== null;
+      })
+      .map(n => ({ n, body: document.getElementById(`block-body-${n}`) }))
+      .filter(x => x.body);
+    const allOpen = visibleBodies.length > 0 && visibleBodies.every(x => !x.body.classList.contains('hidden'));
+    visibleBodies.forEach(x => setBlockExpanded(x.n, !allOpen));
+    btnToggleAllDetails.textContent = allOpen ? 'すべて開く' : 'すべて閉じる';
     if (typeof setGuideMood === 'function') {
-      setGuideMood(allOpen ? 'neutral' : 'smug', allOpen ? 'スッキリ折りたたんだよ！' : '詳細を全部開いたよ。じっくり調整できるね。');
+      setGuideMood(allOpen ? 'neutral' : 'smug', allOpen ? 'スッキリたたんだよ！' : 'このステップの項目を開いたよ。高度な設定はまだ閉じてあるよ。');
     }
   });
 }
