@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.41';
+export const APP_VERSION = 'ver2.42';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -741,7 +741,30 @@ export const DEFAULT_CONFIG = {
         { id: 'hi8', label: 'ランタン・灯り', tag: 'holding a glowing lantern' },
         { id: 'hi9', label: '花束', tag: 'holding a floral bouquet' },
         { id: 'hi10', label: 'ショルダーバッグ', tag: 'wearing a leather shoulder bag' },
-        { id: 'hi11', label: '旅の荷物（革鞄・マント）', tag: 'a worn leather travel bag and folded cloak' }
+        { id: 'hi11', label: '旅の荷物（革鞄・マント）', tag: 'a worn leather travel bag and folded cloak' },
+        { id: 'hi12', label: '弓・アロー', tag: 'holding a recurve wooden bow and arrow' },
+        { id: 'hi13', label: '盾・バックラー', tag: 'holding a small round metal shield' },
+        { id: 'hi14', label: '薬瓶・ポーション', tag: 'holding a glowing glass potion bottle' },
+        { id: 'hi15', label: '巻物・古地図', tag: 'holding an unrolled parchment map scroll' },
+        { id: 'hi16', label: '水晶玉', tag: 'holding a glowing crystal orb' },
+        { id: 'hi17', label: 'コーヒー・タンブラー', tag: 'holding a takeaway coffee cup' },
+        { id: 'hi18', label: 'クレープ・スイーツ', tag: 'holding a sweet crepe wrapped in paper' },
+        { id: 'hi19', label: 'おにぎり・軽食', tag: 'holding a triangular rice ball onigiri' },
+        { id: 'hi20', label: '団子・和菓子', tag: 'holding a skewer of three-color dango' },
+        { id: 'hi21', label: '瓶ソーダ・ドリンク', tag: 'holding a chilled glass soda bottle' },
+        { id: 'hi22', label: '一眼・フィルムカメラ', tag: 'holding a vintage film camera' },
+        { id: 'hi23', label: 'スケッチブック＆鉛筆', tag: 'holding a sketchbook and pencil' },
+        { id: 'hi24', label: 'アコギ・ギター', tag: 'holding an acoustic guitar' },
+        { id: 'hi25', label: 'バイオリン', tag: 'holding a wooden violin and bow' },
+        { id: 'hi26', label: '扇子', tag: 'holding a Japanese folding fan' },
+        { id: 'hi27', label: 'うちわ', tag: 'holding a Japanese round uchiwa fan' },
+        { id: 'hi28', label: '提灯・紙灯籠', tag: 'holding a softly glowing Japanese paper lantern' },
+        { id: 'hi29', label: 'お守り・絵馬', tag: 'holding a traditional Japanese lucky charm omamori' },
+        { id: 'hi30', label: '懐中時計', tag: 'holding an antique brass pocket watch' },
+        { id: 'hi31', label: 'リュックサック（装着）', tag: 'wearing a canvas backpack' },
+        { id: 'hi32', label: 'ヘッドホン首掛け（装着）', tag: 'wearing headphones casually around the neck' },
+        { id: 'hi33', label: '肩乗りの小鳥（相棒）', tag: 'a tiny cute bird perched calmly on the shoulder' },
+        { id: 'hi34', label: '浮遊する精霊・使い魔', tag: 'a tiny glowing floating spirit hovering near the shoulder' }
       ]
     },
     colorPalette: {
