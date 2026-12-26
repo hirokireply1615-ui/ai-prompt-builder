@@ -91,6 +91,7 @@ let appState = {
   customPrefix: '',
   customSuffix: '',
   emitAspectRatio: true,
+  atmosphereFilter: '',
   tagWeights: {},
   gachaLocks: {
     body: false,
@@ -1185,6 +1186,10 @@ function buildPromptBlocks() {
       b5Parts.push('cel-shaded crisp character sharply layered over a soft matte painted environment');
     }
   }
+  if (appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter]) {
+    const af = ATMOSPHERE_FILTERS[appState.atmosphereFilter];
+    b5Parts.push(dialect === 'sdxl_nai' ? af.sdxl : af.natural);
+  }
   if (appState.bgExtra.trim()) b5Parts.push(appState.bgExtra.trim());
 
   const resultBlocks = [];
@@ -1990,6 +1995,7 @@ function renderAll() {
   updatePatchPreviewHint();
   renderPromptOutput();
   if (typeof renderGachaLockChips === 'function') renderGachaLockChips();
+  if (typeof renderAtmosphereChips === 'function') renderAtmosphereChips();
   if (typeof renderColorBalanceBar === 'function') renderColorBalanceBar();
   if (typeof renderEmphasisTray === 'function') renderEmphasisTray();
 }
@@ -3996,5 +4002,327 @@ if (btnGachaUndo) {
     btnGachaUndo.classList.add('hidden');
     renderAll();
     setGuideMood('neutral', 'ガチャ前の設定に戻したよ。');
+  });
+}
+
+
+// =====================================================================
+// ver2.37 Features: Atmosphere Filter, Reverse Import, Share Backup
+// =====================================================================
+
+// --- 1. Season / Time-of-Day One-Tap Filter ---
+const ATMOSPHERE_FILTERS = {
+  spring_morning: {
+    label: '🌸 春・朝',
+    natural: 'crisp spring morning atmosphere, drifting cherry blossom petals, soft pastel sunlight',
+    sdxl: 'spring, morning, soft sunlight, cherry blossoms, pastel atmosphere'
+  },
+  summer_noon: {
+    label: '☀️ 夏・真昼',
+    natural: 'bright summer midday sky, high crisp sunlight, fluffy cumulonimbus clouds, vivid cool shadows',
+    sdxl: 'summer, midday, bright sunlight, blue sky, cumulonimbus clouds, high contrast shadows'
+  },
+  autumn_dusk: {
+    label: '🍁 秋・夕暮れ',
+    natural: 'warm autumn golden hour dusk, floating amber maple leaves, long nostalgic shadows',
+    sdxl: 'autumn, sunset, golden hour, falling maple leaves, warm lighting, long shadows'
+  },
+  winter_snow_night: {
+    label: '❄️ 冬・雪夜',
+    natural: 'serene winter snowy night, gently falling snowflakes, cool blue moonlight, faint frosted breath',
+    sdxl: 'winter, night, snowing, blue lighting, cold atmosphere, moonlight'
+  },
+  after_rain: {
+    label: '🌈 雨上がり',
+    natural: 'fresh after-rain atmosphere, glistening wet surfaces, sparkling puddles, soft diffused sky light',
+    sdxl: 'after rain, wet ground, reflections, puddles, clear diffused light, fresh air'
+  },
+  dawn_mist: {
+    label: '🌅 薄明・夜明け',
+    natural: 'quiet dawn twilight, pale pink and indigo horizon, thin drifting morning mist',
+    sdxl: 'dawn, twilight, morning mist, gradient sky, soft rim light'
+  },
+  moonlit_night: {
+    label: '🌙 深夜・月光',
+    natural: 'deep midnight serenity, silver moonlight highlighting contours, faint twinkling stars',
+    sdxl: 'night, moonlight, starry sky, dark blue lighting, rim light'
+  },
+  neon_midnight: {
+    label: '🌃 ネオン深夜',
+    natural: 'late night urban neon atmosphere, vibrant cyan and magenta reflections on edges',
+    sdxl: 'night, cyberpunk, neon lights, cyan and magenta rim light, dark moody sky'
+  }
+};
+
+function renderAtmosphereChips() {
+  const wrap = document.getElementById('atmosphere-filter-chips');
+  const clearBtn = document.getElementById('btn-clear-atmosphere');
+  if (!wrap) return;
+  const active = appState.atmosphereFilter || '';
+  if (clearBtn) clearBtn.classList.toggle('hidden', !active);
+  wrap.innerHTML = '';
+
+  Object.entries(ATMOSPHERE_FILTERS).forEach(([id, info]) => {
+    const isSel = active === id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = isSel
+      ? 'shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-sky-600 text-white border border-sky-700 shadow-sm transition-all'
+      : 'shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-white hover:bg-sky-100 text-sky-900 border border-sky-200 transition-all';
+    btn.textContent = info.label;
+    btn.addEventListener('click', () => {
+      appState.atmosphereFilter = isSel ? '' : id;
+      appState.manualEdited = false;
+      renderAtmosphereChips();
+      renderPromptOutput();
+      scheduleDraftSave();
+      if (isSel) {
+        if (typeof setGuideMood === 'function') setGuideMood('neutral', '季節・時間帯フィルターを外したよ。');
+      } else if (appState.whiteBg) {
+        if (typeof setGuideMood === 'function') setGuideMood('curious', `${info.label}にしたよ！「白背景」をOFFにすると背景にもしっかり映るよ。`);
+      } else {
+        if (typeof setGuideMood === 'function') setGuideMood('wink', `${info.label}の空気に切り替えたよ！`);
+      }
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+const btnClearAtmo = document.getElementById('btn-clear-atmosphere');
+if (btnClearAtmo) {
+  btnClearAtmo.addEventListener('click', () => {
+    appState.atmosphereFilter = '';
+    appState.manualEdited = false;
+    renderAtmosphereChips();
+    renderPromptOutput();
+    scheduleDraftSave();
+    if (typeof setGuideMood === 'function') setGuideMood('neutral', '季節・時間帯フィルターを解除したよ。');
+  });
+}
+
+// --- 2. Reverse Prompt Import (English prompt -> chips + weights + leftovers) ---
+let _reverseUndoSnap = null;
+
+function splitPromptSmart(raw) {
+  const parts = [];
+  let cur = '';
+  let depth = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '(' || ch === '[') depth += 1;
+    else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
+    if ((ch === ',' || ch === '\n') && depth === 0) {
+      const s = cur.trim();
+      if (s) parts.push(s);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
+function parseWeightedToken(token) {
+  const s = token.trim();
+  // Match (some tag:1.2) or (some tag)
+  const m = s.match(/^\((.+?)(?::\s*([0-9.]+))?\)$/);
+  if (m) {
+    const w = m[2] ? parseFloat(m[2]) : 1.1;
+    return { text: m[1].trim(), weight: Number.isFinite(w) ? w : 1 };
+  }
+  // Match natural emphasis prefixes generated by this app
+  if (/^strongly emphasized\s+/i.test(s)) {
+    return { text: s.replace(/^strongly emphasized\s+/i, '').trim(), weight: 1.35 };
+  }
+  if (/^prominently featuring\s+/i.test(s)) {
+    return { text: s.replace(/^prominently featuring\s+/i, '').trim(), weight: 1.2 };
+  }
+  if (/^subtle hint of\s+/i.test(s)) {
+    return { text: s.replace(/^subtle hint of\s+/i, '').trim(), weight: 0.85 };
+  }
+  return { text: s, weight: 1 };
+}
+
+function snapWeight(w) {
+  if (!w || Math.abs(w - 1) < 0.05) return 1;
+  if (w >= 1.3) return 1.35;
+  if (w > 1.0) return 1.2;
+  return 0.85;
+}
+
+function runReversePromptImport() {
+  const inp = document.getElementById('input-reverse-prompt');
+  const resBox = document.getElementById('reverse-import-result');
+  const undoBtn = document.getElementById('btn-reverse-undo');
+  if (!inp || !resBox) return;
+  const raw = inp.value.trim();
+  if (!raw) {
+    showToast('解析する英語プロンプトを貼り付けてください', 'error');
+    return;
+  }
+
+  _reverseUndoSnap = JSON.parse(JSON.stringify(appState));
+  if (undoBtn) undoBtn.classList.remove('hidden');
+
+  // Build candidate phrase index sorted longest-first
+  const candidates = [];
+  Object.entries(config.categories || {}).forEach(([catKey, cat]) => {
+    const stateKey = CAT_TO_STATE_KEY[catKey];
+    if (!stateKey || !cat || !Array.isArray(cat.items)) return;
+    cat.items.forEach(item => {
+      if (!appState.extendedMode && item.extendedOnly) return;
+      [item.tag, item.tagSdxl].forEach(t => {
+        if (!t || !t.trim()) return;
+        const norm = t.toLowerCase().trim();
+        candidates.push({ catKey, stateKey, isRadio: !cat.multi, item, norm });
+      });
+    });
+  });
+  candidates.sort((a, b) => b.norm.length - a.norm.length);
+
+  const tokens = splitPromptSmart(raw);
+  const matchedLabels = [];
+  const unmatched = [];
+  let weightCount = 0;
+  if (!appState.tagWeights) appState.tagWeights = {};
+
+  tokens.forEach(tok => {
+    const parsed = parseWeightedToken(tok);
+    const normTok = parsed.text.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!normTok) return;
+    // Skip MJ aspect ratio directly if it matches known ar values
+    if (/^--ar\s+9:16$/i.test(normTok)) { appState.aspectRatio = 'ar_portrait'; matchedLabels.push('縦長(9:16)'); return; }
+    if (/^--ar\s+1:1$/i.test(normTok)) { appState.aspectRatio = 'ar_square'; matchedLabels.push('正方形(1:1)'); return; }
+    if (/^--ar\s+16:9$/i.test(normTok)) { appState.aspectRatio = 'ar_landscape'; matchedLabels.push('横長(16:9)'); return; }
+
+    let hit = candidates.find(c => c.norm === normTok)
+      || candidates.find(c => c.norm.length >= 6 && (normTok.includes(c.norm) || (normTok.length >= 6 && c.norm.includes(normTok))));
+
+    if (hit) {
+      if (hit.isRadio) {
+        appState[hit.stateKey] = hit.item.id;
+      } else {
+        if (!Array.isArray(appState[hit.stateKey])) appState[hit.stateKey] = [];
+        if (!appState[hit.stateKey].includes(hit.item.id)) {
+          appState[hit.stateKey].push(hit.item.id);
+        }
+      }
+      const snapped = snapWeight(parsed.weight);
+      if (snapped !== 1) {
+        appState.tagWeights[`${hit.catKey}:${hit.item.id}`] = snapped;
+        weightCount += 1;
+      }
+      if (!matchedLabels.includes(hit.item.label)) matchedLabels.push(hit.item.label);
+    } else {
+      unmatched.push(tok.trim());
+    }
+  });
+
+  if (unmatched.length > 0) {
+    const existing = (appState.customSuffix || '').trim();
+    appState.customSuffix = existing ? `${existing}, ${unmatched.join(', ')}` : unmatched.join(', ');
+    const inpSuf = document.getElementById('input-custom-suffix');
+    if (inpSuf) inpSuf.value = appState.customSuffix;
+  }
+
+  appState.manualEdited = false;
+  renderAll();
+  scheduleDraftSave();
+
+  resBox.classList.remove('hidden');
+  resBox.innerHTML = `<b>解析完了！</b> 一致チップ: <b>${matchedLabels.length}件</b> / 重み復元: <b>${weightCount}件</b> / 自由追記へ移動: <b>${unmatched.length}件</b>`
+    + (matchedLabels.length ? `<div class="mt-1 text-[10px] text-teal-800">ONにした項目: ${escapeHtml(matchedLabels.slice(0, 12).join('・'))}${matchedLabels.length > 12 ? '…' : ''}</div>` : '');
+
+  if (typeof setGuideMood === 'function') {
+    setGuideMood(
+      matchedLabels.length > 0 ? 'excited' : 'curious',
+      matchedLabels.length > 0
+        ? `${matchedLabels.length}件のチップを自動でONにしたよ！残りは自由追記に入れたよ。`
+        : '一致するチップが見つからなかったから、自由追記欄へそのまま入れたよ！'
+    );
+  }
+}
+
+const btnRunReverse = document.getElementById('btn-run-reverse-import');
+if (btnRunReverse) btnRunReverse.addEventListener('click', runReversePromptImport);
+
+const btnReverseUndo = document.getElementById('btn-reverse-undo');
+if (btnReverseUndo) {
+  btnReverseUndo.addEventListener('click', () => {
+    if (!_reverseUndoSnap) return;
+    appState = _reverseUndoSnap;
+    _reverseUndoSnap = null;
+    btnReverseUndo.classList.add('hidden');
+    const inpSuf = document.getElementById('input-custom-suffix');
+    if (inpSuf) inpSuf.value = appState.customSuffix || '';
+    renderAll();
+    scheduleDraftSave();
+    if (typeof setGuideMood === 'function') setGuideMood('neutral', '取り込み前の状態に戻したよ。');
+  });
+}
+
+const btnReverseClear = document.getElementById('btn-reverse-clear');
+if (btnReverseClear) {
+  btnReverseClear.addEventListener('click', () => {
+    const inp = document.getElementById('input-reverse-prompt');
+    const resBox = document.getElementById('reverse-import-result');
+    if (inp) inp.value = '';
+    if (resBox) resBox.classList.add('hidden');
+  });
+}
+
+// --- 3. One-Tap Share Backup for Saved Records JSON ---
+const btnShareBackup = document.getElementById('btn-records-share-backup');
+if (btnShareBackup) {
+  btnShareBackup.addEventListener('click', async () => {
+    if (!Array.isArray(savedRecords) || savedRecords.length === 0) {
+      showToast('バックアップする作成記録がまだありません', 'error');
+      return;
+    }
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const filename = `ai-char-records-${ymd}.json`;
+    const jsonText = JSON.stringify({
+      version: APP_VERSION,
+      exportedAt: now.toISOString(),
+      count: savedRecords.length,
+      records: savedRecords
+    }, null, 2);
+
+    try {
+      const file = new File([jsonText], filename, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `作成記録バックアップ (${savedRecords.length}件)`,
+          text: 'AIキャラ制作プロンプトビルダーの作成記録バックアップJSONです。'
+        });
+        showToast('バックアップを共有しました！');
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({
+          title: `作成記録バックアップ (${savedRecords.length}件)`,
+          text: jsonText
+        });
+        showToast('バックアップテキストを共有しました！');
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+
+    // Fallback: download JSON file directly
+    const blob = new Blob([jsonText], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`共有非対応のため ${filename} を保存しました`);
   });
 }
