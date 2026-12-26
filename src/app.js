@@ -1712,18 +1712,31 @@ function updateStep1OutfitUI() {
   const mode = appState.step1OutfitMode || 'fixed';
   document.querySelectorAll('input[name="step1_outfit_mode"]').forEach(r => {
     r.checked = (r.value === mode);
+    const card = r.closest('.step1-outfit-card');
+    if (card) {
+      if (r.checked) {
+        card.className = 'step1-outfit-card flex items-start gap-2 p-2.5 rounded-xl border-2 border-indigo-500 bg-indigo-50/70 cursor-pointer select-none transition-colors';
+      } else {
+        card.className = 'step1-outfit-card flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white cursor-pointer select-none transition-colors';
+      }
+    }
   });
   const infoBox = document.getElementById('step1-outfit-selected-info');
   const labelEl = document.getElementById('step1-outfit-label');
   if (infoBox && labelEl) {
     infoBox.classList.toggle('hidden', mode !== 'selected');
     const found = (config.categories.outfit?.items || []).find(i => i.id === appState.outfit);
-    labelEl.textContent = found
-      ? `現在選択中の衣装: ${found.label}`
-      : '現在選択中の衣装: 未選択（未選択時は固定服を使用）';
+    const hasCustom = Boolean(found || (appState.outfitParts && appState.outfitParts.length));
+    if (hasCustom) {
+      const oLabel = found ? found.label : 'カスタム衣装パーツ';
+      labelEl.textContent = `現在の衣装: ${oLabel}`;
+      infoBox.className = 'flex flex-wrap items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-xl border bg-indigo-50 border-indigo-200 text-indigo-900 transition-colors';
+    } else {
+      labelEl.textContent = '⚠ 衣装がまだ未選択です（いまは固定服で出力中）';
+      infoBox.className = 'flex flex-wrap items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-xl border bg-amber-50 border-amber-300 text-amber-900 transition-colors';
+    }
   }
 }
-
 function buildPatchPromptData() {
   const targets = Array.from(document.querySelectorAll('.chk-patch-target:checked')).map(el => el.value);
   const note = (document.getElementById('input-patch-note')?.value || '').trim();
@@ -2576,8 +2589,12 @@ document.querySelectorAll('input[name="step1_outfit_mode"]').forEach(radio => {
 document.getElementById('btn-jump-step2-outfit').addEventListener('click', () => {
   appState.step = 2;
   renderAll();
-  const b4 = document.getElementById('block-4');
-  if (b4) b4.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (typeof setBlockExpanded === 'function') setBlockExpanded(4, true);
+  setTimeout(() => {
+    const outfitEl = document.getElementById('chips-outfit') || document.getElementById('block-4');
+    if (outfitEl) outfitEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 60);
+  if (typeof setGuideMood === 'function') setGuideMood('wink', '衣装を選んだら Step① に戻ってもそのまま反映されるよ！');
 });
 
 document.querySelectorAll('.chk-patch-target').forEach(chk => {
@@ -5081,6 +5098,10 @@ function updateBlockSummaries() {
 
   if (appState.step === 1) {
     const b2s1 = summarizeBlockKeys([['sheetMode', appState.sheetMode]]);
+    const modeTag = (appState.step1OutfitMode === 'selected')
+      ? (appState.outfit ? `衣装: ${findLabel('outfit', appState.outfit) || '選択済'}` : '衣装: 未選択')
+      : '固定服';
+    b2s1.push(modeTag);
     setBlockSummaryText(2, b2s1, 0);
   } else {
     const b2 = summarizeBlockKeys([
