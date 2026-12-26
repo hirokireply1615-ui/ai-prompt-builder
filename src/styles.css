@@ -235,3 +235,8 @@ body {
     pointer-events: none;
   }
 }
+
+/* Hide floating guide while on simple Start Screen */
+body.start-active .guide-widget {
+  display: none !important;
+}
