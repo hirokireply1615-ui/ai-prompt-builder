@@ -468,6 +468,29 @@
         <div id="step1-sheet-modes" class="mb-3 pb-3 border-b border-slate-100">
           <div class="text-xs font-medium text-slate-600 mb-2">シート形式（ステップ①専用）</div>
           <div id="chips-sheet-mode" class="flex flex-wrap gap-2"></div>
+          <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
+            <div class="text-xs font-bold text-slate-700">立ち絵・設定画の服装どうする？</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="step1-outfit-card flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white cursor-pointer select-none transition-colors">
+                <input type="radio" name="step1_outfit_mode" value="fixed" class="w-3.5 h-3.5 mt-0.5 accent-indigo-600 shrink-0" checked />
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-800">A. シンプル固定服</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">白シャツ＋紺ジャケット（あとで着せ替えたい人向け）</div>
+                </div>
+              </label>
+              <label class="step1-outfit-card flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white cursor-pointer select-none transition-colors">
+                <input type="radio" name="step1_outfit_mode" value="selected" class="w-3.5 h-3.5 mt-0.5 accent-indigo-600 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-800">B. 選んだ衣装を着せる</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">立ち絵・設定画をお気に入りの服でそのまま作る</div>
+                </div>
+              </label>
+            </div>
+            <div id="step1-outfit-selected-info" class="hidden flex flex-wrap items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-xl border transition-colors">
+              <span id="step1-outfit-label" class="font-medium">現在選択中の衣装: 未選択（固定服で出力中）</span>
+              <button type="button" id="btn-jump-step2-outfit" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors">衣装を選ぶ →</button>
+            </div>
+          </div>
         </div>
 
         <div id="block-2-step2-body">
@@ -701,31 +724,6 @@
           <input type="text" id="input-char-extra" placeholder="例: 丸メガネ、髪飾り、八重歯、左目の下にほくろ" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
           <div id="snippets-char" class="flex flex-wrap items-center gap-1 mt-1.5"></div>
         </div>
-
-        <!-- Step 1 Outfit Mode Switch (Proposal 2) -->
-        <details id="details-step1-outfit" class="builder-detail group rounded-xl bg-slate-50 border border-slate-200">
-          <summary class="px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none list-none">
-            <span class="text-xs font-semibold text-slate-700">ステップ①（①のみ抽出）の服装設定</span>
-            <span class="text-[10px] text-slate-400 group-open:hidden">開く ▼</span>
-            <span class="text-[10px] text-slate-400 hidden group-open:inline">閉じる ▲</span>
-          </summary>
-          <div class="px-3 pb-3 pt-1 space-y-2 border-t border-slate-200/70">
-          <div class="flex flex-wrap gap-2">
-            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-white border-slate-200 cursor-pointer select-none">
-              <input type="radio" name="step1_outfit_mode" value="fixed" class="w-3 h-3 accent-indigo-600" checked />
-              <span>シンプル固定服（白シャツ＋紺ジャケット／着せ替え前提）</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-white border-slate-200 cursor-pointer select-none">
-              <input type="radio" name="step1_outfit_mode" value="selected" class="w-3 h-3 accent-indigo-600" />
-              <span>ステップ②で選んだ衣装を基本服として使う</span>
-            </label>
-          </div>
-          <div id="step1-outfit-selected-info" class="hidden flex items-center justify-between gap-2 text-[11px] text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg border border-indigo-100">
-            <span id="step1-outfit-label">現在選択中の衣装: 未選択（固定服を使用）</span>
-            <button type="button" id="btn-jump-step2-outfit" class="shrink-0 font-semibold underline hover:text-indigo-600">ステップ②で衣装を選ぶ →</button>
-          </div>
-          </div>
-        </details>
         </div>
       </section>
 
