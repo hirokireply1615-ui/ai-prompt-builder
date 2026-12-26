@@ -94,6 +94,7 @@ let appState = {
   atmosphereFilter: '',
   tagWeights: {},
   gachaLocks: {
+    style: false,
     body: false,
     hairColor: false,
     hairStyle: false,
@@ -427,6 +428,12 @@ let activePoseGenre = 'all';
 const expandedChipGroups = new Set();
 
 const COMPATIBILITY_CONFLICTS = [
+  {
+    when: (s) => (s.pose || []).some(id => ['ps1', 'ps2', 'ps3', 'ps4', 'ps8', 'ps13', 'ps15', 'ps19', 'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps39', 'ps42'].includes(id)),
+    targetCat: 'heldItem',
+    targetIds: ['hi1', 'hi2', 'hi3', 'hi4', 'hi5', 'hi6', 'hi7', 'hi8', 'hi9'],
+    reason: '両手や片手を使うポーズに別の持ち物を重ねると、腕が3本になる破綻（例：楽器を弾きながら剣を持つ等）が起きやすいです'
+  },
   {
     when: (s) => (s.composition || []).some(id => id === 'cp1' || id === 'cp12'),
     targetCat: 'eyePupil',
@@ -1992,6 +1999,10 @@ function renderAll() {
 
   renderAllSnippets();
   updateStep1OutfitUI();
+  const _ex = appState.extractSteps || { 1: true, 2: true, 3: true };
+  const _c1 = document.getElementById('chk-extract-1'); if (_c1) _c1.checked = !!_ex[1];
+  const _c2 = document.getElementById('chk-extract-2'); if (_c2) _c2.checked = !!_ex[2];
+  const _c3 = document.getElementById('chk-extract-3'); if (_c3) _c3.checked = !!_ex[3];
   updatePatchPreviewHint();
   renderPromptOutput();
   if (typeof renderGachaLockChips === 'function') renderGachaLockChips();
@@ -3814,6 +3825,7 @@ if (btnResetWeights) {
 
 // --- 4. Locked Compatible Character Gacha ---
 const GACHA_AXES = [
+  { key: 'style', label: '画風' },
   { key: 'body', label: '性別・体格' },
   { key: 'hairColor', label: '髪色' },
   { key: 'hairStyle', label: '髪型' },
@@ -3844,7 +3856,7 @@ function renderGachaLockChips() {
   const wrap = document.getElementById('gacha-lock-chips');
   if (!wrap) return;
   if (!appState.gachaLocks) {
-    appState.gachaLocks = { body: false, hairColor: false, hairStyle: false, eyes: false, outfit: false, action: false, scene: false };
+    appState.gachaLocks = { style: false, body: false, hairColor: false, hairStyle: false, eyes: false, outfit: false, action: false, scene: false };
   }
   wrap.innerHTML = '';
   GACHA_AXES.forEach(ax => {
@@ -3887,6 +3899,25 @@ function runLockedCompatibleGacha() {
   const changedLabels = [];
   const harmony = HARMONY_SETS[Math.floor(Math.random() * HARMONY_SETS.length)];
 
+  // 0. Style (Step 1) - prevents photorealistic fallback when starting fresh!
+  if (!locks.style || !appState.style) {
+    const pickedStyle = pickCompatibleId('style');
+    if (pickedStyle) {
+      appState.style = pickedStyle;
+      const stPreset = (typeof STANDARD_STYLE_MAP !== 'undefined') && STANDARD_STYLE_MAP[pickedStyle];
+      if (stPreset) {
+        appState.linework = stPreset.linework || '';
+        appState.shadingBoundary = stPreset.shadingBoundary || '';
+        appState.proportion = stPreset.proportion || '';
+        appState.finishing = Array.isArray(stPreset.finishing) ? stPreset.finishing.slice() : [];
+      }
+      changedLabels.push('画風');
+    }
+  }
+  if (!appState.composition || appState.composition.length === 0) {
+    appState.composition = ['cp2'];
+  }
+
   if (!locks.body) {
     appState.gender = pickCompatibleId('gender');
     appState.ageGroup = pickCompatibleId('ageGroup');
@@ -3925,9 +3956,18 @@ function runLockedCompatibleGacha() {
 
   if (!locks.action) {
     appState.expression = pickCompatibleId('expression');
-    appState.pose = [pickCompatibleId('pose')].filter(Boolean);
+    const pickedPose = pickCompatibleId('pose');
+    appState.pose = [pickedPose].filter(Boolean);
     appState.gaze = pickCompatibleId('gaze');
-    appState.heldItem = Math.random() < 0.45 ? [pickCompatibleId('heldItem')].filter(Boolean) : [];
+    // Hand-busy guard: NEVER combine two-handed/occupied poses with unrelated held items (prevents 3-arm artifacts!)
+    const HAND_BUSY_POSES = new Set(['ps1','ps2','ps3','ps4','ps6','ps7','ps8','ps13','ps15','ps19','ps30','ps33','ps35','ps36','ps37','ps39','ps41','ps42']);
+    if (pickedPose === 'ps6' || pickedPose === 'ps7' || pickedPose === 'ps41') {
+      appState.heldItem = [pickedPose === 'ps6' ? 'hi1' : 'hi2'];
+    } else if (HAND_BUSY_POSES.has(pickedPose)) {
+      appState.heldItem = [];
+    } else {
+      appState.heldItem = Math.random() < 0.4 ? [pickCompatibleId('heldItem')].filter(Boolean) : [];
+    }
     changedLabels.push('表情・ポーズ');
   }
 
@@ -4461,6 +4501,7 @@ if (btnQsTools) {
 
   if (btnStartGacha) {
     btnStartGacha.addEventListener('click', () => {
+      appState.extractSteps = { 1: true, 2: true, 3: true };
       enterBuilder(1, true);
     });
   }
