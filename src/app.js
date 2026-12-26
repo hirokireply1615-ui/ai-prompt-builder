@@ -2019,6 +2019,7 @@ function renderAll() {
   if (typeof renderAtmosphereChips === 'function') renderAtmosphereChips();
   if (typeof renderColorBalanceBar === 'function') renderColorBalanceBar();
   if (typeof renderEmphasisTray === 'function') renderEmphasisTray();
+  if (typeof updateDetailCountBadges === 'function') updateDetailCountBadges();
 }
 
 function renderPresetsModal() {
@@ -4955,5 +4956,51 @@ if (btnShareSpecCard) {
       }
     }
     if (btnDownloadSpecCard) btnDownloadSpecCard.click();
+  });
+}
+
+// =====================================================================
+// ver2.44: Live Detail Count Badges & Toggle-All Accordions
+// =====================================================================
+function countSelectedValues(keys) {
+  let total = 0;
+  keys.forEach(k => {
+    const v = appState[k];
+    if (Array.isArray(v)) total += v.length;
+    else if (v) total += 1;
+  });
+  return total;
+}
+
+function setBadgeCount(elId, count) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (count > 0) {
+    el.textContent = `${count}件選択`;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+function updateDetailCountBadges() {
+  setBadgeCount('badge-hair-detail', countSelectedValues(['hairArrange', 'hairTexture', 'hairAnime']));
+  setBadgeCount('badge-face-detail', countSelectedValues(['eyelashShape', 'eyelashColor', 'eyePupil', 'eyebrowShape', 'mouthMakeup']));
+  setBadgeCount('badge-body-detail', countSelectedValues(['skinTone', 'skinTexture', 'skinBlush', 'bodyParts', 'facialHair', 'charTraits', 'bodySide']));
+  setBadgeCount('badge-action-mood', countSelectedValues(['gaze', 'motionCue']));
+  setBadgeCount('outfit-custom-count', countSelectedValues(['outfitColorPattern', 'colorPalette', 'outfitParts', 'outfitBottom', 'outfitGear', 'outfitMaterial']));
+}
+
+const btnToggleAllDetails = document.getElementById('btn-toggle-all-details');
+if (btnToggleAllDetails) {
+  btnToggleAllDetails.addEventListener('click', () => {
+    const details = Array.from(document.querySelectorAll('#block-1 details, #block-2 details, #block-3 details, #block-4 details, #block-5 details'))
+      .filter(el => el.offsetParent !== null); // Only visible blocks in current step
+    const allOpen = details.length > 0 && details.every(d => d.open);
+    details.forEach(d => { d.open = !allOpen; });
+    btnToggleAllDetails.textContent = allOpen ? '詳細をすべて開く' : '詳細をすべて閉じる';
+    if (typeof setGuideMood === 'function') {
+      setGuideMood(allOpen ? 'neutral' : 'smug', allOpen ? 'スッキリ折りたたんだよ！' : '詳細を全部開いたよ。じっくり調整できるね。');
+    }
   });
 }
