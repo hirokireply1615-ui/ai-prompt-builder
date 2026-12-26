@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-char-prompt-builder-v237';
+const CACHE_NAME = 'ai-char-prompt-builder-v238';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon.svg'];
 
 self.addEventListener('install', (event) => {
