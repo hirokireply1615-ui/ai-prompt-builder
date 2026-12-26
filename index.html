@@ -908,6 +908,34 @@
           <p id="japanese-recipe-text" class="text-[11px] text-slate-700 leading-relaxed"></p>
         </div>
 
+        <!-- Flexible Step Extraction Controls -->
+        <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-indigo-950">プロンプト抽出範囲</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-extract-preset="all" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">全部</button>
+              <button type="button" data-extract-preset="1" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">①のみ</button>
+              <button type="button" data-extract-preset="2" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">②のみ</button>
+              <button type="button" data-extract-preset="3" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">③のみ</button>
+              <button type="button" data-extract-preset="23" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">②+③</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-3 text-xs text-slate-700">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="chk-extract-1" class="rounded border-slate-300 text-indigo-600" checked />
+              <span>Step①(品質・固定)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="chk-extract-2" class="rounded border-slate-300 text-indigo-600" checked />
+              <span>Step②(構図・衣装)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="chk-extract-3" class="rounded border-slate-300 text-indigo-600" checked />
+              <span>Step③(背景・光)</span>
+            </label>
+          </div>
+        </div>
+
         <!-- Editable Prompt Box -->
         <div>
           <div class="flex items-center justify-between mb-1">
@@ -946,41 +974,54 @@
             <button type="button" id="btn-slim-prompt" class="hidden px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold transition-colors">自動スリム化</button>
           </div>
         </div>
+        <!-- Partial Revision (Patch) Mode -->
+        <details id="details-patch-mode" class="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2">
+          <summary class="text-xs font-bold text-teal-900 cursor-pointer select-none flex items-center justify-between">
+            <span>部分修正プロンプト作成（同じ画像の一部だけ直す）</span>
+            <span class="text-[10px] font-medium text-teal-700">開く ▼</span>
+          </summary>
+          <p class="text-[10px] text-teal-800 pt-1">直前に生成した画像をチャットに添付したまま、チェックした要素だけを変更（Change ONLY）し、それ以外の同一性を維持（Preserve）する指示文を作ります。</p>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
+            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
+              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="hair" />
+              <span>髪型・髪色</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
+              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="eyes" />
+              <span>瞳・まつ毛</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
+              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="expression" />
+              <span>表情・視線</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
+              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="pose" />
+              <span>ポーズ・構図</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
+              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="outfit" />
+              <span>服装・持ち物</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
+              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="background" />
+              <span>背景・光・効果</span>
+            </label>
+          </div>
+          <input type="text" id="input-patch-note" placeholder="補足修正メモ（任意・日本語OK 例: 髪だけ少し明るく）" class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-teal-200 bg-white focus:outline-none focus:ring-1 focus:ring-teal-500" />
+          <div id="patch-preview-hint" class="text-[10px] font-mono text-teal-900 bg-white/80 p-2 rounded-lg border border-teal-100 hidden"></div>
+          <button type="button" id="btn-copy-patch" class="w-full py-2 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+            <span>部分修正用プロンプトをコピー（同一性維持）</span>
+          </button>
+        </details>
+
         <!-- Collapsible Advanced Settings & Fine-Tuning -->
         <details id="advanced-preview-details" class="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
           <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
-            <span>⚙️ こだわり設定・詳細調整（拡張・強調・除外・部分修正）</span>
+            <span>⚙️ こだわり設定・詳細調整（拡張・強調・除外・色分け）</span>
             <span class="text-[10px] font-medium text-slate-500">必要なときだけ開く</span>
           </summary>
           <div class="pt-3 mt-2 border-t border-slate-200 space-y-3">
-        <!-- Flexible Step Extraction Controls -->
-        <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-indigo-950">プロンプト抽出範囲</span>
-            <div class="flex items-center gap-1">
-              <button type="button" data-extract-preset="all" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">全部</button>
-              <button type="button" data-extract-preset="1" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">①のみ</button>
-              <button type="button" data-extract-preset="2" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">②のみ</button>
-              <button type="button" data-extract-preset="3" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">③のみ</button>
-              <button type="button" data-extract-preset="23" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">②+③</button>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-3 text-xs text-slate-700">
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input type="checkbox" id="chk-extract-1" class="rounded border-slate-300 text-indigo-600" checked />
-              <span>Step①(品質・固定)</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input type="checkbox" id="chk-extract-2" class="rounded border-slate-300 text-indigo-600" checked />
-              <span>Step②(構図・衣装)</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input type="checkbox" id="chk-extract-3" class="rounded border-slate-300 text-indigo-600" checked />
-              <span>Step③(背景・光)</span>
-            </label>
-          </div>
-        </div>
-
         <!-- Visual Color Breakdown -->
         <div id="prompt-visual-preview" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs leading-relaxed flex flex-wrap gap-1 max-h-40 overflow-y-auto custom-scrollbar"></div>
 
@@ -1050,47 +1091,6 @@
           </div>
           <textarea id="output-negative" rows="2" class="w-full p-2 text-[11px] font-mono bg-white text-slate-600 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
         </div>
-
-        <!-- Partial Revision (Patch) Mode -->
-        <details id="details-patch-mode" class="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2">
-          <summary class="text-xs font-bold text-teal-900 cursor-pointer select-none flex items-center justify-between">
-            <span>部分修正プロンプト作成（同じ画像の一部だけ直す）</span>
-            <span class="text-[10px] font-medium text-teal-700">開く ▼</span>
-          </summary>
-          <p class="text-[10px] text-teal-800 pt-1">直前に生成した画像をチャットに添付したまま、チェックした要素だけを変更（Change ONLY）し、それ以外の同一性を維持（Preserve）する指示文を作ります。</p>
-          <div class="grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
-            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
-              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="hair" />
-              <span>髪型・髪色</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
-              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="eyes" />
-              <span>瞳・まつ毛</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
-              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="expression" />
-              <span>表情・視線</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
-              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="pose" />
-              <span>ポーズ・構図</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
-              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="outfit" />
-              <span>服装・持ち物</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-teal-200/80 cursor-pointer">
-              <input type="checkbox" class="chk-patch-target rounded border-teal-300 text-teal-600" value="background" />
-              <span>背景・光・効果</span>
-            </label>
-          </div>
-          <input type="text" id="input-patch-note" placeholder="補足修正メモ（任意・日本語OK 例: 髪だけ少し明るく）" class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-teal-200 bg-white focus:outline-none focus:ring-1 focus:ring-teal-500" />
-          <div id="patch-preview-hint" class="text-[10px] font-mono text-teal-900 bg-white/80 p-2 rounded-lg border border-teal-100 hidden"></div>
-          <button type="button" id="btn-copy-patch" class="w-full py-2 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors">
-            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
-            <span>部分修正用プロンプトをコピー（同一性維持）</span>
-          </button>
-        </details>
 
         <!-- Extended (Adult/Costume) Mode Toggle -->
         <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-50/70 border border-rose-200/80 cursor-pointer select-none">
