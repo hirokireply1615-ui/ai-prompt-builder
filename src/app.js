@@ -46,6 +46,8 @@ let appState = {
   eyeColor: ['ec1'],
   eyelashShape: '',
   eyelashColor: '',
+  eyebrowShape: '',
+  mouthMakeup: [],
   negativeSpace: '',
   aspectRatio: '',
   candidGaze: false,
@@ -1043,6 +1045,8 @@ function getStep1Parts() {
   });
   if (appState.eyelashShape) b3Parts.push(findTag('eyelashShape', appState.eyelashShape));
   if (appState.eyelashColor) b3Parts.push(findTag('eyelashColor', appState.eyelashColor));
+  if (appState.eyebrowShape) b3Parts.push(findTag('eyebrowShape', appState.eyebrowShape));
+  (appState.mouthMakeup || []).forEach(id => { const t = findTag('mouthMakeup', id); if (t) b3Parts.push(t); });
   if (appState.ageGroup) b3Parts.push(findTag('ageGroup', appState.ageGroup));
   if (appState.bodyType) b3Parts.push(findTag('bodyType', appState.bodyType));
   if (appState.skinTone) b3Parts.push(findTag('skinTone', appState.skinTone));
@@ -1269,7 +1273,11 @@ function buildPromptBlocks() {
     const arMap = {
       ar_portrait: { mj: '--ar 9:16', text: 'vertical 9:16 aspect ratio' },
       ar_square: { mj: '--ar 1:1', text: 'square 1:1 aspect ratio' },
-      ar_landscape: { mj: '--ar 16:9', text: 'horizontal 16:9 aspect ratio' }
+      ar_landscape: { mj: '--ar 16:9', text: 'horizontal 16:9 aspect ratio' },
+      ar_4_5: { mj: '--ar 4:5', text: 'vertical 4:5 aspect ratio' },
+      ar_2_3: { mj: '--ar 2:3', text: 'portrait 2:3 aspect ratio' },
+      ar_3_4: { mj: '--ar 3:4', text: 'portrait 3:4 aspect ratio' },
+      ar_21_9: { mj: '--ar 21:9', text: 'ultrawide 21:9 cinematic aspect ratio' }
     };
     const arInfo = arMap[appState.aspectRatio];
     if (arInfo) {
@@ -1933,6 +1941,8 @@ function renderAll() {
   renderChips('chips-eye-color', 'eyeColor', 'eyeColor', 'bg-amber-600 border-amber-600 text-white');
   renderChips('chips-eyelash-shape', 'eyelashShape', 'eyelashShape', 'bg-amber-600 border-amber-600 text-white', { radio: true });
   renderChips('chips-eyelash-color', 'eyelashColor', 'eyelashColor', 'bg-amber-600 border-amber-600 text-white', { radio: true });
+  renderChips('chips-eyebrow-shape', 'eyebrowShape', 'eyebrowShape', 'bg-amber-600 border-amber-600 text-white', { radio: true });
+  renderChips('chips-mouth-makeup', 'mouthMakeup', 'mouthMakeup', 'bg-amber-600 border-amber-600 text-white');
   renderChips('chips-expression', 'expression', 'expression', 'bg-rose-600 border-rose-600 text-white', { radio: true, tile: true, limit: 8 });
   renderChips('chips-manga-marks', 'mangaMarks', 'mangaMarks', 'bg-rose-600 border-rose-600 text-white', { tile: true });
   renderChips('chips-pose', 'pose', 'pose', 'bg-rose-600 border-rose-600 text-white', { tile: true, limit: 8, genreFilter: activePoseGenre });
@@ -2500,6 +2510,8 @@ document.getElementById('btn-clear-char').addEventListener('click', e => {
     appState.eyeColor = [];
     appState.eyelashShape = '';
     appState.eyelashColor = '';
+    appState.eyebrowShape = '';
+    appState.mouthMakeup = [];
     appState.bodyType = '';
     appState.charTraits = [];
     appState.charExtra = '';
@@ -2879,7 +2891,7 @@ function renderRecordsModal() {
       scheduleDraftSave();
       showToast(`「${rec.name}」の${partLabel}を読み込みました`);
     };
-    const CHAR_KEYS = ['gender','hairColor','hairColorPattern','hairSheen','hairSide','hairLength','hairBangs','hairArrange','hairTexture','hairAnime','eyes','eyeColor','eyelashShape','eyelashColor','eyePupil','ageGroup','bodyType','skinTone','skinTexture','skinBlush','bodyParts','facialHair','charTraits','bodySide','charExtra'];
+    const CHAR_KEYS = ['gender','hairColor','hairColorPattern','hairSheen','hairSide','hairLength','hairBangs','hairArrange','hairTexture','hairAnime','eyes','eyeColor','eyelashShape','eyelashColor','eyebrowShape','mouthMakeup','eyePupil','ageGroup','bodyType','skinTone','skinTexture','skinBlush','bodyParts','facialHair','charTraits','bodySide','charExtra'];
     const ACTION_KEYS = ['expression','mangaMarks','pose','outfit','outfitColor','outfitColorPattern','outfitParts','outfitBottom','outfitGear','outfitMaterial','gaze','motionCue','heldItem','colorPalette','candidGaze','actionExtra'];
     const BG_KEYS = ['whiteBg','background','lighting','effect','foreground','texture','subtractionMode','bgExtra','hexMainEnabled','hexMainColor','hexMainTarget','hexAccentEnabled','hexAccentColor','hexAccentTarget'];
     card.querySelector('.btn-rec-part-char').addEventListener('click', () => restorePart(CHAR_KEYS, '髪・顔・体格'));
@@ -3331,7 +3343,7 @@ const CAT_TO_STATE_KEY = {
   hairColor: 'hairColor', hairColorPattern: 'hairColorPattern', hairSheen: 'hairSheen', hairSide: 'hairSide',
   hairLength: 'hairLength', hairBangs: 'hairBangs', hairArrange: 'hairArrange', hairTexture: 'hairTexture',
   hairAnime: 'hairAnime', eyes: 'eyes', eyeColor: 'eyeColor', eyelashShape: 'eyelashShape',
-  eyelashColor: 'eyelashColor', eyePupil: 'eyePupil', ageGroup: 'ageGroup', bodyType: 'bodyType',
+  eyelashColor: 'eyelashColor', eyebrowShape: 'eyebrowShape', mouthMakeup: 'mouthMakeup', eyePupil: 'eyePupil', ageGroup: 'ageGroup', bodyType: 'bodyType',
   skinTone: 'skinTone', skinTexture: 'skinTexture', skinBlush: 'skinBlush', bodyParts: 'bodyParts',
   facialHair: 'facialHair', charTraits: 'charTraits', bodySide: 'bodySide', expression: 'expression',
   mangaMarks: 'mangaMarks', pose: 'pose', outfit: 'outfit', outfitColor: 'outfitColor',
@@ -3729,7 +3741,7 @@ const WEIGHT_CYCLE = [1, 1.2, 1.35, 0.85];
 const WEIGHT_TARGET_CATS = [
   ['style', 'style'], ['hairColor', 'hairColor'], ['hairLength', 'hairLength'],
   ['hairBangs', 'hairBangs'], ['hairArrange', 'hairArrange'], ['hairTexture', 'hairTexture'],
-  ['eyes', 'eyes'], ['eyeColor', 'eyeColor'], ['charTraits', 'charTraits'],
+  ['eyes', 'eyes'], ['eyeColor', 'eyeColor'], ['eyebrowShape', 'eyebrowShape'], ['mouthMakeup', 'mouthMakeup'], ['charTraits', 'charTraits'],
   ['expression', 'expression'], ['pose', 'pose'], ['outfit', 'outfit'],
   ['outfitColor', 'outfitColor'], ['heldItem', 'heldItem'], ['background', 'background'],
   ['lighting', 'lighting'], ['effect', 'effect'], ['foreground', 'foreground']
@@ -4239,6 +4251,10 @@ function runReversePromptImport() {
     if (/^--ar\s+9:16$/i.test(normTok)) { appState.aspectRatio = 'ar_portrait'; matchedLabels.push('縦長(9:16)'); return; }
     if (/^--ar\s+1:1$/i.test(normTok)) { appState.aspectRatio = 'ar_square'; matchedLabels.push('正方形(1:1)'); return; }
     if (/^--ar\s+16:9$/i.test(normTok)) { appState.aspectRatio = 'ar_landscape'; matchedLabels.push('横長(16:9)'); return; }
+    if (/^--ar\s+4:5$/i.test(normTok)) { appState.aspectRatio = 'ar_4_5'; matchedLabels.push('SNS縦(4:5)'); return; }
+    if (/^--ar\s+2:3$/i.test(normTok)) { appState.aspectRatio = 'ar_2_3'; matchedLabels.push('ポートレート(2:3)'); return; }
+    if (/^--ar\s+3:4$/i.test(normTok)) { appState.aspectRatio = 'ar_3_4'; matchedLabels.push('イラスト縦(3:4)'); return; }
+    if (/^--ar\s+21:9$/i.test(normTok)) { appState.aspectRatio = 'ar_21_9'; matchedLabels.push('シネマ横(21:9)'); return; }
 
     let hit = candidates.find(c => c.norm === normTok)
       || candidates.find(c => c.norm.length >= 6 && (normTok.includes(c.norm) || (normTok.length >= 6 && c.norm.includes(normTok))));
