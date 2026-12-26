@@ -145,6 +145,24 @@
         </div>
       </div>
 
+      <!-- Reverse Prompt Import (English prompt -> chips + leftovers to custom suffix) -->
+      <details id="reverse-import-details" class="bg-white rounded-2xl border border-teal-200/80 px-4 py-2.5 shadow-sm">
+        <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-teal-950">
+          <span>📥 逆引き取り込み（英語プロンプト → チップ自動ON）</span>
+          <span class="text-[10px] font-normal text-teal-600">開く ▼</span>
+        </summary>
+        <div class="pt-2.5 mt-2 border-t border-teal-100 space-y-2">
+          <p class="text-[11px] text-slate-600">英語プロンプトを貼ると、一致したチップと重み <code>(tag:1.2)</code> を自動で反映し、残りは「自由追記（末尾）」へ振り分けます。</p>
+          <textarea id="input-reverse-prompt" rows="3" placeholder="例: (silver hair:1.2), blue eyes, gentle smile, navy coat, cherry blossoms, soft sunlight" class="w-full p-2.5 text-xs font-mono rounded-xl border border-teal-200 bg-teal-50/30 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30"></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-run-reverse-import" class="flex-1 min-w-[160px] py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-colors">解析してチップへ反映</button>
+            <button type="button" id="btn-reverse-undo" class="hidden py-2 px-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold">↩ 戻す</button>
+            <button type="button" id="btn-reverse-clear" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium">クリア</button>
+          </div>
+          <div id="reverse-import-result" class="hidden text-[11px] bg-teal-50 border border-teal-200 text-teal-950 rounded-lg px-2.5 py-2 leading-relaxed"></div>
+        </div>
+      </details>
+
       <!-- Creative Helpers: 1-Axis Random Spin & Mood Scene Packs -->
       <details id="creative-tools-panel" open class="bg-white rounded-2xl border border-indigo-200/80 px-4 py-3 shadow-sm">
         <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-indigo-900">
@@ -178,6 +196,15 @@
             <button type="button" id="btn-spin-scene" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-semibold transition-colors">🎲 光・背景だけ</button>
             <button type="button" id="btn-spin-undo" class="hidden px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-[11px] font-medium ml-auto transition-colors">↩ 1つ前に戻す</button>
           </div>
+          <!-- Season / Time-of-Day Non-Destructive Filter -->
+          <div class="p-2.5 rounded-xl bg-sky-50/70 border border-sky-200/80 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-sky-950">🌤 季節・時間帯の一発フィルター</span>
+              <button type="button" id="btn-clear-atmosphere" class="hidden text-[10px] text-sky-700 hover:underline font-semibold">フィルター解除</button>
+            </div>
+            <div id="atmosphere-filter-chips" class="flex scroll-pills sm:flex-wrap gap-1.5"></div>
+          </div>
+
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold text-slate-600 mr-1">ムード変換:</span>
             <button type="button" data-mood="dusk_farewell" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-medium transition-colors">夕暮れの別れ</button>
@@ -1096,6 +1123,10 @@
           <button type="button" id="btn-records-copy-json" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i>
             <span>記録をテキストでコピー</span>
+          </button>
+          <button type="button" id="btn-records-share-backup" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            <span>ワンタップ共有バックアップ</span>
           </button>
           <button type="button" id="btn-records-export" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
