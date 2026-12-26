@@ -116,6 +116,36 @@
         </div>
       </div>
 
+      <!-- Beginner Quick-Start Card -->
+      <div class="bg-gradient-to-br from-indigo-50 via-white to-sky-50 rounded-2xl border border-indigo-200/80 p-3.5 sm:p-4 shadow-sm space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-xs sm:text-sm font-bold text-indigo-950">はじめてでも3ステップで完成！</div>
+            <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed"><b>① キャラ</b> → <b>② ポーズ・衣装</b> → <b>③ 背景・光</b> の順に選んで、最後にコピーしてAIへ貼るだけ。</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+          <button type="button" id="btn-quickstart-gacha" class="py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center justify-center gap-1.5">
+            <span>🎲 おまかせで始める</span>
+          </button>
+          <button type="button" id="btn-quickstart-presets" class="py-2 px-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
+            <span>📚 見本から選ぶ</span>
+          </button>
+          <button type="button" id="btn-quickstart-tools" class="col-span-2 sm:col-span-1 py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition-colors flex items-center justify-center gap-1.5">
+            <span>🔎 検索・こだわり道具を開く</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Tools Hub (All advanced tools preserved, collapsed for first-time clarity) -->
+      <details id="tools-hub-details" class="bg-slate-100/70 rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 space-y-3">
+        <summary class="cursor-pointer select-none px-1.5 py-0.5 flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
+          <span class="flex items-center gap-1.5">
+            <span>🧰 便利な道具（検索・配色バー・ガチャ・季節・逆引き）</span>
+          </span>
+          <span class="text-[10px] font-medium text-slate-500">タップで開閉</span>
+        </summary>
+        <div class="space-y-3 pt-2">
       <!-- Global Chip Quick Search -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
         <div class="flex items-center gap-2">
@@ -164,7 +194,7 @@
       </details>
 
       <!-- Creative Helpers: 1-Axis Random Spin & Mood Scene Packs -->
-      <details id="creative-tools-panel" open class="bg-white rounded-2xl border border-indigo-200/80 px-4 py-3 shadow-sm">
+      <details id="creative-tools-panel" class="bg-white rounded-2xl border border-indigo-200/80 px-4 py-3 shadow-sm">
         <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-indigo-900">
           <span>✨ 発想サポート（1軸ランダム回転・ムード変換シーンパック）</span>
           <span class="text-[10px] font-normal text-indigo-500">キャラ固定のまま展開</span>
@@ -214,6 +244,9 @@
             <button type="button" data-mood="shrine_night" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-medium transition-colors">神社と月夜</button>
             <button type="button" data-mood="battle_resolve" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-medium transition-colors">戦場の決意</button>
           </div>
+        </div>
+      </details>
+
         </div>
       </details>
 
@@ -746,15 +779,6 @@
           <span id="prompt-char-count" class="text-[11px] text-slate-500">0 chars / 0 words</span>
         </div>
 
-        <!-- Extended (Adult/Costume) Mode Toggle -->
-        <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-50/70 border border-rose-200/80 cursor-pointer select-none">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-rose-950">大人向け拡張モード（水着・肌見せ・カスタム枠）</div>
-            <div class="text-[10px] text-rose-800">ON時のみ専用選択肢を表示し、規約上非対応のオンラインAIを除外します</div>
-          </div>
-          <input type="checkbox" id="chk-extended-mode" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500 w-4 h-4 shrink-0" />
-        </label>
-
         <!-- Model Dialect Selector (2026 Standard) -->
         <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
@@ -769,15 +793,60 @@
           <p id="extended-model-notice" class="hidden text-[10px] text-rose-700 font-medium">※ 拡張モードON時は規約・安全配慮のため、Gemini / Midjourney / GPT Image および未成年年齢区分（幼児・少年少女）は選択できません（SDXL / NovelAI 専用）</p>
         </div>
 
-        <!-- Auto-Enrich Engine Toggle (2A) -->
-        <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-amber-950">プロンプト自動リッチ化（おすすめ）</div>
-            <div class="text-[10px] text-amber-800">選んだ要素同士を繋ぎ、手や光の描写を自動で補います</div>
+        <!-- Japanese Recipe Summary (Proposal 1) -->
+        <div id="japanese-recipe-box" class="p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-200/70 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-indigo-900">日本語レシピ要約（いま作られる絵の内容）</span>
+            <button type="button" id="btn-recipe-to-memo" class="text-[10px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white px-2 py-0.5 rounded border border-indigo-200 transition-colors">メモ欄へ転記</button>
           </div>
-          <input type="checkbox" id="chk-auto-enrich" class="rounded border-amber-300 text-amber-600 focus:ring-amber-500 w-4 h-4 shrink-0" checked />
-        </label>
+          <p id="japanese-recipe-text" class="text-[11px] text-slate-700 leading-relaxed"></p>
+        </div>
 
+        <!-- Editable Prompt Box -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="output-prompt" class="text-xs font-medium text-slate-600">完成テキスト（直接編集も可能）</label>
+            <button type="button" id="btn-sync-reset" class="text-[11px] text-indigo-600 hover:underline hidden">自動組み立てに戻す</button>
+          </div>
+          <textarea id="output-prompt" rows="6" class="w-full p-3 text-xs sm:text-sm font-mono bg-slate-900 text-slate-100 rounded-xl border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 custom-scrollbar"></textarea>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="space-y-2 pt-1">
+          <button type="button" id="btn-copy-chat" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+            <span>チャット送信用の指示文ごとコピー</span>
+          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" id="btn-copy-raw" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>英語のみコピー</span>
+            </button>
+            <button type="button" id="btn-share-prompt" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="share-2" class="w-4 h-4"></i>
+              <span>他アプリへ共有</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Prompt Lint Hint -->
+        <div id="prompt-lint-box" class="text-[11px] px-3 py-2 rounded-lg border flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2 min-w-0">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
+            <span id="prompt-lint-text">設計チェック: 良好です</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" id="btn-fix-conflict" class="hidden px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition-colors">衝突を解消</button>
+            <button type="button" id="btn-slim-prompt" class="hidden px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold transition-colors">自動スリム化</button>
+          </div>
+        </div>
+        <!-- Collapsible Advanced Settings & Fine-Tuning -->
+        <details id="advanced-preview-details" class="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+          <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
+            <span>⚙️ こだわり設定・詳細調整（拡張・強調・除外・部分修正）</span>
+            <span class="text-[10px] font-medium text-slate-500">必要なときだけ開く</span>
+          </summary>
+          <div class="pt-3 mt-2 border-t border-slate-200 space-y-3">
         <!-- Flexible Step Extraction Controls -->
         <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -806,15 +875,6 @@
           </div>
         </div>
 
-        <!-- Japanese Recipe Summary (Proposal 1) -->
-        <div id="japanese-recipe-box" class="p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-200/70 space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold text-indigo-900">日本語レシピ要約（いま作られる絵の内容）</span>
-            <button type="button" id="btn-recipe-to-memo" class="text-[10px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white px-2 py-0.5 rounded border border-indigo-200 transition-colors">メモ欄へ転記</button>
-          </div>
-          <p id="japanese-recipe-text" class="text-[11px] text-slate-700 leading-relaxed"></p>
-        </div>
-
         <!-- Visual Color Breakdown -->
         <div id="prompt-visual-preview" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs leading-relaxed flex flex-wrap gap-1 max-h-40 overflow-y-auto custom-scrollbar"></div>
 
@@ -833,15 +893,6 @@
             <div id="emphasis-chips-container" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scrollbar"></div>
           </div>
         </details>
-
-        <!-- Editable Prompt Box -->
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label for="output-prompt" class="text-xs font-medium text-slate-600">完成テキスト（直接編集も可能）</label>
-            <button type="button" id="btn-sync-reset" class="text-[11px] text-indigo-600 hover:underline hidden">自動組み立てに戻す</button>
-          </div>
-          <textarea id="output-prompt" rows="6" class="w-full p-3 text-xs sm:text-sm font-mono bg-slate-900 text-slate-100 rounded-xl border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 custom-scrollbar"></textarea>
-        </div>
 
         <!-- Free-form Prefix / Suffix (Preserved across chip edits) -->
         <details class="rounded-xl border border-indigo-200/70 bg-indigo-50/40 px-3 py-2 text-xs">
@@ -865,17 +916,15 @@
           </div>
         </details>
 
-        <!-- Live Prompt Lint Hint -->
-        <div id="prompt-lint-box" class="text-[11px] px-3 py-2 rounded-lg border flex items-start justify-between gap-2">
-          <div class="flex items-start gap-2 min-w-0">
-            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
-            <span id="prompt-lint-text">設計チェック: 良好です</span>
+        <!-- Auto-Enrich Engine Toggle (2A) -->
+        <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-amber-950">プロンプト自動リッチ化（おすすめ）</div>
+            <div class="text-[10px] text-amber-800">選んだ要素同士を繋ぎ、手や光の描写を自動で補います</div>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" id="btn-fix-conflict" class="hidden px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition-colors">衝突を解消</button>
-            <button type="button" id="btn-slim-prompt" class="hidden px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold transition-colors">自動スリム化</button>
-          </div>
-        </div>
+          <input type="checkbox" id="chk-auto-enrich" class="rounded border-amber-300 text-amber-600 focus:ring-amber-500 w-4 h-4 shrink-0" checked />
+        </label>
+
         <details class="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-[11px]">
           <summary class="cursor-pointer select-none font-semibold text-slate-600 flex items-center justify-between">
             <span>トークン配分バランス＆14項目チェック</span>
@@ -937,26 +986,25 @@
           </button>
         </details>
 
-        <!-- Action Buttons -->
-        <div class="space-y-2 pt-1">
-          <button type="button" id="btn-copy-chat" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors">
-            <i data-lucide="message-square-plus" class="w-4 h-4"></i>
-            <span>チャット送信用の指示文ごとコピー</span>
-          </button>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" id="btn-copy-raw" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors">
-              <i data-lucide="copy" class="w-4 h-4"></i>
-              <span>英語のみコピー</span>
-            </button>
-            <button type="button" id="btn-share-prompt" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors">
-              <i data-lucide="share-2" class="w-4 h-4"></i>
-              <span>他アプリへ共有</span>
-            </button>
+        <!-- Extended (Adult/Costume) Mode Toggle -->
+        <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-50/70 border border-rose-200/80 cursor-pointer select-none">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-rose-950">大人向け拡張モード（水着・肌見せ・カスタム枠）</div>
+            <div class="text-[10px] text-rose-800">ON時のみ専用選択肢を表示し、規約上非対応のオンラインAIを除外します</div>
           </div>
-        </div>
+          <input type="checkbox" id="chk-extended-mode" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500 w-4 h-4 shrink-0" />
+        </label>
+
+          </div>
+        </details>
 
         <!-- Save Record Box -->
-        <div class="border-t border-slate-200 pt-4 space-y-2.5">
+        <details id="save-record-details" class="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3">
+          <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-amber-950">
+            <span>💾 この設定を保存（作成記録）</span>
+            <span class="text-[10px] font-normal text-amber-700">あとで呼び出せます</span>
+          </summary>
+          <div class="pt-2.5 mt-2 border-t border-amber-200/60 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <i data-lucide="bookmark-plus" class="w-3.5 h-3.5 text-amber-600"></i>
@@ -970,7 +1018,8 @@
             <i data-lucide="save" class="w-4 h-4"></i>
             <span>作成記録に保存する</span>
           </button>
-        </div>
+                  </div>
+        </details>
 
         <!-- Workflow Hint -->
         <div class="text-[11px] text-slate-500 bg-indigo-50/60 border border-indigo-100 rounded-xl p-3 space-y-1">
@@ -1176,7 +1225,7 @@
         <span>ガイド</span>
         <span id="guide-mood-label" class="font-normal text-slate-400">待機中</span>
       </div>
-      <p id="guide-text" class="text-[11px] sm:text-xs text-slate-700 leading-snug">一緒にキャラを作ろうね。私をタップするとヒントも話すよ！</p>
+      <p id="guide-text" class="text-[11px] sm:text-xs text-slate-700 leading-snug">はじめてなら上の「🎲 おまかせで始める」を押してみてね！</p>
     </div>
     <button type="button" id="btn-guide-avatar" class="guide-avatar-btn" title="タップしてヒントを見る" aria-label="ガイドキャラ">
       <img id="guide-avatar-img" src="./guide/neutral.webp" alt="ガイドキャラ" class="w-full h-full object-cover" />
