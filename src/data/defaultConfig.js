@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.42';
+export const APP_VERSION = 'ver2.43';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -77,7 +77,15 @@ export const DEFAULT_CONFIG = {
         { id: 'ln1', label: '24mm 広角パース', tag: '24mm wide-angle perspective', svg: miniSvg('<polygon points="2,4 18,2 18,18 2,16"/><circle cx="10" cy="8" r="2.2" fill="currentColor" stroke="none"/><path d="M7 15c0-2 1.3-3 3-3s3 1 3 3"/>') },
         { id: 'ln2', label: '35-50mm 自然視野', tag: '35mm cinematic natural perspective', svg: miniSvg('<rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="10" cy="8.5" r="2.2" fill="currentColor" stroke="none"/><path d="M6.5 16c0-2 1.5-3.2 3.5-3.2s3.5 1.2 3.5 3.2"/>') },
         { id: 'ln3', label: '85mm 中望遠ボケ', tag: '85mm portrait lens, shallow depth of field, f/1.8', svg: miniSvg('<circle cx="4.5" cy="5.5" r="1.5" opacity="0.35" fill="currentColor" stroke="none"/><circle cx="15.5" cy="5" r="1.8" opacity="0.35" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="2.8" fill="currentColor" stroke="none"/><path d="M5.5 17c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4"/>') },
-        { id: 'ln4', label: '全身両足まで収める', tag: 'full body visible, including both feet', svg: miniSvg('<rect x="4" y="2" width="12" height="16" rx="1.5" opacity="0.45"/><circle cx="10" cy="5.5" r="1.6" fill="currentColor" stroke="none"/><path d="M10 7.5v4.5m-2.5-3l2.5 1 2.5-1M10 12l-2 4.5M10 12l2 4.5"/>') }
+        { id: 'ln4', label: '全身両足まで収める', tag: 'full body visible, including both feet', svg: miniSvg('<rect x="4" y="2" width="12" height="16" rx="1.5" opacity="0.45"/><circle cx="10" cy="5.5" r="1.6" fill="currentColor" stroke="none"/><path d="M10 7.5v4.5m-2.5-3l2.5 1 2.5-1M10 12l-2 4.5M10 12l2 4.5"/>') },
+        { id: 'ln5', label: '16mm 超広角ダイナミック', tag: '16mm ultra-wide-angle lens, dramatic perspective' },
+        { id: 'ln6', label: '50mm 標準ポートレート', tag: '50mm standard portrait lens, balanced depth of field' },
+        { id: 'ln7', label: '135mm 望遠圧縮効果', tag: '135mm telephoto lens, compressed background perspective, creamy bokeh' },
+        { id: 'ln8', label: 'マクロ接写（瞳・小物）', tag: 'macro close-up shot, razor-sharp fine focus' },
+        { id: 'ln9', label: '魚眼パース', tag: 'fisheye lens distortion, playful curved perspective' },
+        { id: 'ln10', label: 'チルトシフト（ミニチュア風）', tag: 'tilt-shift lens effect, miniature depth of field' },
+        { id: 'ln11', label: '上空ドローン俯瞰', tag: 'aerial drone top-down perspective, sweeping scale' },
+        { id: 'ln12', label: '鏡・ガラス越しの撮影', tag: 'shot through glass or mirror reflection, cinematic framing' }
       ]
     },
     aspectRatio: {
@@ -86,7 +94,11 @@ export const DEFAULT_CONFIG = {
       items: [
         { id: 'ar_portrait', label: '縦長 (9:16 / 2:3)', tag: '' },
         { id: 'ar_square', label: '正方形 (1:1)', tag: '' },
-        { id: 'ar_landscape', label: '横長 (16:9 / 3:2)', tag: '' }
+        { id: 'ar_landscape', label: '横長 (16:9 / 3:2)', tag: '' },
+        { id: 'ar_4_5', label: 'SNS縦 (4:5)', tag: '' },
+        { id: 'ar_2_3', label: 'ポートレート (2:3)', tag: '' },
+        { id: 'ar_3_4', label: 'イラスト縦 (3:4)', tag: '' },
+        { id: 'ar_21_9', label: 'シネマ横 (21:9)', tag: '' }
       ]
     },
     negativeSpace: {
@@ -96,7 +108,11 @@ export const DEFAULT_CONFIG = {
         { id: 'left_space', label: '左に余白（キャラ右）', tag: 'subject standing in the far right quarter; the left two-thirds of the frame is completely empty flat open space', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="3.5" y="5" width="6.5" height="10" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="14" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M11.5 15.5c0-1.8 1.1-2.8 2.5-2.8s2.5 1 2.5 2.8"/>') },
         { id: 'right_space', label: '右に余白（キャラ左）', tag: 'subject standing in the far left quarter; the right two-thirds of the frame is completely empty flat open space', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="10" y="5" width="6.5" height="10" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="6" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M3.5 15.5c0-1.8 1.1-2.8 2.5-2.8s2.5 1 2.5 2.8"/>') },
         { id: 'top_space', label: '上部に広い余白（空）', tag: 'subject positioned in the lower quarter; the upper two-thirds of the frame is completely empty flat sky or open wall', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="3.5" y="5" width="13" height="5.5" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="10" cy="12.2" r="1.6" fill="currentColor" stroke="none"/><path d="M7.5 16.5c0-1.4 1.1-2.2 2.5-2.2s2.5.8 2.5 2.2"/>') },
-        { id: 'wide_env', label: '広大な風景＋小キャラ', tag: 'wide landscape shot, character shown small against a vast environment', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><path d="M2.5 13l4-4 3 2.5 3.5-3.5 4.5 5" opacity="0.45"/><circle cx="10" cy="13.5" r="1" fill="currentColor" stroke="none"/><path d="M10 14.5v2"/>') }
+        { id: 'wide_env', label: '広大な風景＋小キャラ', tag: 'wide landscape shot, character shown small against a vast environment', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><path d="M2.5 13l4-4 3 2.5 3.5-3.5 4.5 5" opacity="0.45"/><circle cx="10" cy="13.5" r="1" fill="currentColor" stroke="none"/><path d="M10 14.5v2"/>') },
+        { id: 'bottom_space', label: '下部に広い余白', tag: 'subject positioned in the upper area with clean open negative space below' },
+        { id: 'golden_offcenter', label: '黄金比オフセンター', tag: 'rule of thirds off-center framing with generous breathing space' },
+        { id: 'headroom_sky', label: '頭上たっぷり空抜け', tag: 'low subject placement with expansive calm sky headroom' },
+        { id: 'symmetric_margin', label: '左右対称・静かな余白', tag: 'centered symmetrical composition with balanced calm negative space' }
       ]
     },
     texture: {
@@ -353,6 +369,40 @@ export const DEFAULT_CONFIG = {
         { id: 'ey14', label: '目の下のクマ', tag: 'bags under eyes, dark circles under eyes', svg: eyeSvg('<path d="M4 11c3-3 13-3 16 0-3 3-13 3-16 0z"/><circle cx="12" cy="11" r="2" fill="currentColor" stroke="none"/><path d="M6.5 16c3.5 1.5 7.5 1.5 11 0" opacity="0.55" stroke-dasharray="2 1.5"/>') }
       ]
     },
+    eyebrowShape: {
+      name: '眉の形',
+      multi: false,
+      items: [
+        { id: 'eb1', label: 'ストレート眉', tag: 'straight neat eyebrows' },
+        { id: 'eb2', label: '優しげアーチ眉', tag: 'softly arched eyebrows' },
+        { id: 'eb3', label: '困り眉（下がり眉）', tag: 'gentle worried drooping eyebrows' },
+        { id: 'eb4', label: 'キリッと上がり眉', tag: 'sharp upward angled eyebrows' },
+        { id: 'eb5', label: '太眉・存在感', tag: 'bold thick expressive eyebrows' },
+        { id: 'eb6', label: '繊細な細眉', tag: 'thin delicate eyebrows' },
+        { id: 'eb7', label: '短め丸眉', tag: 'short soft rounded eyebrows' },
+        { id: 'eb8', label: '麻呂眉（和風）', tag: 'small round traditional maro eyebrows' },
+        { id: 'eb9', label: '切れ込み眉（ワイルド）', tag: 'eyebrow slit accent' },
+        { id: 'eb10', label: '前髪で少し隠れる', tag: 'eyebrows partially tucked behind bangs' }
+      ]
+    },
+    mouthMakeup: {
+      name: '口元・メイク・チャーム',
+      multi: true,
+      items: [
+        { id: 'mk1', label: 'ツヤ・グロスリップ', tag: 'subtle glossy lips' },
+        { id: 'mk2', label: '赤リップ', tag: 'classic crimson lipstick' },
+        { id: 'mk3', label: 'ナチュラル桃リップ', tag: 'soft natural pink lips' },
+        { id: 'mk4', label: 'そばかす', tag: 'cute scattered freckles across cheeks' },
+        { id: 'mk5', label: '泣きぼくろ', tag: 'charming beauty mark under the eye' },
+        { id: 'mk6', label: '目の下チーク', tag: 'soft rosy under-eye igari blush' },
+        { id: 'mk7', label: '八重歯', tag: 'cute tiny peeking fang' },
+        { id: 'mk8', label: 'ギザ歯', tag: 'playful sharp shark teeth' },
+        { id: 'mk9', label: 'アイシャドウ（暖色）', tag: 'warm peach terracotta eyeshadow' },
+        { id: 'mk10', label: 'アイシャドウ（寒色）', tag: 'cool lavender blue eyeshadow' },
+        { id: 'mk11', label: '目尻アイライン強調', tag: 'crisp winged eyeliner' },
+        { id: 'mk12', label: '絆創膏（頬・鼻）', tag: 'small adhesive bandage on cheek' }
+      ]
+    },
     eyePupil: {
       name: '瞳孔・ハイライト演出',
       multi: true,
@@ -388,7 +438,11 @@ export const DEFAULT_CONFIG = {
       items: [
         { id: 'els1', label: '長いまつ毛', tag: 'long eyelashes' },
         { id: 'els2', label: '濃く華やか', tag: 'thick detailed eyelashes' },
-        { id: 'els3', label: '繊細・控えめ', tag: 'delicate fine eyelashes' }
+        { id: 'els3', label: '繊細・控えめ', tag: 'delicate fine eyelashes' },
+        { id: 'els4', label: '目尻長め・キャット', tag: 'winged elongated outer eyelashes' },
+        { id: 'els5', label: '束感・アイドル風', tag: 'defined clustered idol-style eyelashes' },
+        { id: 'els6', label: '下まつ毛しっかり', tag: 'pronounced delicate lower eyelashes' },
+        { id: 'els7', label: 'クール・ストレート', tag: 'sharp straight sleek eyelashes' }
       ]
     },
     eyelashColor: {
@@ -399,7 +453,10 @@ export const DEFAULT_CONFIG = {
         { id: 'elc2', label: '白・銀まつ毛', swatch: '#F1F5F9', tag: 'white silver eyelashes' },
         { id: 'elc3', label: '金まつ毛', swatch: '#FACC15', tag: 'blonde eyelashes' },
         { id: 'elc4', label: '茶色まつ毛', swatch: '#78350F', tag: 'brown eyelashes' },
-        { id: 'elc5', label: '髪色と同色', swatch: 'linear-gradient(135deg,#818cf8,#38bdf8)', tag: 'colored eyelashes matching hair' }
+        { id: 'elc5', label: '髪色と同色', swatch: 'linear-gradient(135deg,#818cf8,#38bdf8)', tag: 'colored eyelashes matching hair' },
+        { id: 'elc6', label: '紺・青まつ毛', swatch: '#1E3A8A', tag: 'navy blue eyelashes' },
+        { id: 'elc7', label: '赤・ワインまつ毛', swatch: '#9F1239', tag: 'burgundy red eyelashes' },
+        { id: 'elc8', label: '桃・紫まつ毛', swatch: '#A855F7', tag: 'lavender pink eyelashes' }
       ]
     },
     expression: {
@@ -792,7 +849,12 @@ export const DEFAULT_CONFIG = {
         { id: 'skt_natural', label: '標準・自然', swatch: '#f5cfa8', tag: 'natural peach skin tone' },
         { id: 'skt_tan', label: '小麦・日焼け', swatch: '#d9a066', tag: 'sun-kissed tan skin' },
         { id: 'skt_dark', label: '褐色', swatch: '#8d5524', tag: 'dark brown skin' },
-        { id: 'skt_fantasy', label: '異種族（青灰）', swatch: '#9db4c0', tag: 'pale fantasy blue-grey skin' }
+        { id: 'skt_fantasy', label: '異種族（青灰）', swatch: '#9db4c0', tag: 'pale fantasy blue-grey skin' },
+        { id: 'skt_snow', label: '雪白・磁器肌', swatch: '#fff5f2', tag: 'luminous snow-white porcelain skin' },
+        { id: 'skt_rosy', label: '桃肌・血色良', swatch: '#fbd3c8', tag: 'warm rosy fair skin tone' },
+        { id: 'skt_olive', label: 'オリーブ肌', swatch: '#c9b28a', tag: 'subtle olive skin undertone' },
+        { id: 'skt_bronze', label: 'ブロンズ褐色', swatch: '#b57642', tag: 'rich warm bronze skin' },
+        { id: 'skt_jade', label: '異種族（淡翡翠）', swatch: '#b8d8cc', tag: 'ethereal pale jade fantasy skin' }
       ]
     },
     skinTexture: {
@@ -802,7 +864,11 @@ export const DEFAULT_CONFIG = {
         { id: 'skx_matte', label: 'マット（セル向け）', tag: 'smooth matte skin' },
         { id: 'skx_porcelain', label: '陶器肌（高貴・厚塗り）', tag: 'porcelain skin' },
         { id: 'skx_sweat', label: '汗・ツヤ（運動後）', tag: 'slightly glistening skin' },
-        { id: 'skx_damp', label: '水滴・濡れ肌', tag: 'damp skin with water droplets' }
+        { id: 'skx_damp', label: '水滴・濡れ肌', tag: 'damp skin with water droplets' },
+        { id: 'skx_soft', label: 'ふんわりソフト肌', tag: 'soft silky skin shading' },
+        { id: 'skx_freckles', label: 'そばかす混じり', tag: 'natural light freckles dusted across the skin' },
+        { id: 'skx_dewy', label: 'ツヤ肌・ハイライト', tag: 'dewy luminous skin highlights' },
+        { id: 'skx_weathered', label: '歴戦・少しほこり', tag: 'subtle dust specks and light battle scuffs on skin' }
       ]
     },
     skinBlush: {
@@ -810,7 +876,11 @@ export const DEFAULT_CONFIG = {
       multi: false,
       items: [
         { id: 'skb_blush', label: 'ほんのり赤み（頬・肩）', tag: 'soft blush on cheeks and shoulders' },
-        { id: 'skb_tanlines', label: '日焼け跡', tag: 'subtle tan lines' }
+        { id: 'skb_tanlines', label: '日焼け跡', tag: 'subtle tan lines' },
+        { id: 'skb_nose_ear', label: '鼻先・耳たぶ赤み', tag: 'delicate rosy tint on nose tip and ears' },
+        { id: 'skb_cold', label: '寒さで赤らむ', tag: 'chilly winter flush across cheeks and nose' },
+        { id: 'skb_flushed', label: 'ほてり・上気', tag: 'warm flushed skin glow' },
+        { id: 'skb_cool_pale', label: 'クール・青白い頬', tag: 'cool pale complexion with minimal blush' }
       ]
     },
     bodyParts: {
@@ -890,7 +960,15 @@ export const DEFAULT_CONFIG = {
       items: [
         { id: 'mc1', label: '風で髪や服がなびく', tag: 'hair and clothes gently swaying in the breeze' },
         { id: 'mc2', label: '動き出す直前の溜め', tag: 'poised split-second before motion' },
-        { id: 'mc3', label: '戦いの後・息を整える', tag: 'catching breath right after action' }
+        { id: 'mc3', label: '戦いの後・息を整える', tag: 'catching breath right after action' },
+        { id: 'mc4', label: '髪が大きく靡く', tag: 'hair swept dynamically across the frame by strong wind' },
+        { id: 'mc5', label: '服の裾・マントが翻る', tag: 'flowing skirt and cloak billowing mid-turn' },
+        { id: 'mc6', label: '飛び跳ねる瞬間', tag: 'caught mid-air in an energetic leaping moment' },
+        { id: 'mc7', label: '花びら・砂埃が舞う', tag: 'swirling dust and petals kicked up by movement' },
+        { id: 'mc8', label: '振り返りの残像', tag: 'subtle motion blur conveying a quick turn' },
+        { id: 'mc9', label: 'スピード線・躍動', tag: 'dynamic anime speed lines and kinetic energy' },
+        { id: 'mc10', label: '水しぶきが弾ける', tag: 'sparkling water droplets splashing mid-motion' },
+        { id: 'mc11', label: '息を呑む静寂', tag: 'hushed still atmosphere, frozen calm moment' }
       ]
     },
     foreground: {
@@ -900,7 +978,15 @@ export const DEFAULT_CONFIG = {
         { id: 'fg1', label: '手前にボケた木の枝・葉', tag: 'softly blurred foreground tree branches framing the edge' },
         { id: 'fg2', label: '手前に舞う光のボケ玉', tag: 'out-of-focus glowing bokeh particles in the immediate foreground' },
         { id: 'fg3', label: '手前に舞う花びら・火の粉', tag: 'blurred petals or embers drifting across the foreground' },
-        { id: 'fg4', label: '窓枠・柱越しに覗く', tag: 'framed through a blurred window edge or stone pillar in the foreground' }
+        { id: 'fg4', label: '窓枠・柱越しに覗く', tag: 'framed through a blurred window edge or stone pillar in the foreground' },
+        { id: 'fg5', label: '桜の花びら前ボケ', tag: 'softly blurred cherry blossom petals floating close to the lens' },
+        { id: 'fg6', label: '雨粒のガラス越し', tag: 'viewed through a rain-streaked glass window with foreground droplets' },
+        { id: 'fg7', label: '紅葉の枝越し', tag: 'autumn maple leaves blurred softly in the immediate foreground' },
+        { id: 'fg8', label: '木漏れ日の葉越し', tag: 'sun-dappled green foliage softly framing the foreground' },
+        { id: 'fg9', label: 'ネオンの玉ボケ', tag: 'vibrant out-of-focus neon bokeh orbs in the foreground' },
+        { id: 'fg10', label: '雪の結晶前ボケ', tag: 'soft blurred snowflakes drifting right in front of the camera' },
+        { id: 'fg11', label: 'カーテン・レース越し', tag: 'sheer translucent curtain gently blurred at the foreground edge' },
+        { id: 'fg12', label: '光のフレア・ゴースト', tag: 'delicate cinematic lens flare and light leak across the edge' }
       ]
     },
     effect: {
