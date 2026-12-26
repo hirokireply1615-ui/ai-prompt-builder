@@ -220,7 +220,7 @@
           <p id="step-banner-title" class="font-semibold"></p>
           <p id="step-banner-desc" class="text-xs mt-0.5 opacity-90"></p>
         </div>
-        <button type="button" id="btn-toggle-all-details" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white/90 hover:bg-white border border-current/20 text-[11px] font-semibold whitespace-nowrap transition-colors shadow-sm" title="各ブロックの折りたたみ詳細を一括で開閉します">詳細をすべて開く</button>
+        <button type="button" id="btn-toggle-all-details" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white/90 hover:bg-white border border-current/20 text-[11px] font-semibold whitespace-nowrap transition-colors shadow-sm" title="現在表示中のステップ内の項目カードを一括で開閉します">すべて開く</button>
       </div>
 
       <!-- Beginner Quick-Start Card -->
@@ -359,10 +359,22 @@
 
       <!-- Block 1: Quality & Style -->
       <section id="block-1" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm transition-all">
+        <button type="button" class="block-toggle-btn w-full flex items-center justify-between gap-3 text-left group" data-block-toggle="1" aria-expanded="false" aria-controls="block-body-1">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-violet-100 text-violet-700">① 品質・塗りスタイル</span>
+              <span id="lock-badge-1" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
+              <span id="block-summary-1" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500">絵の塗り方・雰囲気を決めます</p>
+          </div>
+          <span class="block-toggle-label shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 group-hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors">開く ▼</span>
+        </button>
+        <div id="block-body-1" class="block-collapsible-body hidden pt-3 mt-3 border-t border-slate-100">
         <div class="flex items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-violet-100 text-violet-700">① 品質・塗りスタイル</span>
-            <span id="lock-badge-1" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>Step①で編集（確認のみ）</span>
+            
           </div>
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
             <input type="checkbox" id="chk-base-quality" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked />
@@ -423,12 +435,25 @@
           <input type="text" id="input-style-extra" placeholder="追加したい画風・雰囲気（日本語OK・例: キラキラした透明感、淡い色合い）" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
           <div id="snippets-style" class="flex flex-wrap items-center gap-1 mt-1.5"></div>
         </div>
+        </div>
       </section>
 
       <!-- Block 2: Composition & Camera -->
       <section id="block-2" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm transition-all">
+        <button type="button" class="block-toggle-btn w-full flex items-center justify-between gap-3 text-left group" data-block-toggle="2" aria-expanded="false" aria-controls="block-body-2">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-100 text-blue-700">② 構図・カメラアングル</span>
+              <span id="lock-badge-2" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
+              <span id="block-summary-2" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500">引き・角度・設定シート形式を決めます</p>
+          </div>
+          <span class="block-toggle-label shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 group-hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors">開く ▼</span>
+        </button>
+        <div id="block-body-2" class="block-collapsible-body hidden pt-3 mt-3 border-t border-slate-100">
         <div class="flex items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-100 text-blue-700">② 構図・カメラアングル</span><span id="lock-badge-2" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>Step②で編集（確認のみ）</span></div>
+          <div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-100 text-blue-700">② 構図・カメラアングル</span></div>
           <span id="step1-sheet-hint" class="text-[11px] text-slate-500">ステップ①では全身・設定画を推奨</span>
         </div>
 
@@ -465,14 +490,27 @@
           <input type="text" id="input-comp-extra" placeholder="追加したい構図・カメラ（日本語OK・例: 少し斜めから、手元にピント）" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
         </div>
         </div>
+        </div>
       </section>
 
       <!-- Block 3: Character Fixed Features -->
       <section id="block-3" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm transition-all">
+        <button type="button" class="block-toggle-btn w-full flex items-center justify-between gap-3 text-left group" data-block-toggle="3" aria-expanded="false" aria-controls="block-body-3">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-amber-100 text-amber-800">③ キャラクター固定特徴</span>
+              <span id="lock-badge-3" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
+              <span id="block-summary-3" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500">性別・髪・瞳・年齢・体格を決めます</p>
+          </div>
+          <span class="block-toggle-label shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 group-hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors">開く ▼</span>
+        </button>
+        <div id="block-body-3" class="block-collapsible-body hidden pt-3 mt-3 border-t border-slate-100">
         <div class="flex items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-amber-100 text-amber-800">③ キャラクター固定特徴</span>
-            <span id="lock-badge-3" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>Step①で編集（確認のみ）</span>
+            
           </div>
           <div class="flex items-center gap-2">
             <button type="button" id="btn-rand-char" class="px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold transition-colors">🎲 おまかせ</button>
@@ -680,12 +718,25 @@
           </div>
           </div>
         </details>
+        </div>
       </section>
 
       <!-- Block 4: Pose, Expression, Outfit -->
       <section id="block-4" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm transition-all">
+        <button type="button" class="block-toggle-btn w-full flex items-center justify-between gap-3 text-left group" data-block-toggle="4" aria-expanded="false" aria-controls="block-body-4">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-rose-100 text-rose-700">④ ポーズ・表情・衣装</span>
+              <span id="lock-badge-4" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
+              <span id="block-summary-4" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500">表情・動き・服・持ち物を決めます</p>
+          </div>
+          <span class="block-toggle-label shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 group-hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors">開く ▼</span>
+        </button>
+        <div id="block-body-4" class="block-collapsible-body hidden pt-3 mt-3 border-t border-slate-100">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-bold rounded-md bg-rose-100 text-rose-700">④ ポーズ・表情・衣装</span><span id="lock-badge-4" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>Step②で編集（確認のみ）</span></div>
+          <div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-bold rounded-md bg-rose-100 text-rose-700">④ ポーズ・表情・衣装</span></div>
           <div class="flex items-center gap-3">
             <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none" title="カメラ目線を外し、動作に没頭している自然な瞬間を演出します">
               <input type="checkbox" id="chk-candid-gaze" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
@@ -808,12 +859,25 @@
           <input type="text" id="input-action-extra" placeholder="例: 赤いマフラーを巻いている、本を抱えている、少し照れた笑顔" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
           <div id="snippets-action" class="flex flex-wrap items-center gap-1 mt-1.5"></div>
         </div>
+        </div>
       </section>
 
       <!-- Block 5: Background, Lighting, Effects -->
       <section id="block-5" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm transition-all">
+        <button type="button" class="block-toggle-btn w-full flex items-center justify-between gap-3 text-left group" data-block-toggle="5" aria-expanded="false" aria-controls="block-body-5">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-emerald-100 text-emerald-700">⑤ 背景・ライティング・効果</span>
+              <span id="lock-badge-5" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
+              <span id="block-summary-5" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500">場所・光・季節・白背景を決めます</p>
+          </div>
+          <span class="block-toggle-label shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 group-hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors">開く ▼</span>
+        </button>
+        <div id="block-body-5" class="block-collapsible-body hidden pt-3 mt-3 border-t border-slate-100">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-bold rounded-md bg-emerald-100 text-emerald-700">⑤ 背景・ライティング・効果</span><span id="lock-badge-5" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>Step③で編集（確認のみ）</span></div>
+          <div class="flex items-center gap-2"><span class="px-2 py-0.5 text-xs font-bold rounded-md bg-emerald-100 text-emerald-700">⑤ 背景・ライティング・効果</span></div>
           <div class="flex items-center gap-3">
             <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none" title="意味のないキラキラや魔法粒子を抑え、すっきりした構成にします">
               <input type="checkbox" id="chk-subtraction-mode" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
@@ -902,6 +966,7 @@
         <div class="mt-3">
           <input type="text" id="input-bg-extra" placeholder="追加したい背景・光（日本語OK・例: 遠くに山が見える、やわらかい朝の日差し）" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
           <div id="snippets-bg" class="flex flex-wrap items-center gap-1 mt-1.5"></div>
+        </div>
         </div>
       </section>
 
