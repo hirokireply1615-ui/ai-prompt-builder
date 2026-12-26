@@ -220,6 +220,7 @@
           <p id="step-banner-title" class="font-semibold"></p>
           <p id="step-banner-desc" class="text-xs mt-0.5 opacity-90"></p>
         </div>
+        <button type="button" id="btn-toggle-all-details" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white/90 hover:bg-white border border-current/20 text-[11px] font-semibold whitespace-nowrap transition-colors shadow-sm" title="各ブロックの折りたたみ詳細を一括で開閉します">詳細をすべて開く</button>
       </div>
 
       <!-- Beginner Quick-Start Card -->
@@ -386,7 +387,7 @@
             <button type="button" id="btn-clear-provisional" class="px-2 py-1 rounded-md bg-white hover:bg-sky-100 text-sky-800 border border-sky-300 text-[10px] font-semibold transition-colors">仮選択を戻す</button>
           </div>
         </div>
-        <details class="mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
+        <details class="builder-detail mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between select-none list-none">
             <span class="flex items-center gap-1.5">
               <i data-lucide="layers" class="w-3.5 h-3.5 text-violet-600"></i>
@@ -439,7 +440,7 @@
         <div id="block-2-step2-body">
         <div class="text-xs font-medium text-slate-600 mb-2">ショットサイズ・アングル</div>
         <div id="chips-composition" class="flex flex-wrap gap-2"></div>
-        <details class="mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
+        <details class="builder-detail mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between select-none list-none">
             <span class="flex items-center gap-1.5">
               <i data-lucide="aperture" class="w-3.5 h-3.5 text-blue-600"></i>
@@ -520,20 +521,28 @@
             <label class="block text-xs font-medium text-slate-600 mb-1.5">② 前髪・分け目（ラジオ選択）</label>
             <div id="chips-hair-bangs" class="flex flex-wrap gap-1.5"></div>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1.5">③ 結び方・アレンジ（複数選択可）</label>
-            <div id="chips-hair-arrange" class="flex flex-wrap gap-1.5"></div>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1.5">④ 質感・毛流れ・カラーパターン（複数選択可）</label>
-            <div id="chips-hair-texture" class="flex flex-wrap gap-1.5"></div>
-          </div>
-          <details id="details-hair-anime" class="rounded-lg border border-amber-200/80 bg-white/80 px-2.5 py-2">
-            <summary class="text-xs font-medium text-amber-900 cursor-pointer select-none flex items-center justify-between">
-              <span>⑤ 二次元ワンポイント・時代様式（アホ毛・インテーク・90年代調など）</span>
-              <span id="hair-anime-count" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 hidden">0件選択</span>
+          <details id="details-hair-detail" class="builder-detail rounded-lg border border-amber-200/80 bg-white/80 px-3 py-2">
+            <summary class="text-xs font-semibold text-amber-900 cursor-pointer select-none flex items-center justify-between gap-2">
+              <span>髪の詳細（結び方・質感・二次元パーツ）</span>
+              <span id="badge-hair-detail" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 hidden">0件選択</span>
             </summary>
-            <div id="chips-hair-anime" class="flex flex-wrap gap-1.5 pt-2"></div>
+            <div class="pt-2.5 space-y-2.5">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">③ 結び方・アレンジ（複数選択可）</label>
+                <div id="chips-hair-arrange" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">④ 質感・毛流れ・カラーパターン（複数選択可）</label>
+                <div id="chips-hair-texture" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <details id="details-hair-anime" class="builder-detail rounded-lg border border-amber-200/70 bg-amber-50/40 px-2.5 py-1.5">
+                <summary class="text-[11px] font-medium text-amber-900 cursor-pointer select-none flex items-center justify-between">
+                  <span>⑤ 二次元ワンポイント・時代様式（アホ毛・インテーク等）</span>
+                  <span id="hair-anime-count" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 hidden">0件選択</span>
+                </summary>
+                <div id="chips-hair-anime" class="flex flex-wrap gap-1.5 pt-2"></div>
+              </details>
+            </div>
           </details>
         </div>
 
@@ -548,14 +557,17 @@
           </div>
         </div>
 
-        <details class="mb-3 group border border-slate-100 rounded-xl bg-slate-50/70">
-          <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between select-none list-none">
-            <span class="flex items-center gap-1.5">
-              <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-600"></i>
-              <span>眉・まつ毛・口元・メイクの詳細</span>
+        <details id="details-face-detail" class="builder-detail mb-3 group border border-slate-200 rounded-xl bg-slate-50/80">
+          <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between gap-2 select-none list-none">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+              <span class="truncate">眉・まつ毛・口元・メイクの詳細</span>
             </span>
-            <span class="text-[10px] text-slate-400 group-open:hidden">開く ▼</span>
-            <span class="text-[10px] text-slate-400 hidden group-open:inline">閉じる ▲</span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              <span id="badge-face-detail" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 hidden">0件選択</span>
+              <span class="text-[10px] text-slate-400 group-open:hidden">開く ▼</span>
+              <span class="text-[10px] text-slate-400 hidden group-open:inline">閉じる ▲</span>
+            </span>
           </summary>
           <div class="px-3 pb-3 pt-1.5 space-y-2.5 border-t border-slate-100">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -595,40 +607,48 @@
           <div id="chips-body-type" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <div class="mb-3 p-2.5 rounded-xl bg-amber-50/40 border border-amber-200/70 space-y-2">
-          <div>
-            <div class="text-[11px] font-medium text-amber-900 mb-1">肌色・トーン（素体3軸①）</div>
-            <div id="chips-skin-tone" class="flex flex-wrap gap-1.5"></div>
+        <details id="details-body-detail" class="builder-detail mb-3 group border border-slate-200 rounded-xl bg-slate-50/80">
+          <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between gap-2 select-none list-none">
+            <span class="truncate">肌・部位・ヒゲ・種族パーツ・左右指定</span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              <span id="badge-body-detail" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 hidden">0件選択</span>
+              <span class="text-[10px] text-slate-400 group-open:hidden">開く ▼</span>
+              <span class="text-[10px] text-slate-400 hidden group-open:inline">閉じる ▲</span>
+            </span>
+          </summary>
+          <div class="px-3 pb-3 pt-2 space-y-3 border-t border-slate-200/70">
+            <div class="p-2.5 rounded-xl bg-amber-50/40 border border-amber-200/70 space-y-2">
+              <div>
+                <div class="text-[11px] font-medium text-amber-900 mb-1">肌色・トーン（素体3軸①）</div>
+                <div id="chips-skin-tone" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <div class="text-[11px] font-medium text-amber-900 mb-1">肌の質感（素体3軸②）</div>
+                <div id="chips-skin-texture" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <div class="text-[11px] font-medium text-amber-900 mb-1">血色・痕跡（素体3軸③）</div>
+                <div id="chips-skin-blush" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">部位別の特徴・シルエット（肩幅・鎖骨・ウエスト・手など・複数選択可）</label>
+              <div id="chips-body-parts" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">ヒゲ・顔の毛（ラジオ選択）</label>
+              <div id="chips-facial-hair" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">種族パーツ・メガネ・チャームポイント（複数選択可）</label>
+              <div id="chips-char-traits" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <div class="text-[11px] font-medium text-slate-500 mb-1">傷・ほくろ・紋章・義肢の左右指定 [L/R]（画面基準）</div>
+              <div id="chips-body-side" class="flex flex-wrap gap-1.5"></div>
+            </div>
           </div>
-          <div>
-            <div class="text-[11px] font-medium text-amber-900 mb-1">肌の質感（素体3軸②）</div>
-            <div id="chips-skin-texture" class="flex flex-wrap gap-1.5"></div>
-          </div>
-          <div>
-            <div class="text-[11px] font-medium text-amber-900 mb-1">血色・痕跡（素体3軸③）</div>
-            <div id="chips-skin-blush" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
-
-        <div class="mb-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">部位別の特徴・シルエット（肩幅・鎖骨・ウエスト・手など・複数選択可）</label>
-          <div id="chips-body-parts" class="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div class="mb-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">ヒゲ・顔の毛（ラジオ選択）</label>
-          <div id="chips-facial-hair" class="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div class="mb-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">種族パーツ・メガネ・チャームポイント（複数選択可）</label>
-          <div id="chips-char-traits" class="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div class="mb-3">
-          <div class="text-[11px] font-medium text-slate-500 mb-1">傷・ほくろ・紋章・義肢の左右指定 [L/R]（画面基準）</div>
-          <div id="chips-body-side" class="flex flex-wrap gap-1.5"></div>
-        </div>
+        </details>
 
         <div class="mb-3">
           <label for="input-char-extra" class="block text-xs font-medium text-slate-600 mb-1">追加のキャラ特徴（日本語でも英語でもOK）</label>
@@ -637,11 +657,13 @@
         </div>
 
         <!-- Step 1 Outfit Mode Switch (Proposal 2) -->
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-800">ステップ①（①のみ抽出）の服装設定</span>
-            <span class="text-[10px] text-slate-500">着せ替え前提か基本衣装込みかを選択</span>
-          </div>
+        <details id="details-step1-outfit" class="builder-detail group rounded-xl bg-slate-50 border border-slate-200">
+          <summary class="px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none list-none">
+            <span class="text-xs font-semibold text-slate-700">ステップ①（①のみ抽出）の服装設定</span>
+            <span class="text-[10px] text-slate-400 group-open:hidden">開く ▼</span>
+            <span class="text-[10px] text-slate-400 hidden group-open:inline">閉じる ▲</span>
+          </summary>
+          <div class="px-3 pb-3 pt-1 space-y-2 border-t border-slate-200/70">
           <div class="flex flex-wrap gap-2">
             <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-white border-slate-200 cursor-pointer select-none">
               <input type="radio" name="step1_outfit_mode" value="fixed" class="w-3 h-3 accent-indigo-600" checked />
@@ -656,7 +678,8 @@
             <span id="step1-outfit-label">現在選択中の衣装: 未選択（固定服を使用）</span>
             <button type="button" id="btn-jump-step2-outfit" class="shrink-0 font-semibold underline hover:text-indigo-600">ステップ②で衣装を選ぶ →</button>
           </div>
-        </div>
+          </div>
+        </details>
       </section>
 
       <!-- Block 4: Pose, Expression, Outfit -->
@@ -718,17 +741,22 @@
               <div class="text-[11px] font-medium text-rose-900 mb-1">服装のベース色（名詞直結で色移り防止・パステル含む12色）</div>
               <div id="chips-outfit-color" class="flex flex-wrap gap-1.5"></div>
             </div>
-            <div>
-              <div class="text-[11px] font-medium text-rose-900 mb-1">配色パターン（主色＋差し色1点）</div>
-              <div id="chips-outfit-color-pattern" class="flex flex-wrap gap-1.5"></div>
-            </div>
+
           </div>
-          <details id="details-outfit-custom" class="rounded-xl border border-rose-200/80 bg-rose-50/40 px-3 py-2">
-            <summary class="text-xs font-semibold text-rose-900 cursor-pointer select-none flex items-center justify-between">
-              <span>衣装のこだわり・パーツ追加（襟・袖・ボトムス・鎧・素材・着崩し）</span>
-              <span id="outfit-custom-count" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 hidden">0件選択</span>
+          <details id="details-outfit-custom" class="builder-detail rounded-xl border border-rose-200/80 bg-rose-50/40 px-3 py-2">
+            <summary class="text-xs font-semibold text-rose-900 cursor-pointer select-none flex items-center justify-between gap-2">
+              <span class="truncate">衣装のこだわり（配色・襟・袖・ボトムス・装備・素材）</span>
+              <span id="outfit-custom-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 shrink-0 hidden">0件選択</span>
             </summary>
             <div class="pt-2.5 space-y-2.5">
+              <div>
+                <div class="text-[11px] font-medium text-rose-900 mb-1">配色パターン（主色＋差し色1点）</div>
+                <div id="chips-outfit-color-pattern" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <div class="text-[11px] font-medium text-rose-900 mb-1">テーマ別・配色パレット（ラジオ選択）</div>
+                <div id="chips-color-palette" class="flex flex-wrap gap-1.5"></div>
+              </div>
               <div>
                 <div class="text-[11px] font-medium text-slate-600 mb-1">襟・袖・トップス構造（複数選択可）</div>
                 <div id="chips-outfit-parts" class="flex flex-wrap gap-1.5"></div>
@@ -749,25 +777,30 @@
           </details>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1.5">視線の向き（ラジオ選択）</label>
-            <div id="chips-gaze" class="flex flex-wrap gap-1.5"></div>
+        <details id="details-action-mood" class="builder-detail mb-3 group rounded-xl border border-slate-200 bg-slate-50/80">
+          <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between gap-2 select-none list-none">
+            <span class="truncate">演出・仕草の微調整（視線の向き・動きの気配）</span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              <span id="badge-action-mood" class="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 hidden">0件選択</span>
+              <span class="text-[10px] text-slate-400 group-open:hidden">開く ▼</span>
+              <span class="text-[10px] text-slate-400 hidden group-open:inline">閉じる ▲</span>
+            </span>
+          </summary>
+          <div class="px-3 pb-3 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-200/70">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">視線の向き（ラジオ選択）</label>
+              <div id="chips-gaze" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-1">動きの気配（複数選択可）</label>
+              <div id="chips-motion-cue" class="flex flex-wrap gap-1.5"></div>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1.5">動きの気配（複数選択可）</label>
-            <div id="chips-motion-cue" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
+        </details>
 
         <div class="mb-3">
           <label class="block text-xs font-medium text-slate-600 mb-1.5">持ち物・小道具（自動リッチ化で握り方まで補完・複数選択可）</label>
           <div id="chips-held-item" class="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div class="mb-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">テーマ別・配色パレット（衣装や小物の色合わせ・ラジオ選択）</label>
-          <div id="chips-color-palette" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <div>
@@ -832,7 +865,7 @@
           </div>
         </div>
 
-        <details class="mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
+        <details class="builder-detail mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between select-none list-none">
             <span class="flex items-center gap-1.5">
               <i data-lucide="sun" class="w-3.5 h-3.5 text-emerald-600"></i>
