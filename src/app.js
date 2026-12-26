@@ -1364,7 +1364,11 @@ function updateStepUI() {
     if (n === 2) {
       const b2Body = document.getElementById('block-2-step2-body');
       sec.classList.toggle('hidden', isFocus && appState.step === 3);
+      const b2TitleEl = document.getElementById('block-2-title');
+      const b2DescEl = document.getElementById('block-2-desc');
       if (appState.step === 1) {
+        if (b2TitleEl) b2TitleEl.textContent = '② シート形式（設定画・三面図など）';
+        if (b2DescEl) b2DescEl.textContent = '設定画の並び方・全身表示を決めます（カメラ構図はStep②）';
         sec.classList.remove('locked-block');
         if (isFocus) {
           b2Body.classList.add('hidden');
@@ -1375,6 +1379,8 @@ function updateStepUI() {
         badge.classList.toggle('hidden', isFocus);
         badge.classList.toggle('inline-flex', !isFocus);
       } else if (appState.step === 2) {
+        if (b2TitleEl) b2TitleEl.textContent = '② 構図・カメラアングル';
+        if (b2DescEl) b2DescEl.textContent = '引き・角度・レンズ・余白・比率を決めます';
         sec.classList.remove('locked-block');
         b2Body.classList.remove('hidden', 'locked-block', 'locked-block-interactive', 'rounded-xl', 'p-2.5');
         badge.classList.add('hidden');
@@ -2021,6 +2027,7 @@ function renderAll() {
   if (typeof renderEmphasisTray === 'function') renderEmphasisTray();
   if (typeof updateDetailCountBadges === 'function') updateDetailCountBadges();
   if (typeof updateBlockSummaries === 'function') updateBlockSummaries();
+  if (typeof renderSearchSelectedTray === 'function') renderSearchSelectedTray();
 }
 
 function renderPresetsModal() {
@@ -3401,7 +3408,7 @@ function renderGlobalSearchResults() {
   const header = document.createElement('div');
   header.className = 'text-[11px] font-semibold text-slate-500';
   const modeHint = terms.length > 1 ? `（${terms.length}語いずれかに一致）` : '';
-  header.textContent = `見つかったパーツ: ${matches.length}件${modeHint}・タップで連続選択/解除できます`;
+  header.textContent = `見つかったパーツ: ${matches.length}件${modeHint}（検索を消しても選択は保持）`;
   searchResultsEl.appendChild(header);
 
   const wrap = document.createElement('div');
@@ -5072,12 +5079,16 @@ function updateBlockSummaries() {
   ]);
   setBlockSummaryText(1, b1, appState.styleExtra?.trim() ? 1 : 0);
 
-  const b2 = summarizeBlockKeys([
-    ['sheetMode', appState.sheetMode], ['composition', appState.composition],
-    ['lens', appState.lens], ['negativeSpace', appState.negativeSpace],
-    ['aspectRatio', appState.aspectRatio]
-  ]);
-  setBlockSummaryText(2, b2, appState.compExtra?.trim() ? 1 : 0);
+  if (appState.step === 1) {
+    const b2s1 = summarizeBlockKeys([['sheetMode', appState.sheetMode]]);
+    setBlockSummaryText(2, b2s1, 0);
+  } else {
+    const b2 = summarizeBlockKeys([
+      ['composition', appState.composition], ['lens', appState.lens],
+      ['negativeSpace', appState.negativeSpace], ['aspectRatio', appState.aspectRatio]
+    ]);
+    setBlockSummaryText(2, b2, appState.compExtra?.trim() ? 1 : 0);
+  }
 
   const b3 = summarizeBlockKeys([
     ['gender', appState.gender], ['hairColor', appState.hairColor],
@@ -5129,5 +5140,57 @@ if (btnToggleAllDetails) {
     if (typeof setGuideMood === 'function') {
       setGuideMood(allOpen ? 'neutral' : 'smug', allOpen ? 'スッキリたたんだよ！' : 'このステップの項目を開いたよ。高度な設定はまだ閉じてあるよ。');
     }
+  });
+}
+
+// =====================================================================
+// ver2.47: Always-Visible Selected Chips Tray under Search Bar
+// =====================================================================
+function renderSearchSelectedTray() {
+  const tray = document.getElementById('search-selected-tray');
+  const wrap = document.getElementById('search-selected-chips');
+  const countEl = document.getElementById('search-selected-count');
+  if (!tray || !wrap) return;
+
+  const selected = [];
+  Object.entries(CAT_TO_STATE_KEY).forEach(([catKey, stateKey]) => {
+    const cat = config.categories && config.categories[catKey];
+    if (!cat) return;
+    const val = appState[stateKey];
+    const ids = Array.isArray(val) ? val : (val ? [val] : []);
+    ids.forEach(id => {
+      const label = findLabel(catKey, id);
+      if (label) selected.push({ catKey, stateKey, isRadio: !cat.multi, id, label });
+    });
+  });
+
+  if (selected.length === 0) {
+    tray.classList.add('hidden');
+    wrap.innerHTML = '';
+    return;
+  }
+
+  tray.classList.remove('hidden');
+  if (countEl) countEl.textContent = `✓ 選択中のパーツ（${selected.length}件）`;
+  wrap.innerHTML = '';
+
+  selected.forEach(s => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 hover:bg-rose-50 text-indigo-900 hover:text-rose-700 border border-indigo-200 hover:border-rose-200 transition-colors';
+    chip.innerHTML = `<span>${escapeHtml(s.label)}</span><span class="opacity-65 text-[10px]">×</span>`;
+    chip.title = 'タップして解除';
+    chip.addEventListener('click', () => {
+      if (Array.isArray(appState[s.stateKey])) {
+        appState[s.stateKey] = appState[s.stateKey].filter(x => x !== s.id);
+      } else if (appState[s.stateKey] === s.id) {
+        appState[s.stateKey] = '';
+      }
+      appState.manualEdited = false;
+      renderAll();
+      if (typeof renderGlobalSearchResults === 'function') renderGlobalSearchResults();
+      scheduleDraftSave();
+    });
+    wrap.appendChild(chip);
   });
 }
