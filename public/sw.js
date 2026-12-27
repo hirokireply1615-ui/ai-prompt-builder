@@ -1,5 +1,22 @@
-const CACHE_NAME = 'ai-char-prompt-builder-v248';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon.svg'];
+const CACHE_NAME = 'ai-char-prompt-builder-v249';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './icon.svg',
+  './guide/neutral.webp',
+  './guide/smug.webp',
+  './guide/wink.webp',
+  './guide/excited.webp',
+  './guide/curious.webp',
+  './guide/angry.webp',
+  './guide/shy.webp',
+  './guide/shocked.webp',
+  './guide/worried.webp',
+  './guide/happy.webp'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
