@@ -348,6 +348,10 @@
               <button type="button" id="btn-clear-atmosphere" class="hidden text-[10px] text-sky-700 hover:underline font-semibold">フィルター解除</button>
             </div>
             <div id="atmosphere-filter-chips" class="flex scroll-pills sm:flex-wrap gap-1.5"></div>
+            <div id="atmosphere-whitebg-warning" class="hidden flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900">
+              <span>⚠ 「白背景」がONのため、季節・時間帯フィルターは出力されません</span>
+              <button type="button" id="btn-atmo-turnoff-whitebg" class="shrink-0 px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold">白背景をOFFにする</button>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1048,6 +1052,9 @@
               <span>Step③(背景・光)</span>
             </label>
           </div>
+          <div id="extract-partial-warning" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] font-medium text-amber-900">
+            ⚠ 「①（キャラ見た目）」が含まれていません。<b>前の画像を添付した続きのチャット用</b>です。新規チャットで使う場合は「全部」を押してください。
+          </div>
         </div>
 
         <!-- Editable Prompt Box -->
@@ -1061,9 +1068,12 @@
 
         <!-- Action Buttons -->
         <div class="space-y-2 pt-1">
-          <button type="button" id="btn-copy-chat" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors">
-            <i data-lucide="message-square-plus" class="w-4 h-4"></i>
-            <span>チャット送信用の指示文ごとコピー</span>
+          <button type="button" id="btn-copy-chat" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm flex flex-col items-center justify-center gap-0.5 transition-colors">
+            <span class="flex items-center gap-2">
+              <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+              <span>チャット送信用の指示文ごとコピー</span>
+            </span>
+            <span class="text-[10px] font-normal text-indigo-100">Gemini / ChatGPT にそのまま貼るならこちら</span>
           </button>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" id="btn-copy-raw" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors">
@@ -1281,7 +1291,7 @@
     <div class="bg-white rounded-2xl max-w-3xl w-full modal-panel-dvh flex flex-col shadow-xl overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-slate-900">第2章 完全版プロンプト例文プリセット</h3>
+          <h3 class="text-base font-bold text-slate-900">完成見本・例文プリセット</h3>
           <p class="text-xs text-slate-500">クリックすると各ブロックに自動セットされます</p>
         </div>
         <button type="button" data-close-modal="modal-presets" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
