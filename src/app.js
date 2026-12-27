@@ -364,7 +364,9 @@ function buildJapaneseRecipe() {
       ...labelsOf('bodyType', appState.bodyType),
       ...labelsOf('facialHair', appState.facialHair),
       ...labelsOf('charTraits', appState.charTraits),
-      ...labelsOf('eyePupil', appState.eyePupil)
+      ...labelsOf('eyePupil', appState.eyePupil),
+      ...labelsOf('eyebrowShape', appState.eyebrowShape),
+      ...labelsOf('mouthMakeup', appState.mouthMakeup)
     ];
     if (cLabels.length) groups.push(`【キャラ】${cLabels.join('・')}`);
   }
@@ -390,11 +392,22 @@ function buildJapaneseRecipe() {
   if (ex[3]) {
     const bgLabels = appState.whiteBg
       ? ['白背景']
-      : [...labelsOf('background', appState.background), ...labelsOf('lighting', appState.lighting), ...labelsOf('effect', appState.effect)];
+      : [
+          ...labelsOf('background', appState.background),
+          ...labelsOf('lighting', appState.lighting),
+          ...labelsOf('effect', appState.effect),
+          ...(appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter] ? [ATMOSPHERE_FILTERS[appState.atmosphereFilter].label.replace(/^[^\wぁ-んァ-ヶ一-龥]+\s*/, '')] : [])
+        ];
     if (bgLabels.length) groups.push(`【背景・光】${bgLabels.join('・')}`);
   } else if (isOnlyStep1) {
     groups.push('【背景】白背景');
   }
+  if (appState.aspectRatio) {
+    const arLbl = findLabel('aspectRatio', appState.aspectRatio);
+    if (arLbl) groups.push(`【比率】${arLbl}`);
+  }
+  if (appState.customPrefix && appState.customPrefix.trim()) groups.push(`【先頭追記】${appState.customPrefix.trim()}`);
+  if (appState.customSuffix && appState.customSuffix.trim()) groups.push(`【末尾追記】${appState.customSuffix.trim()}`);
   return groups.join(' ／ ') || '項目を選択するとここに日本語の要約が表示されます';
 }
 
@@ -1197,7 +1210,7 @@ function buildPromptBlocks() {
       b5Parts.push('cel-shaded crisp character sharply layered over a soft matte painted environment');
     }
   }
-  if (appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter]) {
+  if (!appState.whiteBg && appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter]) {
     const af = ATMOSPHERE_FILTERS[appState.atmosphereFilter];
     b5Parts.push(dialect === 'sdxl_nai' ? af.sdxl : af.natural);
   }
@@ -1300,11 +1313,11 @@ function updateStepUI() {
     const s = Number(tab.dataset.step);
     const badge = tab.querySelector('.step-badge');
     if (s === appState.step) {
-      tab.className = 'step-tab flex items-center gap-3 p-2.5 rounded-xl border text-left transition-all border-indigo-600 bg-indigo-50 text-indigo-950 shadow-sm';
-      badge.className = 'step-badge w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 bg-indigo-600 text-white';
+      tab.className = 'step-tab flex flex-col justify-between px-2.5 py-1.5 rounded-xl border text-left transition-all border-indigo-600 bg-indigo-50 text-indigo-950 shadow-sm';
+      badge.className = 'step-badge w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 bg-indigo-600 text-white';
     } else {
-      tab.className = 'step-tab flex items-center gap-3 p-2.5 rounded-xl border text-left transition-all border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
-      badge.className = 'step-badge w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 bg-slate-100 text-slate-600';
+      tab.className = 'step-tab flex flex-col justify-between px-2.5 py-1.5 rounded-xl border text-left transition-all border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
+      badge.className = 'step-badge w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 bg-slate-100 text-slate-600';
     }
   });
 
@@ -1433,6 +1446,7 @@ function updateStepUI() {
   if (mobileStep) mobileStep.textContent = `Step ${appState.step} 編集中`;
 
   updateStepProgressUI();
+  if (typeof syncToggleAllButtonLabel === 'function') syncToggleAllButtonLabel();
 }
 
 function updateStepProgressUI() {
@@ -2036,6 +2050,7 @@ function renderAll() {
   renderPromptOutput();
   if (typeof renderGachaLockChips === 'function') renderGachaLockChips();
   if (typeof renderAtmosphereChips === 'function') renderAtmosphereChips();
+  if (typeof updateExtractPartialWarning === 'function') updateExtractPartialWarning();
   if (typeof renderColorBalanceBar === 'function') renderColorBalanceBar();
   if (typeof renderEmphasisTray === 'function') renderEmphasisTray();
   if (typeof updateDetailCountBadges === 'function') updateDetailCountBadges();
@@ -2497,14 +2512,15 @@ document.getElementById('btn-rand-char').addEventListener('click', () => {
 
 document.getElementById('btn-rand-action').addEventListener('click', () => {
   appState.expression = pickRandomItem('expression');
-  appState.pose = [pickRandomItem('pose')].filter(Boolean);
+  const pickedPose = pickRandomItem('pose');
+  appState.pose = [pickedPose].filter(Boolean);
   appState.outfit = pickRandomItem('outfit');
   appState.colorPalette = Math.random() < 0.7 ? pickRandomItem('colorPalette') : '';
-  appState.heldItem = Math.random() < 0.5 ? [pickRandomItem('heldItem')].filter(Boolean) : [];
+  appState.heldItem = pickCompatibleHeldItem(pickedPose, 0.45);
   appState.gaze = pickRandomItem('gaze');
   appState.manualEdited = false;
   renderAll();
-  showToast('表情・ポーズ・衣装・小道具をおまかせで組み合わせました');
+  showToast('表情・ポーズ・衣装・小道具をおまかせで組み合わせました（手ふさがり衝突回避）');
 });
 
 document.getElementById('btn-rand-bg').addEventListener('click', () => {
@@ -3282,6 +3298,8 @@ window.addEventListener('popstate', () => {
     closeModal(_modalHistoryStack[_modalHistoryStack.length - 1], true);
   } else if (previewAside.classList.contains('sheet-open')) {
     closePreviewSheet(true);
+  } else if (typeof _returnToStartFromPopstate === 'function' && !document.body.classList.contains('start-active')) {
+    _returnToStartFromPopstate();
   }
 });
 
@@ -4016,19 +4034,7 @@ function runLockedCompatibleGacha() {
     const pickedPose = pickCompatibleId('pose');
     appState.pose = [pickedPose].filter(Boolean);
     appState.gaze = pickCompatibleId('gaze');
-    // Hand-busy guard: NEVER combine two-handed/occupied poses with unrelated held items (prevents 3-arm artifacts!)
-    const HAND_BUSY_POSES = new Set(['ps1','ps2','ps3','ps4','ps6','ps7','ps8','ps13','ps15','ps19','ps30','ps33','ps35','ps36','ps37','ps39','ps41','ps42']);
-    if (pickedPose === 'ps6' || pickedPose === 'ps7' || pickedPose === 'ps41') {
-      appState.heldItem = [pickedPose === 'ps6' ? 'hi1' : 'hi2'];
-    } else if (HAND_BUSY_POSES.has(pickedPose)) {
-      // Hands-free wearable / companion props stay safe even on two-handed poses!
-      const HANDS_FREE_PROPS = ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'];
-      appState.heldItem = Math.random() < 0.35
-        ? [HANDS_FREE_PROPS[Math.floor(Math.random() * HANDS_FREE_PROPS.length)]]
-        : [];
-    } else {
-      appState.heldItem = Math.random() < 0.4 ? [pickCompatibleId('heldItem')].filter(Boolean) : [];
-    }
+    appState.heldItem = pickCompatibleHeldItem(pickedPose, 0.4);
     changedLabels.push('表情・ポーズ');
   }
 
@@ -4161,6 +4167,8 @@ function renderAtmosphereChips() {
   if (!wrap) return;
   const active = appState.atmosphereFilter || '';
   if (clearBtn) clearBtn.classList.toggle('hidden', !active);
+  const wbWarn = document.getElementById('atmosphere-whitebg-warning');
+  if (wbWarn) wbWarn.classList.toggle('hidden', !(active && appState.whiteBg));
   wrap.innerHTML = '';
 
   Object.entries(ATMOSPHERE_FILTERS).forEach(([id, info]) => {
@@ -4502,11 +4510,29 @@ if (btnQsTools) {
     }
   }
 
+  let _builderHistoryPushed = false;
+  window._returnToStartFromPopstate = () => {
+    _builderHistoryPushed = false;
+    syncStartScreenUI();
+    builderShell.classList.add('hidden');
+    builderShell.classList.remove('flex');
+    startScreen.classList.remove('hidden');
+    document.body.classList.add('start-active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   function enterBuilder(targetStep, runGachaAfter = false) {
+    const wasStart = document.body.classList.contains('start-active');
     startScreen.classList.add('hidden');
     builderShell.classList.remove('hidden');
     builderShell.classList.add('flex');
     document.body.classList.remove('start-active');
+    if (wasStart && !_builderHistoryPushed) {
+      try {
+        history.pushState({ overlay: 'builder' }, '');
+        _builderHistoryPushed = true;
+      } catch (e) {}
+    }
 
     if (targetStep >= 1 && targetStep <= 3) {
       appState.step = targetStep;
@@ -4520,12 +4546,10 @@ if (btnQsTools) {
   }
 
   function returnToStart() {
-    syncStartScreenUI();
-    builderShell.classList.add('hidden');
-    builderShell.classList.remove('flex');
-    startScreen.classList.remove('hidden');
-    document.body.classList.add('start-active');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (_builderHistoryPushed && history.state && history.state.overlay === 'builder') {
+      try { history.back(); return; } catch (e) {}
+    }
+    window._returnToStartFromPopstate();
   }
 
   modelBtns.forEach(btn => {
@@ -5213,5 +5237,64 @@ function renderSearchSelectedTray() {
       scheduleDraftSave();
     });
     wrap.appendChild(chip);
+  });
+}
+
+// =====================================================================
+// ver2.49: Shared Hand-Busy Helper, Extract Warning, Toggle-All Sync
+// =====================================================================
+const HAND_BUSY_POSES = new Set([
+  'ps1','ps2','ps3','ps4','ps6','ps7','ps8','ps13','ps15','ps19',
+  'ps30','ps33','ps35','ps36','ps37','ps39','ps41','ps42'
+]);
+const HANDS_FREE_PROPS = ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'];
+
+function pickCompatibleHeldItem(poseId, freeChance = 0.4) {
+  if (poseId === 'ps6' || poseId === 'ps7' || poseId === 'ps41') {
+    return [poseId === 'ps6' ? 'hi1' : 'hi2'];
+  }
+  if (HAND_BUSY_POSES.has(poseId)) {
+    return Math.random() < 0.35
+      ? [HANDS_FREE_PROPS[Math.floor(Math.random() * HANDS_FREE_PROPS.length)]]
+      : [];
+  }
+  return Math.random() < freeChance
+    ? [pickCompatibleId('heldItem')].filter(Boolean)
+    : [];
+}
+
+function syncToggleAllButtonLabel() {
+  const btn = document.getElementById('btn-toggle-all-details');
+  if (!btn) return;
+  const visibleBodies = [1, 2, 3, 4, 5]
+    .filter(n => {
+      const sec = document.getElementById(`block-${n}`);
+      return sec && !sec.classList.contains('hidden');
+    })
+    .map(n => document.getElementById(`block-body-${n}`))
+    .filter(Boolean);
+  const allOpen = visibleBodies.length > 0 && visibleBodies.every(b => !b.classList.contains('hidden'));
+  btn.textContent = allOpen ? 'すべて閉じる' : 'すべて開く';
+}
+
+function updateExtractPartialWarning() {
+  const warn = document.getElementById('extract-partial-warning');
+  if (!warn) return;
+  const ex = appState.extractSteps || { 1: true, 2: true, 3: true };
+  const isPartial = !ex[1] && (ex[2] || ex[3]);
+  warn.classList.toggle('hidden', !isPartial);
+}
+
+const btnTurnOffWhiteBgAtmo = document.getElementById('btn-atmo-turnoff-whitebg');
+if (btnTurnOffWhiteBgAtmo) {
+  btnTurnOffWhiteBgAtmo.addEventListener('click', () => {
+    appState.whiteBg = false;
+    whiteBgManualOverride = true;
+    appState.manualEdited = false;
+    renderAll();
+    scheduleDraftSave();
+    if (typeof setGuideMood === 'function') {
+      setGuideMood('wink', '白背景をOFFにしたよ！季節・時間帯の空気がしっかり反映されるよ。');
+    }
   });
 }
