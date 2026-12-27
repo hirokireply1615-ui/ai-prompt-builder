@@ -25,25 +25,25 @@ let appState = {
   hexAccentEnabled: false,
   hexAccentColor: '#E08A2B',
   hexAccentTarget: '',
-  baseQuality: true,
-  style: 'st2',
+  baseQuality: false,
+  style: '',
   styleExtra: '',
-  sheetMode: 'sm1',
+  sheetMode: '',
   composition: [],
   compExtra: '',
-  gender: 'gd1',
-  hairColor: 'hc1',
-  hairLength: 'hl14',
-  hairBangs: 'hb1',
+  gender: '',
+  hairColor: '',
+  hairLength: '',
+  hairBangs: '',
   hairArrange: [],
-  hairTexture: ['ht1'],
+  hairTexture: [],
   hairAnime: [],
   hairColorPattern: '',
   hairSheen: '',
   hairSide: '',
   eyes: [],
   eyePupil: [],
-  eyeColor: ['ec1'],
+  eyeColor: [],
   eyelashShape: '',
   eyelashColor: '',
   eyebrowShape: '',
@@ -67,11 +67,11 @@ let appState = {
   gaze: '',
   motionCue: [],
   foreground: '',
-  charExtra: 'hair ornament',
-  expression: 'ex1',
+  charExtra: '',
+  expression: '',
   mangaMarks: [],
   pose: [],
-  outfit: 'of2',
+  outfit: '',
   outfitParts: [],
   outfitBottom: [],
   outfitGear: [],
@@ -79,12 +79,12 @@ let appState = {
   outfitColor: '',
   outfitColorPattern: '',
   actionExtra: '',
-  whiteBg: true,
+  whiteBg: false,
   background: '',
   lighting: [],
   effect: [],
   bgExtra: '',
-  includeNegative: true,
+  includeNegative: false,
   negativeText: config.defaultNegative,
   extractSteps: { 1: true, 2: true, 3: true },
   provisionalKeys: {},
@@ -106,6 +106,7 @@ let appState = {
     scene: false
   }
 };
+const BLANK_APP_STATE = JSON.parse(JSON.stringify(appState));
 
 function mergeWithDefaultConfig(saved) {
   const merged = JSON.parse(JSON.stringify(saved));
@@ -3526,6 +3527,8 @@ document.querySelectorAll('.bg-genre-btn').forEach(btn => {
 // Auto-save working appState as draft (ver2.31)
 let _draftSaveTimer = null;
 function scheduleDraftSave() {
+  // Never overwrite a saved draft while sitting untouched on the Start Screen
+  if (document.body.classList.contains('start-active')) return;
   if (_draftSaveTimer) clearTimeout(_draftSaveTimer);
   _draftSaveTimer = setTimeout(() => {
     try {
@@ -3552,7 +3555,8 @@ function loadDraftState() {
 
 // Init
 window.addEventListener('DOMContentLoaded', () => {
-  const restoredDraft = loadDraftState();
+  // Start completely blank so first-time users never hit accidental pre-filled tags.
+  // Saved draft is restored only when the user clicks "前回の続きから再開".
   renderAll();
   updateRecordsBadge();
   const _inpPre = document.getElementById('input-custom-prefix');
@@ -3564,9 +3568,6 @@ window.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) lucide.createIcons();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-  if (restoredDraft) {
-    showToast('前回の作業状態を自動復元しました');
   }
 });
 
@@ -3986,6 +3987,7 @@ function runLockedCompatibleGacha() {
         appState.proportion = stPreset.proportion || '';
         appState.finishing = Array.isArray(stPreset.finishing) ? stPreset.finishing.slice() : [];
       }
+      appState.baseQuality = true;
       changedLabels.push('画風');
     }
   }
@@ -4597,7 +4599,9 @@ if (btnQsTools) {
 
   if (btnResume) {
     btnResume.addEventListener('click', () => {
+      const ok = loadDraftState();
       enterBuilder(appState.step || 1, false);
+      if (ok) showToast('前回の作業状態を復元しました');
     });
   }
 
