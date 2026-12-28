@@ -115,6 +115,16 @@
           <button type="button" id="btn-start-presets" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-medium transition-colors">
             📚 見本から選ぶ
           </button>
+          <button type="button" id="btn-start-style-dna" class="px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 font-semibold transition-colors">
+            🎨 スタイルJSON固定
+          </button>
+        </div>
+        <div id="start-style-dna-banner" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-violet-50 border border-violet-200 text-xs text-violet-900">
+          <span id="start-style-dna-summary" class="font-semibold truncate">🎨 スタイルJSON固定中</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btn-start-dna-edit" class="px-2 py-0.5 rounded-md bg-white border border-violet-200 text-violet-800 text-[11px] font-semibold hover:bg-violet-100">設定</button>
+            <button type="button" id="btn-start-dna-clear" class="px-2 py-0.5 rounded-md bg-white border border-rose-200 text-rose-700 text-[11px] font-semibold hover:bg-rose-50">解除</button>
+          </div>
         </div>
       </div>
     </div>
@@ -199,10 +209,16 @@
             </div>
           </button>
         </div>
-        <label class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer select-none shrink-0" title="現在選択中のステップに関連するブロックだけを表示して縦スクロールを減らします">
-          <input type="checkbox" id="chk-focus-mode" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5" checked />
-          <span>今のステップのみ表示</span>
-        </label>
+        <div class="flex items-center justify-end gap-1.5 shrink-0">
+          <label class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer select-none shrink-0" title="現在選択中のステップに関連するブロックだけを表示して縦スクロールを減らします">
+            <input type="checkbox" id="chk-focus-mode" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5" checked />
+            <span>今のステップのみ表示</span>
+          </label>
+          <label id="editor-extended-pill" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 cursor-pointer select-none shrink-0 transition-colors" title="大人向け拡張モード（ON時はSDXL/NovelAI専用）">
+            <input type="checkbox" id="chk-editor-extended-mode" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5" />
+            <span>詳細・拡張</span>
+          </label>
+        </div>
       </div>
     </div>
   </div>
@@ -223,6 +239,22 @@
         <button type="button" id="btn-toggle-all-details" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white/90 hover:bg-white border border-current/20 text-[11px] font-semibold whitespace-nowrap transition-colors shadow-sm" title="現在表示中のステップ内の項目カードを一括で開閉します">すべて開く</button>
       </div>
 
+      <!-- Active Style DNA Status Banner -->
+      <div id="style-dna-active-banner" class="hidden rounded-2xl border border-violet-300 bg-violet-50/90 px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs text-violet-950">
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded-md bg-violet-600 text-white text-[10px] font-bold shrink-0">🔒 スタイルJSON固定中</span>
+            <span id="style-dna-active-name" class="font-bold truncate"></span>
+            <span id="style-dna-active-density" class="text-[10px] px-1.5 py-0.5 rounded-full bg-white border border-violet-200 text-violet-700 font-semibold">標準</span>
+          </div>
+          <div id="style-dna-active-axes" class="text-[11px] text-violet-800"></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-banner-dna-edit" class="px-2.5 py-1 rounded-lg bg-white hover:bg-violet-100 border border-violet-200 text-violet-800 text-[11px] font-semibold">設定・切替</button>
+          <button type="button" id="btn-banner-dna-disable" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold">固定解除</button>
+        </div>
+      </div>
+
       <!-- Beginner Quick-Start Card -->
       <div class="bg-gradient-to-br from-indigo-50 via-white to-sky-50 rounded-2xl border border-indigo-200/80 p-3.5 sm:p-4 shadow-sm space-y-2.5">
         <div class="flex items-start justify-between gap-2">
@@ -241,6 +273,9 @@
           <button type="button" id="btn-quickstart-tools" class="col-span-2 sm:col-span-1 py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition-colors flex items-center justify-center gap-1.5">
             <span>🔎 検索・こだわり道具を開く</span>
           </button>
+          <button type="button" id="btn-quickstart-style-dna" class="col-span-2 sm:col-span-1 py-2 px-3 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
+            <span>🎨 スタイルJSON固定</span>
+          </button>
         </div>
       </div>
 
@@ -248,11 +283,19 @@
       <details id="tools-hub-details" class="bg-slate-100/70 rounded-2xl border border-slate-200/90 p-2.5 sm:p-3 space-y-3">
         <summary class="cursor-pointer select-none px-1.5 py-0.5 flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
           <span class="flex items-center gap-1.5">
-            <span>🧰 便利な道具（検索・配色バー・ガチャ・季節・逆引き）</span>
+            <span>🧰 便利な道具（検索・配色バー・ガチャ・季節・逆引き・スタイルJSON）</span>
           </span>
           <span class="text-[10px] font-medium text-slate-500">タップで開閉</span>
         </summary>
         <div class="space-y-3 pt-2">
+      <!-- Style DNA Launcher Card inside Tools Hub -->
+      <div class="bg-white rounded-2xl border border-violet-200/80 p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-violet-950">🎨 スタイルJSON固定（Style DNA）</div>
+          <p class="text-[11px] text-slate-600 mt-0.5">1枚の絵の特徴JSONを固定し、キャラやシーンだけ自由に組み替えます。</p>
+        </div>
+        <button type="button" id="btn-tools-open-style-dna" class="shrink-0 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-colors">JSONを読み込む / 設定</button>
+      </div>
       <!-- Global Chip Quick Search -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
         <div class="flex items-center gap-2">
@@ -377,6 +420,7 @@
               <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-violet-100 text-violet-700">① 品質・塗りスタイル</span>
               <span id="lock-badge-1" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
               <span id="block-summary-1" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+              <span id="dna-lock-badge-1" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-800 border border-violet-200">🔒 JSON固定中</span>
             </div>
             <p class="text-[11px] sm:text-xs text-slate-500">絵の塗り方・雰囲気を決めます</p>
           </div>
@@ -458,6 +502,7 @@
               <span id="block-2-title" class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-100 text-blue-700">② 構図・カメラアングル</span>
               <span id="lock-badge-2" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
               <span id="block-summary-2" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+              <span id="dna-lock-badge-2" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-800 border border-violet-200">🔒 JSON固定中</span>
             </div>
             <p id="block-2-desc" class="text-[11px] sm:text-xs text-slate-500">引き・角度・レンズ・余白・比率を決めます</p>
           </div>
@@ -880,6 +925,7 @@
               <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-emerald-100 text-emerald-700">⑤ 背景・ライティング・効果</span>
               <span id="lock-badge-5" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-600"><i data-lucide="lock" class="w-3 h-3"></i>別のステップで編集</span>
               <span id="block-summary-5" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">未選択</span>
+              <span id="dna-lock-badge-5" class="hidden items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-800 border border-violet-200">🔒 JSON固定中</span>
             </div>
             <p class="text-[11px] sm:text-xs text-slate-500">場所・光・季節・白背景を決めます</p>
           </div>
@@ -1450,6 +1496,107 @@
       </div>
 
       <div id="records-list" class="p-5 overflow-y-auto custom-scrollbar flex-1 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Style DNA JSON Lock (ver2.51) -->
+  <div id="modal-style-dna" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full modal-panel-dvh flex flex-col shadow-xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">🎨 スタイルJSON固定（Style DNA）</h3>
+          <p class="text-[11px] text-slate-500">1枚の絵の特徴JSONを読み込んで固定し、キャラやシーンだけ自由に作れます</p>
+        </div>
+        <button type="button" data-close-modal="modal-style-dna" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="閉じる">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scrollbar space-y-4">
+        <!-- 1. JSON Input -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="input-style-dna-name" class="text-xs font-bold text-slate-800">1. スタイルJSONを入力（任意で名前を付けられます）</label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer">
+                <span>ファイル読込</span>
+                <input type="file" id="input-style-dna-file" accept=".json,application/json" class="hidden" />
+              </label>
+              <button type="button" id="btn-style-dna-sample" class="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-800 text-[11px] font-semibold">サンプル読込</button>
+              <button type="button" id="btn-style-dna-clear-text" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-medium">クリア</button>
+            </div>
+          </div>
+          <input type="text" id="input-style-dna-name" placeholder="スタイル名（空欄なら自動命名 例: 藍色×金アクセント）" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400" />
+          <textarea id="textarea-style-dna-json" rows="6" placeholder="ここにスタイル特徴JSONを貼り付けてください（```json 〜 ``` のまま貼り付けてもOK）" class="w-full p-2.5 text-xs font-mono rounded-xl border border-violet-200 bg-violet-50/20 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 custom-scrollbar"></textarea>
+          <p id="style-dna-error" class="hidden text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5"></p>
+        </div>
+
+        <!-- 2. Lock Axes -->
+        <div class="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-xs font-bold text-slate-800">2. JSONで固定する軸を選択</div>
+          <div class="grid grid-cols-1 gap-1.5 text-xs text-slate-700">
+            <label class="inline-flex items-start gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="chk-dna-lock-style" class="mt-0.5 rounded border-violet-300 text-violet-600 focus:ring-violet-500" checked />
+              <span><b>画風・塗り・線</b> <span class="text-[11px] text-slate-500">（style_prompt_seed / overall / materials）</span></span>
+            </label>
+            <label class="inline-flex items-start gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="chk-dna-lock-color" class="mt-0.5 rounded border-violet-300 text-violet-600 focus:ring-violet-500" checked />
+              <span><b>配色・HEX</b> <span class="text-[11px] text-slate-500">（color_palette → 配色バーにも反映）</span></span>
+            </label>
+            <label class="inline-flex items-start gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="chk-dna-lock-lighting" class="mt-0.5 rounded border-violet-300 text-violet-600 focus:ring-violet-500" checked />
+              <span><b>光・空気感</b> <span class="text-[11px] text-slate-500">（lighting_and_atmosphere）</span></span>
+            </label>
+            <label class="inline-flex items-start gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="chk-dna-lock-composition" class="mt-0.5 rounded border-violet-300 text-violet-600 focus:ring-violet-500" />
+              <span><b>構図・カメラ・比率</b> <span class="text-[11px] text-slate-500">（composition_and_camera）</span></span>
+            </label>
+            <label class="inline-flex items-start gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="chk-dna-lock-avoid" class="mt-0.5 rounded border-violet-300 text-violet-600 focus:ring-violet-500" checked />
+              <span><b>NG事項・禁止色</b> <span class="text-[11px] text-slate-500">（avoid / forbidden_colors）</span></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. Output Density Mode -->
+        <div class="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-xs font-bold text-slate-800">3. 出力密度モード</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="flex items-start gap-2 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer select-none">
+              <input type="radio" name="style_dna_density" value="standard" class="mt-0.5 accent-violet-600" checked />
+              <div>
+                <div class="font-bold text-slate-900">標準（バランス）</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">style_prompt_seedと各軸の要点を簡潔に出力（迷ったらこれ）</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-2 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer select-none">
+              <input type="radio" name="style_dna_density" value="detailed" class="mt-0.5 accent-violet-600" />
+              <div>
+                <div class="font-bold text-slate-900">詳細（忠実再現）</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">光・質感・HEX・must_preserveまで展開（Gemini / ChatGPT向け）</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 4. Preview Box -->
+        <div id="style-dna-preview-box" class="hidden rounded-xl border border-violet-200 bg-violet-50/70 p-3 space-y-2 text-xs"></div>
+
+        <!-- 5. Saved My Styles Library -->
+        <div class="space-y-2 pt-2 border-t border-slate-200">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">マイ・スタイル保存一覧</span>
+            <span id="style-dna-library-count" class="text-[10px] text-slate-500">0件</span>
+          </div>
+          <div id="style-dna-library-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="p-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2">
+        <button type="button" id="btn-style-dna-apply" class="flex-1 min-w-[160px] py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-bold transition-colors">このJSONを固定して適用</button>
+        <button type="button" id="btn-style-dna-save-lib" class="py-2.5 px-3 rounded-xl bg-white hover:bg-violet-50 text-violet-800 border border-violet-200 text-xs sm:text-sm font-semibold transition-colors">マイスタイルに保存</button>
+        <button type="button" id="btn-style-dna-disable" class="hidden py-2.5 px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition-colors">固定を解除</button>
+      </div>
     </div>
   </div>
 
