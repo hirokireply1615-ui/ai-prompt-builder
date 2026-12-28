@@ -104,6 +104,20 @@ let appState = {
     outfit: false,
     action: false,
     scene: false
+  },
+  styleDna: {
+    enabled: false,
+    name: '',
+    rawJson: '',
+    parsed: null,
+    density: 'standard',
+    locks: {
+      style: true,
+      color: true,
+      lighting: true,
+      composition: false,
+      avoid: true
+    }
   }
 };
 const BLANK_APP_STATE = JSON.parse(JSON.stringify(appState));
@@ -343,6 +357,10 @@ function buildJapaneseRecipe() {
   const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
   const groups = [];
   const labelsOf = (catKey, val) => (Array.isArray(val) ? val : [val]).map(id => findLabel(catKey, id)).filter(Boolean);
+  if (appState.styleDna && appState.styleDna.enabled && appState.styleDna.parsed && typeof getActiveDnaAxesLabels === 'function') {
+    const activeAxesLabels = getActiveDnaAxesLabels(appState.styleDna);
+    groups.push(`【スタイルJSON固定】${appState.styleDna.name || 'カスタム'}（${activeAxesLabels.join('・') || '軸なし'}）`);
+  }
 
   if (ex[1]) {
     const sLabels = [
@@ -1021,15 +1039,25 @@ function getStep1Parts() {
   if (useQualityTags && appState.baseQuality && config.baseQuality) {
     b1Parts.push(config.baseQuality);
   }
-  if (appState.style) b1Parts.push(findTag('style', appState.style));
-  if (appState.linework) b1Parts.push(findTag('linework', appState.linework));
-  if (appState.shadingBoundary) b1Parts.push(findTag('shadingBoundary', appState.shadingBoundary));
+  const _dnaCompiled1 = (typeof compileStyleDna === 'function') ? compileStyleDna(appState.styleDna, dialect) : null;
+  const _dnaStyleLocked = Boolean(_dnaCompiled1 && isDnaLocked('style'));
+  const _dnaColorLocked = Boolean(_dnaCompiled1 && isDnaLocked('color'));
+  if (_dnaStyleLocked && _dnaCompiled1.styleText) {
+    b1Parts.push(_dnaCompiled1.styleText);
+  } else {
+    if (appState.style) b1Parts.push(findTag('style', appState.style));
+    if (appState.linework) b1Parts.push(findTag('linework', appState.linework));
+    if (appState.shadingBoundary) b1Parts.push(findTag('shadingBoundary', appState.shadingBoundary));
+    (appState.finishing || []).forEach(id => {
+      const t = findTag('finishing', id);
+      if (t) b1Parts.push(t);
+    });
+  }
   if (appState.proportion) b1Parts.push(findTag('proportion', appState.proportion));
-  (appState.finishing || []).forEach(id => {
-    const t = findTag('finishing', id);
-    if (t) b1Parts.push(t);
-  });
   if (appState.styleExtra.trim()) b1Parts.push(appState.styleExtra.trim());
+  if (_dnaColorLocked && _dnaCompiled1.colorText) {
+    b1Parts.push(_dnaCompiled1.colorText);
+  }
 
   const b3Parts = [];
   if (appState.gender) b3Parts.push(findTag('gender', appState.gender));
@@ -1104,6 +1132,12 @@ function getEffectiveNegativeText() {
   const extraList = [];
   if (appState.subtractionMode) extraList.push(...SUBTRACTION_NEG_TOKENS);
   if (appState.style === 'st20' || appState.style === 'st21') extraList.push(...PIXEL_ART_NEG_TOKENS);
+  if (typeof isDnaLocked === 'function' && isDnaLocked('avoid') && typeof compileStyleDna === 'function') {
+    const _dnaNeg = compileStyleDna(appState.styleDna, appState.modelDialect || 'gemini_flux');
+    if (_dnaNeg && _dnaNeg.avoidTokens && _dnaNeg.avoidTokens.length) {
+      extraList.push(..._dnaNeg.avoidTokens);
+    }
+  }
   if (!extraList.length) return base;
   const existing = new Set(base.split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
   const extras = extraList.filter(t => !existing.has(t.toLowerCase()));
@@ -1117,16 +1151,26 @@ function buildPromptBlocks() {
   const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
   const { b1Parts, b3Parts } = getStep1Parts();
 
+  const dnaCompiled = (typeof compileStyleDna === 'function') ? compileStyleDna(appState.styleDna, dialect) : null;
+  const dnaCompLocked = Boolean(dnaCompiled && isDnaLocked('composition'));
+  const dnaColorLocked = Boolean(dnaCompiled && isDnaLocked('color'));
+  const dnaLightLocked = Boolean(dnaCompiled && isDnaLocked('lighting'));
+  const dnaAvoidLocked = Boolean(dnaCompiled && isDnaLocked('avoid') && dnaCompiled.avoidTokens && dnaCompiled.avoidTokens.length);
+
   // Block 2: Composition & Lens (Step 2 only; never mix sheetMode here)
   const b2Parts = [];
-  appState.composition.forEach(id => {
-    const t = findTag('composition', id);
-    if (t) b2Parts.push(t);
-  });
-  if (appState.lens) b2Parts.push(findTag('lens', appState.lens));
-  if (appState.negativeSpace) {
-    const nsTag = findTag('negativeSpace', appState.negativeSpace);
-    if (nsTag) b2Parts.push(nsTag);
+  if (dnaCompLocked && dnaCompiled.compText) {
+    b2Parts.push(dnaCompiled.compText);
+  } else {
+    appState.composition.forEach(id => {
+      const t = findTag('composition', id);
+      if (t) b2Parts.push(t);
+    });
+    if (appState.lens) b2Parts.push(findTag('lens', appState.lens));
+    if (appState.negativeSpace) {
+      const nsTag = findTag('negativeSpace', appState.negativeSpace);
+      if (nsTag) b2Parts.push(nsTag);
+    }
   }
   if (appState.compExtra.trim()) b2Parts.push(appState.compExtra.trim());
 
@@ -1145,7 +1189,7 @@ function buildPromptBlocks() {
     if (t) b4Parts.push(t);
   });
   (appState.heldItem || []).forEach(id => { const t = findTag('heldItem', id); if (t) b4Parts.push(t); });
-  if (appState.colorPalette) b4Parts.push(findTag('colorPalette', appState.colorPalette));
+  if (!dnaColorLocked && appState.colorPalette) b4Parts.push(findTag('colorPalette', appState.colorPalette));
   if (appState.autoEnrich) {
     if ((appState.heldItem || []).some(id => ['hi1', 'hi2', 'hi3', 'hi5', 'hi8'].includes(id)) && !(appState.pose || []).some(p => ['ps6', 'ps7'].includes(p))) {
       b4Parts.push('natural grip with fingers wrapped around the handle');
@@ -1176,20 +1220,30 @@ function buildPromptBlocks() {
         b5Parts.push(dialect !== 'sdxl_nai' ? `against a backdrop of ${bgTag}` : bgTag);
       }
     }
-    appState.lighting.forEach(id => {
-      const t = findTag('lighting', id);
+    if (dnaLightLocked && dnaCompiled.lightingText) {
+      b5Parts.push(dnaCompiled.lightingText);
+    } else {
+      appState.lighting.forEach(id => {
+        const t = findTag('lighting', id);
+        if (t) b5Parts.push(t);
+      });
+    }
+  }
+  if (!dnaLightLocked) {
+    (appState.texture || []).forEach(id => {
+      const t = findTag('texture', id);
       if (t) b5Parts.push(t);
     });
   }
-  (appState.texture || []).forEach(id => {
-    const t = findTag('texture', id);
-    if (t) b5Parts.push(t);
-  });
-  if (appState.hexMainEnabled && appState.hexMainTarget.trim()) {
-    b5Parts.push(`${appState.hexMainTarget.trim()} in ${appState.hexMainColor.toUpperCase()}`);
-  }
-  if (appState.hexAccentEnabled && appState.hexAccentTarget.trim()) {
-    b5Parts.push(`${appState.hexAccentTarget.trim()} in ${appState.hexAccentColor.toUpperCase()}`);
+  if (!dnaColorLocked) {
+    if (appState.hexMainEnabled && appState.hexMainTarget.trim()) {
+      b5Parts.push(`${appState.hexMainTarget.trim()} in ${appState.hexMainColor.toUpperCase()}`);
+    }
+    if (appState.hexAccentEnabled && appState.hexAccentTarget.trim()) {
+      b5Parts.push(`${appState.hexAccentTarget.trim()} in ${appState.hexAccentColor.toUpperCase()}`);
+    }
+  } else if (!ex[1] && ex[3] && dnaCompiled.colorText) {
+    b5Parts.push(dnaCompiled.colorText);
   }
   appState.effect.forEach(id => {
     if (appState.subtractionMode && (id === 'ef1' || id === 'ef2')) return;
@@ -1211,7 +1265,7 @@ function buildPromptBlocks() {
       b5Parts.push('cel-shaded crisp character sharply layered over a soft matte painted environment');
     }
   }
-  if (!appState.whiteBg && appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter]) {
+  if (!dnaLightLocked && !appState.whiteBg && appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter]) {
     const af = ATMOSPHERE_FILTERS[appState.atmosphereFilter];
     b5Parts.push(dialect === 'sdxl_nai' ? af.sdxl : af.natural);
   }
@@ -1272,34 +1326,49 @@ function buildPromptBlocks() {
 
   // Model-specific suppression suffix applies regardless of which steps are extracted
   const negClean = getEffectiveNegativeText();
-  if (appState.includeNegative && negClean) {
+  if ((appState.includeNegative || dnaAvoidLocked) && negClean) {
     if (dialect === 'midjourney') {
-      const mjNeg = negClean.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5).join(', ');
+      const limit = dnaAvoidLocked ? 8 : 5;
+      const mjNeg = negClean.split(',').map(s => s.trim()).filter(Boolean).slice(0, limit).join(', ');
       if (mjNeg) {
         resultBlocks.push({ label: '抑制(--no)', text: `--no ${mjNeg}`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
       }
     } else if (dialect === 'gpt_image') {
       resultBlocks.push({ label: '制約(GPT)', text: `Constraints: Do not add ${negClean}.`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
+    } else if (dialect === 'gemini_flux' && dnaAvoidLocked) {
+      resultBlocks.push({
+        label: 'スタイルDNA(NG)',
+        text: `Avoid: ${dnaCompiled.avoidTokens.join(', ')}.`,
+        color: 'bg-violet-100 text-violet-900 border-violet-200'
+      });
     }
   }
 
-  if (appState.emitAspectRatio && appState.aspectRatio) {
-    const arMap = {
-      ar_portrait: { mj: '--ar 9:16', text: 'vertical 9:16 aspect ratio' },
-      ar_square: { mj: '--ar 1:1', text: 'square 1:1 aspect ratio' },
-      ar_landscape: { mj: '--ar 16:9', text: 'horizontal 16:9 aspect ratio' },
-      ar_4_5: { mj: '--ar 4:5', text: 'vertical 4:5 aspect ratio' },
-      ar_2_3: { mj: '--ar 2:3', text: 'portrait 2:3 aspect ratio' },
-      ar_3_4: { mj: '--ar 3:4', text: 'portrait 3:4 aspect ratio' },
-      ar_21_9: { mj: '--ar 21:9', text: 'ultrawide 21:9 cinematic aspect ratio' }
-    };
-    const arInfo = arMap[appState.aspectRatio];
-    if (arInfo) {
+  if (appState.emitAspectRatio !== false) {
+    if (dnaCompLocked && dnaCompiled.aspectRatioRaw) {
       resultBlocks.push({
-        label: dialect === 'midjourney' ? '比率(--ar)' : '比率',
-        text: dialect === 'midjourney' ? arInfo.mj : arInfo.text,
-        color: 'bg-sky-100 text-sky-800 border-sky-200'
+        label: dialect === 'midjourney' ? '比率(--ar)' : '比率(JSON)',
+        text: dialect === 'midjourney' ? `--ar ${dnaCompiled.aspectRatioRaw}` : `${dnaCompiled.aspectRatioRaw} aspect ratio`,
+        color: 'bg-violet-100 text-violet-800 border-violet-200'
       });
+    } else if (appState.aspectRatio) {
+      const arMap = {
+        ar_portrait: { mj: '--ar 9:16', text: 'vertical 9:16 aspect ratio' },
+        ar_square: { mj: '--ar 1:1', text: 'square 1:1 aspect ratio' },
+        ar_landscape: { mj: '--ar 16:9', text: 'horizontal 16:9 aspect ratio' },
+        ar_4_5: { mj: '--ar 4:5', text: 'vertical 4:5 aspect ratio' },
+        ar_2_3: { mj: '--ar 2:3', text: 'portrait 2:3 aspect ratio' },
+        ar_3_4: { mj: '--ar 3:4', text: 'portrait 3:4 aspect ratio' },
+        ar_21_9: { mj: '--ar 21:9', text: 'ultrawide 21:9 cinematic aspect ratio' }
+      };
+      const arInfo = arMap[appState.aspectRatio];
+      if (arInfo) {
+        resultBlocks.push({
+          label: dialect === 'midjourney' ? '比率(--ar)' : '比率',
+          text: dialect === 'midjourney' ? arInfo.mj : arInfo.text,
+          color: 'bg-sky-100 text-sky-800 border-sky-200'
+        });
+      }
     }
   }
   if (appState.customSuffix && appState.customSuffix.trim()) {
@@ -2019,7 +2088,8 @@ function renderAll() {
   updateLightingEffectGuide();
   updateProvisionalBar();
 
-  document.getElementById('chk-extended-mode').checked = Boolean(appState.extendedMode);
+  if (typeof syncExtendedModeCheckboxes === 'function') syncExtendedModeCheckboxes();
+  else document.getElementById('chk-extended-mode').checked = Boolean(appState.extendedMode);
   updateModelDialectOptions();
   document.getElementById('chk-hex-main').checked = Boolean(appState.hexMainEnabled);
   document.getElementById('input-hex-main').value = appState.hexMainColor || '#1B365D';
@@ -2057,6 +2127,7 @@ function renderAll() {
   if (typeof updateDetailCountBadges === 'function') updateDetailCountBadges();
   if (typeof updateBlockSummaries === 'function') updateBlockSummaries();
   if (typeof renderSearchSelectedTray === 'function') renderSearchSelectedTray();
+  if (typeof updateStyleDnaUI === 'function') updateStyleDnaUI();
 }
 
 function renderPresetsModal() {
@@ -2261,8 +2332,22 @@ document.querySelectorAll('.step-tab').forEach(btn => {
   });
 });
 
-document.getElementById('chk-extended-mode').addEventListener('change', e => {
-  appState.extendedMode = e.target.checked;
+function syncExtendedModeCheckboxes() {
+  const isExt = Boolean(appState.extendedMode);
+  ['chk-extended-mode', 'chk-editor-extended-mode', 'start-extended-toggle'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.checked = isExt;
+  });
+  const pill = document.getElementById('editor-extended-pill');
+  if (pill) {
+    pill.className = isExt
+      ? 'inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-800 cursor-pointer select-none shrink-0 transition-colors'
+      : 'inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 cursor-pointer select-none shrink-0 transition-colors';
+  }
+}
+
+function setExtendedMode(enabled) {
+  appState.extendedMode = Boolean(enabled);
   if (appState.extendedMode) {
     let minorCleared = false;
     if (appState.ageGroup === 'ag1' || appState.ageGroup === 'ag2') {
@@ -2283,9 +2368,15 @@ document.getElementById('chk-extended-mode').addEventListener('change', e => {
     clearExtendedSelections();
     showToast('大人向け拡張モードをOFFにしました');
   }
+  syncExtendedModeCheckboxes();
   appState.manualEdited = false;
   renderAll();
-});
+  if (typeof window._syncStartScreenUIFn === 'function') window._syncStartScreenUIFn();
+}
+
+document.getElementById('chk-extended-mode').addEventListener('change', e => setExtendedMode(e.target.checked));
+const _chkEditorExt = document.getElementById('chk-editor-extended-mode');
+if (_chkEditorExt) _chkEditorExt.addEventListener('change', e => setExtendedMode(e.target.checked));
 
 document.getElementById('select-model-dialect').addEventListener('change', e => {
   appState.modelDialect = e.target.value;
@@ -2527,12 +2618,15 @@ document.getElementById('btn-rand-action').addEventListener('click', () => {
 document.getElementById('btn-rand-bg').addEventListener('click', () => {
   appState.whiteBg = false;
   appState.background = pickRandomItem('background');
-  appState.lighting = [pickRandomItem('lighting')].filter(Boolean);
+  const lightLocked = (typeof isDnaLocked === 'function') && isDnaLocked('lighting');
+  if (!lightLocked) {
+    appState.lighting = [pickRandomItem('lighting')].filter(Boolean);
+  }
   appState.effect = Math.random() < 0.6 ? [pickRandomItem('effect')].filter(Boolean) : [];
   appState.foreground = Math.random() < 0.5 ? pickRandomItem('foreground') : '';
   appState.manualEdited = false;
   renderAll();
-  showToast('背景・ライティング・効果をおまかせで組み合わせました');
+  showToast(lightLocked ? '背景・効果をおまかせ変更しました（光はJSON固定を維持）' : '背景・ライティング・効果をおまかせで組み合わせました');
 });
 
 document.getElementById('btn-clear-char').addEventListener('click', e => {
@@ -2590,7 +2684,7 @@ document.getElementById('btn-copy-raw').addEventListener('click', () => {
 });
 
 document.getElementById('btn-copy-negative').addEventListener('click', () => {
-  const neg = document.getElementById('output-negative').value.trim();
+  const neg = getEffectiveNegativeText();
   if (!neg) return showToast('ネガティブプロンプトが空です', 'error');
   copyText(neg, 'ネガティブプロンプトをコピーしました');
 });
@@ -2664,7 +2758,8 @@ document.getElementById('btn-copy-chat').addEventListener('click', () => {
 
   let payload = `${stepInstruction}\n\nプロンプト:\n${prompt}`;
   const effNeg = getEffectiveNegativeText();
-  if (appState.includeNegative && effNeg && appState.modelDialect === 'sdxl_nai') {
+  const _hasDnaAvoid = (typeof isDnaLocked === 'function') && isDnaLocked('avoid');
+  if ((appState.includeNegative || _hasDnaAvoid) && effNeg && appState.modelDialect === 'sdxl_nai') {
     payload += `\n\n避ける要素（ネガティブ指示）:\n${effNeg}`;
   }
   copyText(payload, 'チャット送信用の指示文をコピーしました！このままチャットに貼り付けてください');
@@ -2685,16 +2780,18 @@ document.querySelectorAll('[data-close-modal]').forEach(btn => {
   btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
 });
 
-['modal-presets', 'modal-dict', 'modal-records'].forEach(modalId => {
+['modal-presets', 'modal-dict', 'modal-records', 'modal-spec-card', 'modal-style-dna'].forEach(modalId => {
   const modalEl = document.getElementById(modalId);
-  modalEl.addEventListener('click', e => {
-    if (e.target === modalEl) closeModal(modalId);
-  });
+  if (modalEl) {
+    modalEl.addEventListener('click', e => {
+      if (e.target === modalEl) closeModal(modalId);
+    });
+  }
 });
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    ['modal-presets', 'modal-dict', 'modal-records'].forEach(closeModal);
+    ['modal-presets', 'modal-dict', 'modal-records', 'modal-spec-card', 'modal-style-dna'].forEach(closeModal);
   }
 });
 
@@ -2902,6 +2999,7 @@ function renderRecordsModal() {
 
     const restoreAndGo = (targetStep) => {
       appState = migrateLegacyHairState(JSON.parse(JSON.stringify(recState)));
+      if (typeof normalizeStyleDna === 'function') appState.styleDna = normalizeStyleDna(appState.styleDna);
       if (targetStep) {
         appState.step = targetStep;
         appState.manualEdited = false;
@@ -3547,6 +3645,7 @@ function loadDraftState() {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.state && typeof parsed.state === 'object') {
       appState = migrateLegacyHairState({ ...appState, ...parsed.state });
+      if (typeof normalizeStyleDna === 'function') appState.styleDna = normalizeStyleDna(appState.styleDna);
       return true;
     }
   } catch (e) {}
@@ -3737,10 +3836,17 @@ function renderColorBalanceBar() {
   const badge = document.getElementById('color-harmony-badge');
   if (!segMain || !segSub || !segAcc || !legend) return;
 
+  const _dnaColorBar = (typeof isDnaLocked === 'function' && isDnaLocked('color') && typeof compileStyleDna === 'function')
+    ? compileStyleDna(appState.styleDna, appState.modelDialect || 'gemini_flux')
+    : null;
+  const _dnaTrip = _dnaColorBar && _dnaColorBar.hexTriplet;
   const pal = COLOR_HEX_MAP[appState.colorPalette];
   // Main 60%
   let mainHex = '#334155', mainLabel = '未選択';
-  if (appState.hexMainEnabled && appState.hexMainColor) {
+  if (_dnaTrip) {
+    mainHex = _dnaTrip.mainHex;
+    mainLabel = 'JSON主色';
+  } else if (appState.hexMainEnabled && appState.hexMainColor) {
     mainHex = appState.hexMainColor;
     mainLabel = appState.hexMainTarget?.trim() || 'HEXメイン';
   } else if (appState.outfitColor && COLOR_HEX_MAP[appState.outfitColor]) {
@@ -3752,7 +3858,10 @@ function renderColorBalanceBar() {
   }
   // Sub 30%
   let subHex = '#64748b', subLabel = '未選択';
-  if (appState.hairColor && COLOR_HEX_MAP[appState.hairColor]) {
+  if (_dnaTrip) {
+    subHex = _dnaTrip.subHex;
+    subLabel = 'JSON補助';
+  } else if (appState.hairColor && COLOR_HEX_MAP[appState.hairColor]) {
     subHex = COLOR_HEX_MAP[appState.hairColor];
     subLabel = findLabel('hairColor', appState.hairColor) || '髪色';
   } else if (Array.isArray(pal)) {
@@ -3761,7 +3870,10 @@ function renderColorBalanceBar() {
   }
   // Accent 10%
   let accHex = '#E08A2B', accLabel = '未選択';
-  if (appState.hexAccentEnabled && appState.hexAccentColor) {
+  if (_dnaTrip) {
+    accHex = _dnaTrip.accHex;
+    accLabel = 'JSON差し';
+  } else if (appState.hexAccentEnabled && appState.hexAccentColor) {
     accHex = appState.hexAccentColor;
     accLabel = appState.hexAccentTarget?.trim() || 'HEX差し色';
   } else if ((appState.eyeColor || []).length > 0 && COLOR_HEX_MAP[appState.eyeColor[0]]) {
@@ -3975,8 +4087,13 @@ function runLockedCompatibleGacha() {
   const changedLabels = [];
   const harmony = HARMONY_SETS[Math.floor(Math.random() * HARMONY_SETS.length)];
 
+  const dnaStyleLock = (typeof isDnaLocked === 'function') && isDnaLocked('style');
+  const dnaColorLock = (typeof isDnaLocked === 'function') && isDnaLocked('color');
+  const dnaLightLock = (typeof isDnaLocked === 'function') && isDnaLocked('lighting');
+  const dnaCompLock = (typeof isDnaLocked === 'function') && isDnaLocked('composition');
+
   // 0. Style (Step 1) - prevents photorealistic fallback when starting fresh!
-  if (!locks.style || !appState.style) {
+  if (!dnaStyleLock && (!locks.style || !appState.style)) {
     const pickedStyle = pickCompatibleId('style');
     if (pickedStyle) {
       appState.style = pickedStyle;
@@ -3991,7 +4108,7 @@ function runLockedCompatibleGacha() {
       changedLabels.push('画風');
     }
   }
-  if (!appState.composition || appState.composition.length === 0) {
+  if (!dnaCompLock && (!appState.composition || appState.composition.length === 0)) {
     appState.composition = ['cp2'];
   }
 
@@ -4026,9 +4143,11 @@ function runLockedCompatibleGacha() {
 
   if (!locks.outfit) {
     appState.outfit = pickCompatibleId('outfit');
-    appState.outfitColor = harmony.outfit;
-    appState.colorPalette = harmony.palette;
-    changedLabels.push('衣装・配色');
+    if (!dnaColorLock) {
+      appState.outfitColor = harmony.outfit;
+      appState.colorPalette = harmony.palette;
+    }
+    changedLabels.push(dnaColorLock ? '衣装' : '衣装・配色');
   }
 
   if (!locks.action) {
@@ -4046,11 +4165,15 @@ function runLockedCompatibleGacha() {
     appState.background = bgId;
     const bgItem = (config.categories.background?.items || []).find(i => i.id === bgId);
     const matched = bgItem && bgItem.genre && STANDARD_BG_GENRE_MAP && STANDARD_BG_GENRE_MAP[bgItem.genre];
-    if (matched && matched.lighting) {
-      appState.lighting = matched.lighting.slice();
-      appState.foreground = matched.foreground || '';
+    if (!dnaLightLock) {
+      if (matched && matched.lighting) {
+        appState.lighting = matched.lighting.slice();
+        appState.foreground = matched.foreground || '';
+      } else {
+        appState.lighting = [pickCompatibleId('lighting')].filter(Boolean);
+        appState.foreground = Math.random() < 0.45 ? pickCompatibleId('foreground') : '';
+      }
     } else {
-      appState.lighting = [pickCompatibleId('lighting')].filter(Boolean);
       appState.foreground = Math.random() < 0.45 ? pickCompatibleId('foreground') : '';
     }
     appState.effect = Math.random() < 0.55 ? [pickCompatibleId('effect')].filter(Boolean) : [];
@@ -4568,18 +4691,11 @@ if (btnQsTools) {
     });
   });
 
+  window._syncStartScreenUIFn = syncStartScreenUI;
+
   if (extToggle) {
     extToggle.addEventListener('change', (e) => {
-      const checked = e.target.checked;
-      const mainExt = document.getElementById('chk-extended-mode');
-      if (mainExt) {
-        mainExt.checked = checked;
-        mainExt.dispatchEvent(new Event('change'));
-      } else {
-        appState.extendedMode = checked;
-        if (checked) appState.modelDialect = 'sdxl_nai';
-      }
-      syncStartScreenUI();
+      setExtendedMode(e.target.checked);
     });
   }
 
@@ -4679,6 +4795,19 @@ function wrapTextLines(ctx, text, maxWidth, byChar = false) {
 }
 
 function getSpecCardPalette() {
+  const _dnaCard = (typeof isDnaLocked === 'function' && isDnaLocked('color') && typeof compileStyleDna === 'function')
+    ? compileStyleDna(appState.styleDna, appState.modelDialect || 'gemini_flux')
+    : null;
+  if (_dnaCard && _dnaCard.hexTriplet) {
+    return {
+      mainHex: _dnaCard.hexTriplet.mainHex,
+      mainLabel: 'JSON主色',
+      subHex: _dnaCard.hexTriplet.subHex,
+      subLabel: 'JSON補助',
+      accHex: _dnaCard.hexTriplet.accHex,
+      accLabel: 'JSON差し'
+    };
+  }
   const pal = COLOR_HEX_MAP[appState.colorPalette];
   let mainHex = '#334155', mainLabel = '未選択';
   if (appState.hexMainEnabled && appState.hexMainColor) {
@@ -5122,6 +5251,7 @@ function updateBlockSummaries() {
     ['linework', appState.linework], ['shadingBoundary', appState.shadingBoundary],
     ['proportion', appState.proportion], ['finishing', appState.finishing]
   ]);
+  if (typeof isDnaLocked === 'function' && isDnaLocked('style')) b1.unshift('JSON固定中');
   setBlockSummaryText(1, b1, appState.styleExtra?.trim() ? 1 : 0);
 
   if (appState.step === 1) {
@@ -5136,6 +5266,7 @@ function updateBlockSummaries() {
       ['composition', appState.composition], ['lens', appState.lens],
       ['negativeSpace', appState.negativeSpace], ['aspectRatio', appState.aspectRatio]
     ]);
+    if (typeof isDnaLocked === 'function' && isDnaLocked('composition')) b2.unshift('JSON固定中');
     setBlockSummaryText(2, b2, appState.compExtra?.trim() ? 1 : 0);
   }
 
@@ -5169,6 +5300,7 @@ function updateBlockSummaries() {
       ['background', appState.background], ['lighting', appState.lighting],
       ['effect', appState.effect], ['foreground', appState.foreground]
     ]);
+    if (typeof isDnaLocked === 'function' && isDnaLocked('lighting')) b5.unshift('光JSON固定');
     setBlockSummaryText(5, b5, (appState.bgExtra?.trim() ? 1 : 0) + (appState.atmosphereFilter ? 1 : 0));
   }
 }
@@ -5300,5 +5432,627 @@ if (btnTurnOffWhiteBgAtmo) {
     if (typeof setGuideMood === 'function') {
       setGuideMood('wink', '白背景をOFFにしたよ！季節・時間帯の空気がしっかり反映されるよ。');
     }
+  });
+}
+
+
+// =====================================================================
+// ver2.51: Style DNA JSON Lock Module
+// =====================================================================
+const STYLE_DNA_LIBRARY_KEY = 'ai_char_style_dna_library_v1';
+const STYLE_DNA_SAMPLE_JSON = {
+  overall: {
+    category: 'illustration',
+    rendering_technique: 'semi-painterly digital cel-shading with smooth gradient blending',
+    motion_or_perspective: 'low-angle upward tilt with dynamic foreshortening'
+  },
+  color_palette: {
+    polarity: 'high contrast',
+    temperature: 'cool',
+    roles: {
+      primary: 'off-white, pale lavender-grey, and dark charcoal-slate',
+      background: 'deep indigo, navy blue, and violet-blue gradients',
+      accent: 'metallic warm gold and subtle magenta-violet glow'
+    },
+    hex_values: ['#181B38', '#36447D', '#6B78B8', '#E8E7F2', '#2D293A', '#D4B36A', '#A46CE6'],
+    saturation: 'balanced',
+    hue_range: '220-280 degrees (blue to violet) with 38-45 degrees (gold) accents',
+    forbidden_colors: ['neon green', 'bright orange', 'warm yellow-green']
+  },
+  lighting_and_atmosphere: {
+    main_light_direction: 'strong upper-left backlighting with soft frontal bounce fill',
+    shadows: 'medium-high density, crisp edges blended with soft cool-tinted falloff',
+    highlights_and_bloom: 'intense luminous rim lighting, localized specular glints, soft halation',
+    texture_and_grain: 'clean smooth digital finish with subtle atmospheric haze and floating particles'
+  },
+  composition_and_camera: {
+    aspect_ratio: '2:3',
+    layout_logic: 'centered vertical focus with diagonal sweeping motion',
+    viewing_distance: 'medium',
+    depth_of_field_and_focus: 'sharp foreground focus, moderately softened distant background',
+    negative_space_ratio: 'low-to-moderate (~35% outer atmospheric framing)'
+  },
+  materials_and_geometry: {
+    surface: 'semi-glossy rigid plates, matte soft fabrics, luminous glowing edges',
+    shape_and_edges: 'sharp angular paneling contrasted against flowing tapered ribbons',
+    proportion_and_scale: 'elongated vertical perspective with fine high-density detailing',
+    stroke_and_line_style: 'thin, crisp, tapered colored outlines matching adjacent local hues',
+    patterns: 'segmented geometric paneling and scattered micro-speckles'
+  },
+  typography: {
+    primary_font_style: null,
+    secondary_and_hierarchy: null,
+    pairing_and_scale: null,
+    text_treatment: null
+  },
+  key_takeaways: {
+    must_preserve: [
+      'cool-toned indigo and off-white palette accented with warm metallic gold',
+      'strong rim backlighting with soft atmospheric bloom and lens flare glints',
+      'thin, clean colored line art paired with smooth blended cel-shading',
+      'sharp angular surface detailing contrasted with flowing light strokes',
+      'high contrast value separation between bright highlights and deep cool shadows'
+    ],
+    avoid: [
+      'flat unshaded coloring',
+      'thick uniform black outlines',
+      'muddy warm brown or overly desaturated color grading',
+      'heavy traditional paper grain or rough sketchy brushwork'
+    ],
+    style_prompt_seed: 'clean digital illustration style, thin colored line art, semi-painterly cel-shading, cool indigo and off-white palette with metallic gold accents, strong rim backlighting, luminous bloom, soft atmospheric haze, crisp specular highlights, smooth gradient shadows, high contrast.'
+  }
+};
+
+function defaultStyleDnaLocks() {
+  return { style: true, color: true, lighting: true, composition: false, avoid: true };
+}
+
+function normalizeStyleDna(dna) {
+  if (!dna || typeof dna !== 'object') {
+    return { enabled: false, name: '', rawJson: '', parsed: null, density: 'standard', locks: defaultStyleDnaLocks() };
+  }
+  const locks = (dna.locks && typeof dna.locks === 'object') ? dna.locks : {};
+  return {
+    enabled: Boolean(dna.enabled && dna.parsed && typeof dna.parsed === 'object'),
+    name: typeof dna.name === 'string' ? dna.name : '',
+    rawJson: typeof dna.rawJson === 'string' ? dna.rawJson : '',
+    parsed: (dna.parsed && typeof dna.parsed === 'object' && !Array.isArray(dna.parsed)) ? dna.parsed : null,
+    density: dna.density === 'detailed' ? 'detailed' : 'standard',
+    locks: {
+      style: locks.style !== false,
+      color: locks.color !== false,
+      lighting: locks.lighting !== false,
+      composition: Boolean(locks.composition),
+      avoid: locks.avoid !== false
+    }
+  };
+}
+
+function isDnaLocked(axis) {
+  const dna = appState.styleDna;
+  return Boolean(dna && dna.enabled && dna.parsed && dna.locks && dna.locks[axis]);
+}
+
+function getActiveDnaAxesLabels(dna) {
+  const map = [
+    ['style', '画風・塗り'],
+    ['color', '配色・HEX'],
+    ['lighting', '光・空気感'],
+    ['composition', '構図・比率'],
+    ['avoid', 'NG事項']
+  ];
+  return map.filter(([k]) => dna && dna.locks && dna.locks[k]).map(([, label]) => label);
+}
+
+function stripJsonCodeFence(rawText) {
+  let s = String(rawText || '').trim();
+  const m = s.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (m) s = m[1].trim();
+  return s;
+}
+
+function parseStyleDnaJson(rawText) {
+  const cleaned = stripJsonCodeFence(rawText);
+  if (!cleaned) {
+    return { ok: false, error: 'JSONテキストを入力してください。' };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (err) {
+    return { ok: false, error: `JSONの形式エラーです: ${err.message}` };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'オブジェクト形式のJSON（{ ... }）を入力してください。' };
+  }
+  const recognizedKeys = [
+    'overall', 'color_palette', 'lighting_and_atmosphere',
+    'composition_and_camera', 'materials_and_geometry', 'key_takeaways', 'style_prompt_seed'
+  ];
+  if (!recognizedKeys.some(k => Object.prototype.hasOwnProperty.call(parsed, k))) {
+    return { ok: false, error: 'スタイル特徴JSONの形式が見つかりません（overall / color_palette / key_takeaways 等のキーが必要です）。' };
+  }
+  return { ok: true, parsed, cleaned };
+}
+
+function mapRawAspectRatioToId(arStr) {
+  const s = String(arStr || '').trim();
+  const map = {
+    '9:16': 'ar_portrait',
+    '1:1': 'ar_square',
+    '16:9': 'ar_landscape',
+    '4:5': 'ar_4_5',
+    '2:3': 'ar_2_3',
+    '3:4': 'ar_3_4',
+    '21:9': 'ar_21_9'
+  };
+  return map[s] || '';
+}
+
+function extractDnaHexTriplet(parsed) {
+  const rawList = (parsed && parsed.color_palette && Array.isArray(parsed.color_palette.hex_values))
+    ? parsed.color_palette.hex_values
+    : [];
+  const hexes = [];
+  rawList.forEach(h => {
+    const val = String(h || '').trim().toUpperCase();
+    if (/^#[0-9A-F]{6}$/.test(val) && !hexes.includes(val)) hexes.push(val);
+  });
+  if (hexes.length === 0) return null;
+  if (hexes.length === 1) return { mainHex: hexes[0], subHex: '#64748B', accHex: '#D4B36A' };
+  if (hexes.length === 2) return { mainHex: hexes[0], subHex: hexes[1], accHex: '#D4B36A' };
+
+  const mainHex = hexes[0];
+  const mHsl = hexToHsl(mainHex);
+  const rest = hexes.slice(1);
+  // Sub = largest lightness contrast against main
+  let subHex = rest[0];
+  let bestLumDiff = -1;
+  rest.forEach(h => {
+    const diff = Math.abs(hexToHsl(h).l - mHsl.l);
+    if (diff > bestLumDiff) {
+      bestLumDiff = diff;
+      subHex = h;
+    }
+  });
+  // Accent = largest hue difference against main among remaining
+  const rem = rest.filter(h => h !== subHex);
+  let accHex = rem[0] || rest[1] || hexes[2];
+  let bestHueScore = -1;
+  rem.forEach(h => {
+    const hsl = hexToHsl(h);
+    const hDiff = Math.min(Math.abs(hsl.h - mHsl.h), 360 - Math.abs(hsl.h - mHsl.h));
+    const score = hDiff * (0.4 + hsl.s);
+    if (score > bestHueScore) {
+      bestHueScore = score;
+      accHex = h;
+    }
+  });
+  return { mainHex, subHex, accHex };
+}
+
+function dedupePhrases(arr) {
+  const seen = new Set();
+  const out = [];
+  arr.forEach(item => {
+    const s = String(item || '').trim().replace(/[.,;]+$/, '');
+    if (!s) return;
+    const key = s.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(s);
+    }
+  });
+  return out;
+}
+
+function compileStyleDna(dna, dialect) {
+  if (!dna || !dna.enabled || !dna.parsed || typeof dna.parsed !== 'object') return null;
+  const p = dna.parsed;
+  const detailed = dna.density === 'detailed';
+  const ov = p.overall || {};
+  const cp = p.color_palette || {};
+  const roles = cp.roles || {};
+  const lt = p.lighting_and_atmosphere || {};
+  const cc = p.composition_and_camera || {};
+  const mg = p.materials_and_geometry || {};
+  const kt = p.key_takeaways || {};
+
+  // Style
+  const stylePieces = [];
+  const seed = kt.style_prompt_seed || p.style_prompt_seed || '';
+  if (seed) {
+    stylePieces.push(seed);
+  } else {
+    stylePieces.push(ov.category, ov.rendering_technique, mg.stroke_and_line_style);
+  }
+  if (detailed) {
+    stylePieces.push(
+      ov.category, ov.rendering_technique,
+      mg.stroke_and_line_style, mg.surface, mg.shape_and_edges, mg.proportion_and_scale, mg.patterns
+    );
+    if (Array.isArray(kt.must_preserve)) stylePieces.push(...kt.must_preserve);
+  }
+  const styleText = dedupePhrases(stylePieces).join(', ');
+
+  // Color
+  const colorPieces = [];
+  if (cp.polarity) colorPieces.push(cp.polarity);
+  if (cp.temperature) colorPieces.push(`${cp.temperature} color palette`);
+  if (roles.primary) colorPieces.push(`primary colors: ${roles.primary}`);
+  if (roles.accent) colorPieces.push(`accent colors: ${roles.accent}`);
+  if (!appState.whiteBg && roles.background) colorPieces.push(`background palette: ${roles.background}`);
+  if (detailed) {
+    if (cp.saturation) colorPieces.push(`${cp.saturation} saturation`);
+    if (cp.hue_range) colorPieces.push(`hue range ${cp.hue_range}`);
+    if (Array.isArray(cp.hex_values) && cp.hex_values.length) {
+      colorPieces.push(`palette hex: ${cp.hex_values.slice(0, 7).join(', ')}`);
+    }
+  }
+  const colorText = dedupePhrases(colorPieces).join(', ');
+
+  // Lighting
+  const lightPieces = [lt.main_light_direction, lt.highlights_and_bloom];
+  if (detailed) lightPieces.push(lt.shadows, lt.texture_and_grain);
+  const lightingText = dedupePhrases(lightPieces).join(', ');
+
+  // Composition
+  const compPieces = [ov.motion_or_perspective, cc.layout_logic];
+  if (cc.viewing_distance) compPieces.push(`${cc.viewing_distance} shot distance`);
+  if (detailed) compPieces.push(cc.depth_of_field_and_focus, cc.negative_space_ratio);
+  const compText = dedupePhrases(compPieces).join(', ');
+
+  // Avoid tokens
+  const avoidTokens = dedupePhrases([
+    ...(Array.isArray(kt.avoid) ? kt.avoid : []),
+    ...(Array.isArray(cp.forbidden_colors) ? cp.forbidden_colors : [])
+  ]);
+
+  const aspectRatioRaw = String(cc.aspect_ratio || '').trim();
+  const hexTriplet = extractDnaHexTriplet(p);
+
+  return {
+    styleText,
+    colorText,
+    lightingText,
+    compText,
+    aspectRatioRaw,
+    avoidTokens,
+    hexTriplet
+  };
+}
+
+function autoNameFromDna(parsed) {
+  const cp = (parsed && parsed.color_palette) || {};
+  const temp = cp.temperature ? String(cp.temperature).trim() : '';
+  const ov = (parsed && parsed.overall) || {};
+  const tech = ov.rendering_technique ? String(ov.rendering_technique).split(' ')[0] : '';
+  if (temp && tech) return `${temp} / ${tech}`;
+  if (temp) return `${temp}スタイル`;
+  if (ov.category) return String(ov.category);
+  return 'カスタムスタイルDNA';
+}
+
+function loadStyleDnaLibrary() {
+  try {
+    const raw = localStorage.getItem(STYLE_DNA_LIBRARY_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveStyleDnaLibrary(list) {
+  try {
+    localStorage.setItem(STYLE_DNA_LIBRARY_KEY, JSON.stringify(list.slice(0, 20)));
+  } catch (e) {
+    showToast('マイスタイルの保存に失敗しました（容量上限）', 'error');
+  }
+}
+
+function readModalDnaSettings() {
+  const densityEl = document.querySelector('input[name="style_dna_density"]:checked');
+  return {
+    density: densityEl ? densityEl.value : 'standard',
+    locks: {
+      style: Boolean(document.getElementById('chk-dna-lock-style')?.checked),
+      color: Boolean(document.getElementById('chk-dna-lock-color')?.checked),
+      lighting: Boolean(document.getElementById('chk-dna-lock-lighting')?.checked),
+      composition: Boolean(document.getElementById('chk-dna-lock-composition')?.checked),
+      avoid: Boolean(document.getElementById('chk-dna-lock-avoid')?.checked)
+    }
+  };
+}
+
+function renderStyleDnaModalPreview() {
+  const ta = document.getElementById('textarea-style-dna-json');
+  const errEl = document.getElementById('style-dna-error');
+  const box = document.getElementById('style-dna-preview-box');
+  if (!ta || !errEl || !box) return;
+  const raw = ta.value.trim();
+  if (!raw) {
+    errEl.classList.add('hidden');
+    box.classList.add('hidden');
+    return;
+  }
+  const res = parseStyleDnaJson(raw);
+  if (!res.ok) {
+    errEl.textContent = `⚠ ${res.error}`;
+    errEl.classList.remove('hidden');
+    box.classList.add('hidden');
+    return;
+  }
+  errEl.classList.add('hidden');
+  const settings = readModalDnaSettings();
+  const compiled = compileStyleDna({ enabled: true, parsed: res.parsed, density: settings.density, locks: settings.locks }, appState.modelDialect || 'gemini_flux');
+  const swatches = (res.parsed.color_palette && Array.isArray(res.parsed.color_palette.hex_values))
+    ? res.parsed.color_palette.hex_values.filter(h => /^#[0-9a-fA-F]{6}$/.test(String(h).trim())).slice(0, 8)
+    : [];
+  const totalLen = [
+    settings.locks.style ? compiled.styleText : '',
+    settings.locks.color ? compiled.colorText : '',
+    settings.locks.lighting ? compiled.lightingText : '',
+    settings.locks.composition ? compiled.compText : ''
+  ].filter(Boolean).join(', ').length;
+
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="font-bold text-violet-950">✓ 解析OK（${settings.density === 'detailed' ? '詳細モード' : '標準モード'}）</span>
+      <span class="text-[11px] text-violet-700">固定テキスト約 ${totalLen} 文字 / NG ${compiled.avoidTokens.length} 件</span>
+    </div>
+    ${swatches.length ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${swatches.map(h => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-violet-200 text-[10px] font-mono text-slate-700"><span class="w-3 h-3 rounded-sm border border-black/15" style="background:${h}"></span>${h.toUpperCase()}</span>`).join('')}</div>` : ''}
+    ${compiled.aspectRatioRaw ? `<div class="text-[11px] text-violet-800">検出された比率: <b>${escapeHtml(compiled.aspectRatioRaw)}</b>（構図・比率チェックON時に適用）</div>` : ''}
+  `;
+}
+
+function renderStyleDnaLibrary() {
+  const listEl = document.getElementById('style-dna-library-list');
+  const countEl = document.getElementById('style-dna-library-count');
+  if (!listEl) return;
+  const lib = loadStyleDnaLibrary();
+  if (countEl) countEl.textContent = `${lib.length}件`;
+  listEl.innerHTML = '';
+  if (!lib.length) {
+    listEl.innerHTML = '<div class="text-[11px] text-slate-400 py-2 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">まだ保存されたスタイルはありません</div>';
+    return;
+  }
+  lib.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white';
+    row.innerHTML = `
+      <div class="min-w-0 flex-1">
+        <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.name || '無題スタイル')}</div>
+        <div class="text-[10px] text-slate-400">${escapeHtml(item.savedAt || '')}</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" class="btn-dna-lib-load px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold">読込</button>
+        <button type="button" class="btn-dna-lib-del px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-[11px] font-medium">削除</button>
+      </div>
+    `;
+    row.querySelector('.btn-dna-lib-load').addEventListener('click', () => {
+      const inpName = document.getElementById('input-style-dna-name');
+      const ta = document.getElementById('textarea-style-dna-json');
+      if (inpName) inpName.value = item.name || '';
+      if (ta) ta.value = item.rawJson || '';
+      renderStyleDnaModalPreview();
+      showToast(`「${item.name}」を読み込みました`);
+    });
+    const delBtn = row.querySelector('.btn-dna-lib-del');
+    delBtn.addEventListener('click', () => {
+      setupTwoStepConfirm(delBtn, '本当に削除？', () => {
+        saveStyleDnaLibrary(loadStyleDnaLibrary().filter(x => x.id !== item.id));
+        renderStyleDnaLibrary();
+        showToast(`「${item.name}」を削除しました`);
+      });
+    });
+    listEl.appendChild(row);
+  });
+}
+
+function openStyleDnaModal() {
+  const dna = normalizeStyleDna(appState.styleDna);
+  const inpName = document.getElementById('input-style-dna-name');
+  const ta = document.getElementById('textarea-style-dna-json');
+  const btnDisable = document.getElementById('btn-style-dna-disable');
+  if (inpName) inpName.value = dna.name || '';
+  if (ta && !ta.value.trim() && dna.rawJson) ta.value = dna.rawJson;
+  const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+  setChk('chk-dna-lock-style', dna.locks.style);
+  setChk('chk-dna-lock-color', dna.locks.color);
+  setChk('chk-dna-lock-lighting', dna.locks.lighting);
+  setChk('chk-dna-lock-composition', dna.locks.composition);
+  setChk('chk-dna-lock-avoid', dna.locks.avoid);
+  document.querySelectorAll('input[name="style_dna_density"]').forEach(r => {
+    r.checked = r.value === dna.density;
+  });
+  if (btnDisable) btnDisable.classList.toggle('hidden', !dna.enabled);
+  renderStyleDnaModalPreview();
+  renderStyleDnaLibrary();
+  openModal('modal-style-dna');
+}
+
+function disableStyleDna() {
+  const dna = normalizeStyleDna(appState.styleDna);
+  dna.enabled = false;
+  appState.styleDna = dna;
+  appState.manualEdited = false;
+  renderAll();
+  scheduleDraftSave();
+  showToast('スタイルJSON固定を解除しました');
+  if (typeof setGuideMood === 'function') setGuideMood('neutral', 'スタイルJSON固定を解除したよ。自由に選べるよ！');
+}
+
+function updateStyleDnaUI() {
+  const dna = normalizeStyleDna(appState.styleDna);
+  appState.styleDna = dna;
+  const activeAxes = getActiveDnaAxesLabels(dna);
+
+  // Editor banner
+  const banner = document.getElementById('style-dna-active-banner');
+  const nameEl = document.getElementById('style-dna-active-name');
+  const densityEl = document.getElementById('style-dna-active-density');
+  const axesEl = document.getElementById('style-dna-active-axes');
+  if (banner) {
+    banner.classList.toggle('hidden', !dna.enabled);
+    if (dna.enabled) {
+      if (nameEl) nameEl.textContent = dna.name || 'カスタムスタイル';
+      if (densityEl) densityEl.textContent = dna.density === 'detailed' ? '詳細' : '標準';
+      if (axesEl) axesEl.textContent = `固定中の軸: ${activeAxes.join('・') || 'なし'}`;
+    }
+  }
+
+  // Start Screen mini banner
+  const stBanner = document.getElementById('start-style-dna-banner');
+  const stSum = document.getElementById('start-style-dna-summary');
+  if (stBanner) {
+    stBanner.classList.toggle('hidden', !dna.enabled);
+    if (dna.enabled && stSum) {
+      stSum.textContent = `🎨 固定中: ${dna.name || 'カスタム'}（${activeAxes.join('・') || '軸なし'}）`;
+    }
+  }
+
+  // Block lock badges
+  const lockMap = { 1: isDnaLocked('style'), 2: isDnaLocked('composition'), 5: isDnaLocked('lighting') };
+  Object.entries(lockMap).forEach(([n, locked]) => {
+    const el = document.getElementById(`dna-lock-badge-${n}`);
+    if (!el) return;
+    el.classList.toggle('hidden', !locked);
+    el.classList.toggle('inline-flex', locked);
+  });
+}
+
+// Style DNA Event Bindings
+[
+  'btn-start-style-dna', 'btn-start-dna-edit',
+  'btn-quickstart-style-dna', 'btn-tools-open-style-dna', 'btn-banner-dna-edit'
+].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', openStyleDnaModal);
+});
+
+['btn-start-dna-clear', 'btn-banner-dna-disable'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', disableStyleDna);
+});
+
+const btnDnaModalDisable = document.getElementById('btn-style-dna-disable');
+if (btnDnaModalDisable) {
+  btnDnaModalDisable.addEventListener('click', () => {
+    disableStyleDna();
+    closeModal('modal-style-dna');
+  });
+}
+
+const btnDnaSample = document.getElementById('btn-style-dna-sample');
+if (btnDnaSample) {
+  btnDnaSample.addEventListener('click', () => {
+    const inpName = document.getElementById('input-style-dna-name');
+    const ta = document.getElementById('textarea-style-dna-json');
+    if (inpName && !inpName.value.trim()) inpName.value = 'クール藍色×金アクセント（見本）';
+    if (ta) ta.value = JSON.stringify(STYLE_DNA_SAMPLE_JSON, null, 2);
+    renderStyleDnaModalPreview();
+  });
+}
+
+const btnDnaClearText = document.getElementById('btn-style-dna-clear-text');
+if (btnDnaClearText) {
+  btnDnaClearText.addEventListener('click', () => {
+    const ta = document.getElementById('textarea-style-dna-json');
+    if (ta) ta.value = '';
+    renderStyleDnaModalPreview();
+  });
+}
+
+const inpDnaFile = document.getElementById('input-style-dna-file');
+if (inpDnaFile) {
+  inpDnaFile.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ta = document.getElementById('textarea-style-dna-json');
+      const inpName = document.getElementById('input-style-dna-name');
+      if (ta) ta.value = String(reader.result || '');
+      if (inpName && !inpName.value.trim()) inpName.value = file.name.replace(/\.json$/i, '');
+      renderStyleDnaModalPreview();
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  });
+}
+
+const taDnaJson = document.getElementById('textarea-style-dna-json');
+if (taDnaJson) taDnaJson.addEventListener('input', renderStyleDnaModalPreview);
+
+['chk-dna-lock-style', 'chk-dna-lock-color', 'chk-dna-lock-lighting', 'chk-dna-lock-composition', 'chk-dna-lock-avoid'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', renderStyleDnaModalPreview);
+});
+document.querySelectorAll('input[name="style_dna_density"]').forEach(r => {
+  r.addEventListener('change', renderStyleDnaModalPreview);
+});
+
+const btnDnaApply = document.getElementById('btn-style-dna-apply');
+if (btnDnaApply) {
+  btnDnaApply.addEventListener('click', () => {
+    const ta = document.getElementById('textarea-style-dna-json');
+    const inpName = document.getElementById('input-style-dna-name');
+    const res = parseStyleDnaJson(ta ? ta.value : '');
+    if (!res.ok) {
+      const errEl = document.getElementById('style-dna-error');
+      if (errEl) {
+        errEl.textContent = `⚠ ${res.error}`;
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    const settings = readModalDnaSettings();
+    const name = (inpName && inpName.value.trim()) || autoNameFromDna(res.parsed);
+    appState.styleDna = {
+      enabled: true,
+      name,
+      rawJson: res.cleaned,
+      parsed: res.parsed,
+      density: settings.density,
+      locks: settings.locks
+    };
+    if (settings.locks.composition && res.parsed.composition_and_camera && res.parsed.composition_and_camera.aspect_ratio) {
+      const mapped = mapRawAspectRatioToId(res.parsed.composition_and_camera.aspect_ratio);
+      if (mapped) appState.aspectRatio = mapped;
+    }
+    appState.manualEdited = false;
+    closeModal('modal-style-dna');
+    renderAll();
+    scheduleDraftSave();
+    showToast(`スタイルJSON「${name}」を固定しました！`);
+    if (typeof setGuideMood === 'function') setGuideMood('excited', `「${name}」の画風・色を固定したよ！あとはキャラや衣装を自由に選んでね。`);
+  });
+}
+
+const btnDnaSaveLib = document.getElementById('btn-style-dna-save-lib');
+if (btnDnaSaveLib) {
+  btnDnaSaveLib.addEventListener('click', () => {
+    const ta = document.getElementById('textarea-style-dna-json');
+    const inpName = document.getElementById('input-style-dna-name');
+    const res = parseStyleDnaJson(ta ? ta.value : '');
+    if (!res.ok) {
+      const errEl = document.getElementById('style-dna-error');
+      if (errEl) {
+        errEl.textContent = `⚠ ${res.error}`;
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    const name = (inpName && inpName.value.trim()) || autoNameFromDna(res.parsed);
+    const lib = loadStyleDnaLibrary();
+    const now = new Date();
+    const savedAt = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    lib.unshift({ id: `dna_${Date.now()}`, name, rawJson: res.cleaned, savedAt });
+    saveStyleDnaLibrary(lib);
+    renderStyleDnaLibrary();
+    showToast(`「${name}」をマイスタイルに保存しました！`);
   });
 }
