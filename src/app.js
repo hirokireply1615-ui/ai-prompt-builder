@@ -45,195 +45,52 @@ import {
   buildToggleGuideMessage,
   buildDialectGuideMessage
 } from './modules/guideCompanion.js';
+import {
+  ATMOSPHERE_FILTERS,
+  findLabelFromConfig,
+  findRawTagFromConfig,
+  findTagFromConfig,
+  buildJapaneseRecipeCore,
+  getStep1PartsCore,
+  getOutfitPartsArrayCore,
+  getEffectiveNegativeTextCore,
+  buildPromptBlocksCore,
+  buildPatchPromptDataCore,
+  evaluatePromptLintCore
+} from './modules/promptBuilder.js';
+import {
+  RECORDS_BACKUP_KEY,
+  createBlankAppState,
+  sanitizeImportedConfig,
+  migrateLegacyHairState,
+  migrateRecordArray,
+  loadConfigFromStorage,
+  saveConfigToStorage,
+  loadRecordsFromStorage,
+  saveRecordsToStorage,
+  saveDraftToStorage,
+  loadDraftFromStorage,
+  loadStyleDnaLibraryFromStorage,
+  saveStyleDnaLibraryToStorage,
+  buildAutoRecordTitleCore
+} from './modules/storage.js';
+import {
+  GACHA_AXES,
+  MOOD_SCENE_PACKS,
+  pickRandomItemFromConfig,
+  pickRandomItemObjFromConfig,
+  pickCompatibleIdForState,
+  pickCompatibleHeldItemForState,
+  runLockedCompatibleGachaCore
+} from './modules/gacha.js';
 
-// App State
+// App State (core logic extracted to modules/storage.js, promptBuilder.js, gacha.js)
 let config = loadConfig();
-let appState = {
-  step: 1,
-  modelDialect: 'gemini_flux',
-  deliverable: '',
-  linework: '',
-  shadingBoundary: '',
-  proportion: '',
-  finishing: [],
-  lens: '',
-  texture: [],
-  hexMainEnabled: false,
-  hexMainColor: '#1B365D',
-  hexMainTarget: '',
-  hexAccentEnabled: false,
-  hexAccentColor: '#E08A2B',
-  hexAccentTarget: '',
-  baseQuality: false,
-  style: '',
-  styleExtra: '',
-  sheetMode: '',
-  composition: [],
-  compExtra: '',
-  gender: '',
-  hairColor: '',
-  hairLength: '',
-  hairBangs: '',
-  hairArrange: [],
-  hairTexture: [],
-  hairAnime: [],
-  hairColorPattern: '',
-  hairSheen: '',
-  hairSide: '',
-  eyes: [],
-  eyePupil: [],
-  eyeColor: [],
-  eyelashShape: '',
-  eyelashColor: '',
-  eyebrowShape: '',
-  mouthMakeup: [],
-  negativeSpace: '',
-  aspectRatio: '',
-  candidGaze: false,
-  subtractionMode: false,
-  autoEnrich: true,
-  ageGroup: '',
-  bodyType: '',
-  skinTone: '',
-  skinTexture: '',
-  skinBlush: '',
-  bodyParts: [],
-  bodySide: '',
-  facialHair: '',
-  charTraits: [],
-  heldItem: [],
-  colorPalette: '',
-  gaze: '',
-  motionCue: [],
-  foreground: '',
-  charExtra: '',
-  expression: '',
-  mangaMarks: [],
-  pose: [],
-  outfit: '',
-  outfitParts: [],
-  outfitBottom: [],
-  outfitGear: [],
-  outfitMaterial: [],
-  outfitColor: '',
-  outfitColorPattern: '',
-  actionExtra: '',
-  whiteBg: false,
-  background: '',
-  lighting: [],
-  effect: [],
-  bgExtra: '',
-  includeNegative: false,
-  negativeText: config.defaultNegative,
-  extractSteps: { 1: true, 2: true, 3: true },
-  provisionalKeys: {},
-  provisionalPrev: {},
-  manualEdited: false,
-  customPrefix: '',
-  customSuffix: '',
-  emitAspectRatio: true,
-  atmosphereFilter: '',
-  tagWeights: {},
-  gachaLocks: {
-    style: false,
-    body: false,
-    hairColor: false,
-    hairStyle: false,
-    eyes: false,
-    outfit: false,
-    action: false,
-    scene: false
-  },
-  styleDna: {
-    enabled: false,
-    name: '',
-    rawJson: '',
-    parsed: null,
-    density: 'standard',
-    locks: {
-      style: true,
-      color: true,
-      lighting: true,
-      composition: false,
-      avoid: true
-    }
-  }
-};
+let appState = createBlankAppState(config.defaultNegative);
 const BLANK_APP_STATE = JSON.parse(JSON.stringify(appState));
 
-function mergeWithDefaultConfig(saved) {
-  const merged = JSON.parse(JSON.stringify(saved));
-  merged.version = APP_VERSION;
-  if (!merged.baseQuality || merged.baseQuality.includes('masterpiece')) merged.baseQuality = DEFAULT_CONFIG.baseQuality;
-  if (!merged.defaultNegative) {
-    merged.defaultNegative = DEFAULT_CONFIG.defaultNegative;
-  } else {
-    const stdNeg = ['3d render', 'plastic skin', 'over-detailed lineart', 'muddy colors'];
-    const curNegSet = new Set(merged.defaultNegative.split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
-    const addNeg = stdNeg.filter(t => !curNegSet.has(t));
-    if (addNeg.length && curNegSet.has('lowres') && curNegSet.has('worst quality')) {
-      merged.defaultNegative = `${merged.defaultNegative.trim()}, ${addNeg.join(', ')}`;
-    }
-  }
-  if (!merged.snippets) merged.snippets = JSON.parse(JSON.stringify(DEFAULT_CONFIG.snippets));
-  Object.keys(DEFAULT_CONFIG.snippets).forEach(k => {
-    if (!Array.isArray(merged.snippets[k])) merged.snippets[k] = [...DEFAULT_CONFIG.snippets[k]];
-  });
-
-  Object.entries(DEFAULT_CONFIG.categories).forEach(([catKey, defCat]) => {
-    if (!merged.categories[catKey]) {
-      merged.categories[catKey] = JSON.parse(JSON.stringify(defCat));
-    } else {
-      if (defCat.exclusiveGroups) {
-        merged.categories[catKey].exclusiveGroups = JSON.parse(JSON.stringify(defCat.exclusiveGroups));
-      }
-      const defMap = new Map(defCat.items.map(i => [i.id, i]));
-      merged.categories[catKey].items = merged.categories[catKey].items.map(it => {
-        const d = defMap.get(it.id);
-        return d ? { ...d, ...it, desc: it.desc || d.desc, tagSdxl: it.tagSdxl || d.tagSdxl, presetLine: d.presetLine !== undefined ? d.presetLine : it.presetLine, presetFinish: d.presetFinish || it.presetFinish, genre: d.genre || it.genre, svg: d.svg || it.svg, swatch: it.swatch || d.swatch, swatches: it.swatches || d.swatches } : it;
-      });
-      const existingIds = new Set(merged.categories[catKey].items.map(i => i.id));
-      const deletedIds = new Set(merged.deletedDefaultIds || []);
-      defCat.items.forEach(defItem => {
-        if (!existingIds.has(defItem.id) && !deletedIds.has(defItem.id)) {
-          merged.categories[catKey].items.push(JSON.parse(JSON.stringify(defItem)));
-        }
-      });
-    }
-  });
-
-  const existingPresetTitles = new Set((merged.presets || []).map(p => p.title));
-  DEFAULT_CONFIG.presets.forEach(defPreset => {
-    if (!existingPresetTitles.has(defPreset.title)) {
-      merged.presets.push(JSON.parse(JSON.stringify(defPreset)));
-    }
-  });
-  return merged;
-}
-
 function loadConfig() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed && parsed.categories && parsed.presets) {
-        if (parsed.version !== APP_VERSION) {
-          try {
-            localStorage.setItem(`${STORAGE_KEY}_backup_prev`, saved);
-          } catch (e) {}
-          const upgraded = mergeWithDefaultConfig(parsed);
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
-          } catch (e) {}
-          return upgraded;
-        }
-        return parsed;
-      }
-    }
-  } catch (e) {
-    // Fallback to default
-  }
-  return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  return loadConfigFromStorage();
 }
 
 let _storageWarnShown = false;
@@ -243,33 +100,8 @@ function notifyStorageError() {
   showToast('ブラウザ保存に失敗しました（容量上限・制限の可能性）。JSONバックアップをおすすめします', 'error');
 }
 
-function sanitizeImportedConfig(parsed) {
-  if (!parsed || typeof parsed !== 'object' || !parsed.categories) return parsed;
-  const safeColorRe = /^(#[0-9a-fA-F]{3,8}|linear-gradient\([^;{}<>]+\)|rgba?\([^;{}<>]+\))$/;
-  Object.values(parsed.categories).forEach(cat => {
-    if (!cat || !Array.isArray(cat.items)) return;
-    cat.items.forEach(item => {
-      if (!item || typeof item !== 'object') return;
-      if (typeof item.swatch === 'string' && !safeColorRe.test(item.swatch.trim())) {
-        delete item.swatch;
-      }
-      if (Array.isArray(item.swatches)) {
-        item.swatches = item.swatches.filter(c => typeof c === 'string' && safeColorRe.test(c.trim()));
-      }
-      if (typeof item.svg === 'string') {
-        if (/<script|on\w+\s*=|javascript:/i.test(item.svg)) {
-          delete item.svg;
-        }
-      }
-    });
-  });
-  return parsed;
-}
-
 function saveConfig() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-  } catch (e) {
+  if (!saveConfigToStorage(config)) {
     notifyStorageError();
   }
 }
@@ -314,185 +146,20 @@ function fallbackCopy(text, successMsg) {
   ta.remove();
 }
 
-const LEGACY_HAIR_MAP = {
-  hs1: { hairLength: 'hl14', hairTexture: ['ht1'] },
-  hs2: { hairLength: 'hl13', hairTexture: ['ht2'] },
-  hs3: { hairArrange: ['ha1'] },
-  hs4: { hairArrange: ['ha4'] },
-  hs5: { hairLength: 'hl7' },
-  hs6: { hairLength: 'hl2', hairTexture: ['ht7'] },
-  hs7: { hairArrange: ['ha7'] },
-  hs8: { hairArrange: ['ha10'] },
-  hs9: { hairAnime: ['hn1'] },
-  hs10: { hairBangs: 'hb1' },
-  hs11: { hairBangs: 'hb11' },
-  hs12: { hairLength: 'hl10' },
-  hs13: { hairLength: 'hl5' },
-  hs14: { hairArrange: ['ha6'] },
-  hs15: { hairBangs: 'hb8' },
-  hs16: { hairArrange: ['ha3'] }
-};
-function migrateLegacyHairState(st) {
-  if (!st) return st;
-  const arrayKeys = ['finishing','texture','composition','hairArrange','hairTexture','hairAnime','eyes','eyePupil','eyeColor','pose','mangaMarks','outfitParts','outfitBottom','outfitGear','outfitMaterial','charTraits','heldItem','motionCue','lighting','effect'];
-  arrayKeys.forEach(k => { if (!Array.isArray(st[k])) st[k] = []; });
-  if (!st.step1OutfitMode) st.step1OutfitMode = 'fixed';
-  if (st.extendedMode === undefined) st.extendedMode = false;
-  if (st.autoEnrich === undefined) st.autoEnrich = true;
-  if (st.ageGroup === undefined) st.ageGroup = '';
-  if (st.facialHair === undefined) st.facialHair = '';
-  if (st.hairColorPattern === undefined) st.hairColorPattern = '';
-  if (st.hairSheen === undefined) st.hairSheen = '';
-  if (st.hairSide === undefined) st.hairSide = '';
-  if (st.outfitColor === undefined) st.outfitColor = '';
-  if (st.outfitColorPattern === undefined) st.outfitColorPattern = '';
-  if (st.aspectRatio === undefined) st.aspectRatio = '';
-  if (st.skinTone === undefined) st.skinTone = '';
-  if (st.skinTexture === undefined) st.skinTexture = '';
-  if (st.skinBlush === undefined) st.skinBlush = '';
-  if (!Array.isArray(st.bodyParts)) st.bodyParts = [];
-  if (st.bodySide === undefined) st.bodySide = '';
-  const legacyAgeMap = { bt6: 'ag1', bt7: 'ag2', bt8: 'ag4', bt9: 'ag5', bt10: 'ag6' };
-  if (legacyAgeMap[st.bodyType]) {
-    if (!st.ageGroup) st.ageGroup = legacyAgeMap[st.bodyType];
-    st.bodyType = '';
-  }
-  if (Array.isArray(st.eyes) && st.eyes.includes('ey13')) {
-    st.eyes = st.eyes.filter(id => id !== 'ey13');
-    if (!st.eyelashShape) st.eyelashShape = 'els1';
-  }
-  if (Array.isArray(st.effect) && st.effect.includes('ef8')) {
-    st.effect = st.effect.filter(id => id !== 'ef8');
-    if (!Array.isArray(st.heldItem)) st.heldItem = [];
-    if (!st.heldItem.includes('hi11')) st.heldItem.push('hi11');
-  }
-  if (st.hairLength !== undefined) return st;
-  st.hairLength = '';
-  st.hairBangs = '';
-  st.hairArrange = [];
-  st.hairTexture = [];
-  st.hairAnime = [];
-  (st.hairStyle || []).forEach(id => {
-    const m = LEGACY_HAIR_MAP[id];
-    if (!m) return;
-    if (m.hairLength && !st.hairLength) st.hairLength = m.hairLength;
-    if (m.hairBangs && !st.hairBangs) st.hairBangs = m.hairBangs;
-    if (m.hairArrange) st.hairArrange.push(...m.hairArrange);
-    if (m.hairTexture) st.hairTexture.push(...m.hairTexture);
-    if (m.hairAnime) st.hairAnime.push(...m.hairAnime);
-  });
-  return st;
-}
-
 function findLabel(catKey, id) {
-  const cat = config.categories[catKey];
-  if (!cat || !id) return '';
-  const found = cat.items.find(i => i.id === id);
-  return found ? found.label : '';
+  return findLabelFromConfig(config, catKey, id);
 }
 
 function buildJapaneseRecipe() {
-  const ex = appState.extractSteps || { 1: true, 2: true, 3: true };
-  const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
-  const groups = [];
-  const labelsOf = (catKey, val) => (Array.isArray(val) ? val : [val]).map(id => findLabel(catKey, id)).filter(Boolean);
-  if (appState.styleDna && appState.styleDna.enabled && appState.styleDna.parsed && typeof getActiveDnaAxesLabels === 'function') {
-    const activeAxesLabels = getActiveDnaAxesLabels(appState.styleDna);
-    groups.push(`【スタイルJSON固定】${appState.styleDna.name || 'カスタム'}（${activeAxesLabels.join('・') || '軸なし'}）`);
-  }
-
-  if (ex[1]) {
-    const sLabels = [
-      ...labelsOf('style', appState.style),
-      ...labelsOf('linework', appState.linework),
-      ...labelsOf('shadingBoundary', appState.shadingBoundary),
-      ...labelsOf('proportion', appState.proportion)
-    ];
-    if (isOnlyStep1 && appState.sheetMode) sLabels.unshift(findLabel('sheetMode', appState.sheetMode));
-    if (sLabels.length) groups.push(`【画風】${sLabels.join('・')}`);
-
-    const cLabels = [
-      ...labelsOf('gender', appState.gender),
-      ...labelsOf('hairColor', appState.hairColor),
-      ...labelsOf('hairLength', appState.hairLength),
-      ...labelsOf('hairBangs', appState.hairBangs),
-      ...labelsOf('hairArrange', appState.hairArrange),
-      ...labelsOf('eyeColor', appState.eyeColor),
-      ...labelsOf('ageGroup', appState.ageGroup),
-      ...labelsOf('bodyType', appState.bodyType),
-      ...labelsOf('facialHair', appState.facialHair),
-      ...labelsOf('charTraits', appState.charTraits),
-      ...labelsOf('eyePupil', appState.eyePupil),
-      ...labelsOf('eyebrowShape', appState.eyebrowShape),
-      ...labelsOf('mouthMakeup', appState.mouthMakeup)
-    ];
-    if (cLabels.length) groups.push(`【キャラ】${cLabels.join('・')}`);
-  }
-  if (ex[2]) {
-    const aLabels = [
-      ...labelsOf('composition', appState.composition),
-      ...labelsOf('expression', appState.expression),
-      ...labelsOf('mangaMarks', appState.mangaMarks),
-      ...labelsOf('pose', appState.pose),
-      ...labelsOf('outfit', appState.outfit),
-      ...labelsOf('outfitParts', appState.outfitParts),
-      ...labelsOf('outfitBottom', appState.outfitBottom),
-      ...labelsOf('outfitGear', appState.outfitGear),
-      ...labelsOf('outfitMaterial', appState.outfitMaterial),
-      ...labelsOf('heldItem', appState.heldItem),
-      ...labelsOf('colorPalette', appState.colorPalette)
-    ];
-    if (aLabels.length) groups.push(`【演技・衣装】${aLabels.join('・')}`);
-  } else if (isOnlyStep1) {
-    const st1Outfit = (appState.step1OutfitMode === 'selected' && appState.outfit) ? findLabel('outfit', appState.outfit) : 'シンプル固定服';
-    groups.push(`【基本衣装】${st1Outfit}`);
-  }
-  if (ex[3]) {
-    const bgLabels = appState.whiteBg
-      ? ['白背景']
-      : [
-          ...labelsOf('background', appState.background),
-          ...labelsOf('lighting', appState.lighting),
-          ...labelsOf('effect', appState.effect),
-          ...(appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter] ? [ATMOSPHERE_FILTERS[appState.atmosphereFilter].label.replace(/^[^\wぁ-んァ-ヶ一-龥]+\s*/, '')] : [])
-        ];
-    if (bgLabels.length) groups.push(`【背景・光】${bgLabels.join('・')}`);
-  } else if (isOnlyStep1) {
-    groups.push('【背景】白背景');
-  }
-  if (appState.aspectRatio) {
-    const arLbl = findLabel('aspectRatio', appState.aspectRatio);
-    if (arLbl) groups.push(`【比率】${arLbl}`);
-  }
-  if (appState.customPrefix && appState.customPrefix.trim()) groups.push(`【先頭追記】${appState.customPrefix.trim()}`);
-  if (appState.customSuffix && appState.customSuffix.trim()) groups.push(`【末尾追記】${appState.customSuffix.trim()}`);
-  return groups.join(' ／ ') || '項目を選択するとここに日本語の要約が表示されます';
+  return buildJapaneseRecipeCore(appState, config);
 }
 
 function findRawTag(catKey, id) {
-  const cat = config.categories[catKey];
-  if (!cat || !id) return '';
-  const item = cat.items.find(i => i.id === id);
-  if (!item) return '';
-  if (appState.modelDialect === 'sdxl_nai' && item.tagSdxl) return item.tagSdxl;
-  return item.tag;
-}
-
-function applyWeightFormat(rawTag, weight, dialect) {
-  if (!rawTag || !weight || weight === 1) return rawTag;
-  if (dialect === 'sdxl_nai') {
-    return `(${rawTag}:${weight})`;
-  }
-  if (weight >= 1.3) return `strongly emphasized ${rawTag}`;
-  if (weight > 1.0) return `prominently featuring ${rawTag}`;
-  return `subtle hint of ${rawTag}`;
+  return findRawTagFromConfig(config, catKey, id, appState.modelDialect || 'gemini_flux');
 }
 
 function findTag(catKey, id) {
-  const raw = findRawTag(catKey, id);
-  if (!raw) return '';
-  const w = (appState.tagWeights && appState.tagWeights[`${catKey}:${id}`]) || 1;
-  return applyWeightFormat(raw, w, appState.modelDialect || 'gemini_flux');
+  return findTagFromConfig(config, appState, catKey, id);
 }
 
 let activeOutfitGenre = 'all';
@@ -870,373 +537,19 @@ function clearExtendedSelections() {
 }
 
 function getStep1Parts() {
-  const dialect = appState.modelDialect || 'gemini_flux';
-  const useQualityTags = (dialect === 'sdxl_nai');
-  const ex = appState.extractSteps || { 1: true, 2: true, 3: true };
-  const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
-
-  const b1Parts = [];
-  // When Step 1 only, place sheetMode at the very front for strong layout adherence
-  if (isOnlyStep1 && appState.sheetMode) {
-    b1Parts.push(findTag('sheetMode', appState.sheetMode));
-  }
-  if (appState.deliverable && !isOnlyStep1) {
-    // Skip "character design sheet" deliverable when Step 3 full-scene is included
-    if (!(ex[3] && appState.deliverable === 'dv1')) {
-      b1Parts.push(findTag('deliverable', appState.deliverable));
-    }
-  }
-  if (appState.extendedMode && !['ag1', 'ag2'].includes(appState.ageGroup)) {
-    b1Parts.push('nsfw');
-  }
-  if (useQualityTags && appState.baseQuality && config.baseQuality) {
-    b1Parts.push(config.baseQuality);
-  }
-  const _dnaCompiled1 = (typeof compileStyleDna === 'function') ? compileStyleDna(appState.styleDna, dialect) : null;
-  const _dnaStyleLocked = Boolean(_dnaCompiled1 && isDnaLocked('style'));
-  const _dnaColorLocked = Boolean(_dnaCompiled1 && isDnaLocked('color'));
-  if (_dnaStyleLocked && _dnaCompiled1.styleText) {
-    b1Parts.push(_dnaCompiled1.styleText);
-  } else {
-    if (appState.style) b1Parts.push(findTag('style', appState.style));
-    if (appState.linework) b1Parts.push(findTag('linework', appState.linework));
-    if (appState.shadingBoundary) b1Parts.push(findTag('shadingBoundary', appState.shadingBoundary));
-    (appState.finishing || []).forEach(id => {
-      const t = findTag('finishing', id);
-      if (t) b1Parts.push(t);
-    });
-  }
-  if (appState.proportion) b1Parts.push(findTag('proportion', appState.proportion));
-  if (appState.styleExtra.trim()) b1Parts.push(appState.styleExtra.trim());
-  if (_dnaColorLocked && _dnaCompiled1.colorText) {
-    b1Parts.push(_dnaCompiled1.colorText);
-  }
-
-  const b3Parts = [];
-  if (appState.gender) b3Parts.push(findTag('gender', appState.gender));
-  if (appState.hairColor) b3Parts.push(findTag('hairColor', appState.hairColor));
-  if (appState.hairColorPattern) b3Parts.push(findTag('hairColorPattern', appState.hairColorPattern));
-  if (appState.hairSheen) b3Parts.push(findTag('hairSheen', appState.hairSheen));
-  if (appState.hairSide) {
-    const hsTag = findTag('hairSide', appState.hairSide);
-    if (hsTag) b3Parts.push(`asymmetrical hair accent on ${hsTag}`);
-  }
-  if (appState.hairLength) b3Parts.push(findTag('hairLength', appState.hairLength));
-  (appState.hairTexture || []).forEach(id => { const t = findTag('hairTexture', id); if (t) b3Parts.push(t); });
-  if (appState.hairBangs) b3Parts.push(findTag('hairBangs', appState.hairBangs));
-  (appState.hairArrange || []).forEach(id => { const t = findTag('hairArrange', id); if (t) b3Parts.push(t); });
-  (appState.hairAnime || []).forEach(id => { const t = findTag('hairAnime', id); if (t) b3Parts.push(t); });
-  appState.eyes.forEach(id => {
-    const t = findTag('eyes', id);
-    if (t) b3Parts.push(t);
-  });
-  (appState.eyePupil || []).forEach(id => {
-    const t = findTag('eyePupil', id);
-    if (t) b3Parts.push(t);
-  });
-  (appState.eyeColor || []).forEach(id => {
-    const t = findTag('eyeColor', id);
-    if (t) b3Parts.push(t);
-  });
-  if (appState.eyelashShape) b3Parts.push(findTag('eyelashShape', appState.eyelashShape));
-  if (appState.eyelashColor) b3Parts.push(findTag('eyelashColor', appState.eyelashColor));
-  if (appState.eyebrowShape) b3Parts.push(findTag('eyebrowShape', appState.eyebrowShape));
-  (appState.mouthMakeup || []).forEach(id => { const t = findTag('mouthMakeup', id); if (t) b3Parts.push(t); });
-  if (appState.ageGroup) b3Parts.push(findTag('ageGroup', appState.ageGroup));
-  if (appState.bodyType) b3Parts.push(findTag('bodyType', appState.bodyType));
-  if (appState.skinTone) b3Parts.push(findTag('skinTone', appState.skinTone));
-  if (appState.skinTexture) b3Parts.push(findTag('skinTexture', appState.skinTexture));
-  if (appState.skinBlush) b3Parts.push(findTag('skinBlush', appState.skinBlush));
-  (appState.bodyParts || []).forEach(id => { const t = findTag('bodyParts', id); if (t) b3Parts.push(t); });
-  if (appState.bodySide) {
-    const bsTag = findTag('bodySide', appState.bodySide);
-    if (bsTag) b3Parts.push(`asymmetric body mark ${bsTag}`);
-  }
-  if (appState.facialHair) b3Parts.push(findTag('facialHair', appState.facialHair));
-  (appState.charTraits || []).forEach(id => { const t = findTag('charTraits', id); if (t) b3Parts.push(t); });
-  if (appState.charExtra.trim()) b3Parts.push(appState.charExtra.trim());
-
-  return { b1Parts, b3Parts };
+  return getStep1PartsCore(appState, config);
 }
 
 function getOutfitPartsArray() {
-  const parts = [];
-  const oColor = appState.outfitColor ? findTag('outfitColor', appState.outfitColor) : '';
-  const oMain = appState.outfit ? findTag('outfit', appState.outfit) : '';
-  if (oColor && oMain) {
-    parts.push(`${oColor} ${oMain}`);
-  } else {
-    if (oMain) parts.push(oMain);
-    if (oColor) parts.push(`${oColor} attire`);
-  }
-  if (appState.outfitColorPattern) parts.push(findTag('outfitColorPattern', appState.outfitColorPattern));
-  (appState.outfitParts || []).forEach(id => { const t = findTag('outfitParts', id); if (t) parts.push(t); });
-  (appState.outfitBottom || []).forEach(id => { const t = findTag('outfitBottom', id); if (t) parts.push(t); });
-  (appState.outfitGear || []).forEach(id => { const t = findTag('outfitGear', id); if (t) parts.push(t); });
-  (appState.outfitMaterial || []).forEach(id => { const t = findTag('outfitMaterial', id); if (t) parts.push(t); });
-  return parts.filter(Boolean);
+  return getOutfitPartsArrayCore(appState, config);
 }
 
-const SUBTRACTION_NEG_TOKENS = ['intricate patterns', 'excessive folds', 'airbrushed skin', 'multi-source lighting', 'noisy background', 'particles', 'flare'];
-const PIXEL_ART_NEG_TOKENS = ['anti-aliasing', 'blurry edges', 'smooth gradients', 'vector art', 'photorealistic'];
-
 function getEffectiveNegativeText() {
-  const base = (appState.negativeText || '').trim();
-  const extraList = [];
-  if (appState.subtractionMode) extraList.push(...SUBTRACTION_NEG_TOKENS);
-  if (appState.style === 'st20' || appState.style === 'st21') extraList.push(...PIXEL_ART_NEG_TOKENS);
-  if (typeof isDnaLocked === 'function' && isDnaLocked('avoid') && typeof compileStyleDna === 'function') {
-    const _dnaNeg = compileStyleDna(appState.styleDna, appState.modelDialect || 'gemini_flux');
-    if (_dnaNeg && _dnaNeg.avoidTokens && _dnaNeg.avoidTokens.length) {
-      extraList.push(..._dnaNeg.avoidTokens);
-    }
-  }
-  if (!extraList.length) return base;
-  const existing = new Set(base.split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
-  const extras = extraList.filter(t => !existing.has(t.toLowerCase()));
-  if (!extras.length) return base;
-  return base ? `${base}, ${extras.join(', ')}` : extras.join(', ');
+  return getEffectiveNegativeTextCore(appState);
 }
 
 function buildPromptBlocks() {
-  const dialect = appState.modelDialect || 'gemini_flux';
-  const ex = appState.extractSteps || { 1: true, 2: true, 3: true };
-  const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
-  const { b1Parts, b3Parts } = getStep1Parts();
-
-  const dnaCompiled = (typeof compileStyleDna === 'function') ? compileStyleDna(appState.styleDna, dialect) : null;
-  const dnaCompLocked = Boolean(dnaCompiled && isDnaLocked('composition'));
-  const dnaColorLocked = Boolean(dnaCompiled && isDnaLocked('color'));
-  const dnaLightLocked = Boolean(dnaCompiled && isDnaLocked('lighting'));
-  const dnaAvoidLocked = Boolean(dnaCompiled && isDnaLocked('avoid') && dnaCompiled.avoidTokens && dnaCompiled.avoidTokens.length);
-
-  // Block 2: Composition & Lens (Step 2 only; never mix sheetMode here)
-  const b2Parts = [];
-  if (dnaCompLocked && dnaCompiled.compText) {
-    b2Parts.push(dnaCompiled.compText);
-  } else {
-    appState.composition.forEach(id => {
-      const t = findTag('composition', id);
-      if (t) b2Parts.push(t);
-    });
-    if (appState.lens) b2Parts.push(findTag('lens', appState.lens));
-    if (appState.negativeSpace) {
-      const nsTag = findTag('negativeSpace', appState.negativeSpace);
-      if (nsTag) b2Parts.push(nsTag);
-    }
-  }
-  if (appState.compExtra.trim()) b2Parts.push(appState.compExtra.trim());
-
-  // Block 4: Pose, Expression, Outfit (Step 2)
-  const b4Parts = [];
-  if (appState.expression) b4Parts.push(findTag('expression', appState.expression));
-  (appState.mangaMarks || []).forEach(id => { const t = findTag('mangaMarks', id); if (t) b4Parts.push(t); });
-  appState.pose.forEach(id => {
-    const t = findTag('pose', id);
-    if (t) b4Parts.push(t);
-  });
-  b4Parts.push(...getOutfitPartsArray());
-  if (appState.gaze) b4Parts.push(findTag('gaze', appState.gaze));
-  (appState.motionCue || []).forEach(id => {
-    const t = findTag('motionCue', id);
-    if (t) b4Parts.push(t);
-  });
-  (appState.heldItem || []).forEach(id => { const t = findTag('heldItem', id); if (t) b4Parts.push(t); });
-  if (!dnaColorLocked && appState.colorPalette) b4Parts.push(findTag('colorPalette', appState.colorPalette));
-  if (appState.autoEnrich) {
-    if ((appState.heldItem || []).some(id => ['hi1', 'hi2', 'hi3', 'hi5', 'hi8'].includes(id)) && !(appState.pose || []).some(p => ['ps6', 'ps7'].includes(p))) {
-      b4Parts.push('natural grip with fingers wrapped around the handle');
-    }
-    if ((appState.pose || []).includes('ps6') || (appState.pose || []).includes('ps7')) {
-      b4Parts.push('both hands gripping the hilt firmly with realistic weight');
-    } else if ((appState.pose || []).includes('ps12')) {
-      b4Parts.push('hands naturally holding open the pages');
-    }
-  }
-  if (appState.candidGaze) {
-    b4Parts.push('gaze averted away from camera, absorbed in action, candid unposed moment');
-  }
-  if (appState.actionExtra.trim()) b4Parts.push(appState.actionExtra.trim());
-
-  // Block 5: Background, Lighting, Texture, HEX, Effects (Step 3)
-  const b5Parts = [];
-  const whiteBgTag = (dialect === 'sdxl_nai')
-    ? 'simple white background, studio lighting, flat color background, clear silhouette, no shadow on background'
-    : 'clean seamless pure white studio backdrop, even studio lighting, clear silhouette';
-
-  if (appState.whiteBg) {
-    b5Parts.push(whiteBgTag);
-  } else {
-    if (appState.background) {
-      const bgTag = findTag('background', appState.background);
-      if (bgTag) {
-        b5Parts.push(dialect !== 'sdxl_nai' ? `against a backdrop of ${bgTag}` : bgTag);
-      }
-    }
-    if (dnaLightLocked && dnaCompiled.lightingText) {
-      b5Parts.push(dnaCompiled.lightingText);
-    } else {
-      appState.lighting.forEach(id => {
-        const t = findTag('lighting', id);
-        if (t) b5Parts.push(t);
-      });
-    }
-  }
-  if (!dnaLightLocked) {
-    (appState.texture || []).forEach(id => {
-      const t = findTag('texture', id);
-      if (t) b5Parts.push(t);
-    });
-  }
-  if (!dnaColorLocked) {
-    if (appState.hexMainEnabled && appState.hexMainTarget.trim()) {
-      b5Parts.push(`${appState.hexMainTarget.trim()} in ${appState.hexMainColor.toUpperCase()}`);
-    }
-    if (appState.hexAccentEnabled && appState.hexAccentTarget.trim()) {
-      b5Parts.push(`${appState.hexAccentTarget.trim()} in ${appState.hexAccentColor.toUpperCase()}`);
-    }
-  } else if (!ex[1] && ex[3] && dnaCompiled.colorText) {
-    b5Parts.push(dnaCompiled.colorText);
-  }
-  appState.effect.forEach(id => {
-    if (appState.subtractionMode && (id === 'ef1' || id === 'ef2')) return;
-    const t = findTag('effect', id);
-    if (t) b5Parts.push(t);
-  });
-  if (appState.subtractionMode) {
-    b5Parts.push('minimalist smooth fabric, seamless clean surfaces, featureless calm background');
-  }
-  if (!appState.whiteBg && appState.foreground) {
-    b5Parts.push(findTag('foreground', appState.foreground));
-  }
-  if (appState.autoEnrich && !appState.whiteBg && appState.background) {
-    if ((appState.lighting || []).length > 0) {
-      b5Parts.push('light interacting naturally across the character hair, clothes, and surrounding surfaces');
-    }
-    const celStyles = new Set(['st1', 'st2', 'st6', 'st11', 'st12', 'st15', 'st18', 'st19']);
-    if (celStyles.has(appState.style)) {
-      b5Parts.push('cel-shaded crisp character sharply layered over a soft matte painted environment');
-    }
-  }
-  if (!dnaLightLocked && !appState.whiteBg && appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter]) {
-    const af = ATMOSPHERE_FILTERS[appState.atmosphereFilter];
-    b5Parts.push(dialect === 'sdxl_nai' ? af.sdxl : af.natural);
-  }
-  if (appState.bgExtra.trim()) b5Parts.push(appState.bgExtra.trim());
-
-  const resultBlocks = [];
-  if (appState.customPrefix && appState.customPrefix.trim()) {
-    resultBlocks.push({ label: '先頭追記', text: appState.customPrefix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
-  }
-  if (ex[1]) {
-    resultBlocks.push({ label: '① 品質・塗り', text: b1Parts.filter(Boolean).join(', '), color: 'bg-violet-100 text-violet-800 border-violet-200' });
-  }
-  if (ex[2]) {
-    resultBlocks.push({ label: '② 構図', text: b2Parts.filter(Boolean).join(', '), color: 'bg-blue-100 text-blue-800 border-blue-200' });
-  }
-  if (ex[1]) {
-    resultBlocks.push({ label: '③ キャラ固定', text: b3Parts.filter(Boolean).join(', '), color: 'bg-amber-100 text-amber-800 border-amber-200' });
-  }
-  if (ex[2]) {
-    resultBlocks.push({ label: '④ 演技・衣装', text: b4Parts.filter(Boolean).join(', '), color: 'bg-rose-100 text-rose-800 border-rose-200' });
-  }
-
-  // Step 1 only defaults: fixed simple outfit + standing neutral + white studio backdrop
-  if (isOnlyStep1) {
-    const defaultStep1Pose = (appState.sheetMode === 'sm4')
-      ? 'head-and-shoulders framing only, consistent face and hair across all 6 panels'
-      : (appState.sheetMode === 'sm7')
-        ? 'centered head-and-shoulders framing only, bold clear face facing camera'
-        : (appState.sheetMode === 'sm6')
-          ? 'aligned on a single horizontal baseline, consistent proportions across all 4 frames'
-          : (appState.sheetMode === 'sm5')
-            ? 'neutral standing pose, clean outer silhouette, no cast shadow'
-            : (appState.sheetMode === 'sm3')
-              ? 'standing straight on the left'
-              : 'gentle neutral expression, standing straight';
-    const defaultStep1Outfit = (appState.sheetMode === 'sm4' || appState.sheetMode === 'sm7')
-      ? 'wearing a white shirt, a simple navy blue jacket collar'
-      : 'wearing a white shirt, a simple navy blue jacket, gray pants, minimalist sneakers';
-    const customOutfitArr = (appState.step1OutfitMode === 'selected') ? getOutfitPartsArray() : [];
-    const customOutfitTag = customOutfitArr.join(', ');
-    const step1OutfitText = customOutfitTag || defaultStep1Outfit;
-    resultBlocks.push({
-      label: customOutfitTag ? '① 基本衣装・姿勢' : '① 標準衣装・姿勢',
-      text: `${defaultStep1Pose}, ${step1OutfitText}`,
-      color: 'bg-slate-100 text-slate-700 border-slate-300'
-    });
-    resultBlocks.push({
-      label: '① 白背景',
-      text: whiteBgTag,
-      color: 'bg-slate-100 text-slate-700 border-slate-300'
-    });
-  } else if (ex[3]) {
-    resultBlocks.push({ label: '⑤ 背景・光', text: b5Parts.filter(Boolean).join(', '), color: 'bg-emerald-100 text-emerald-800 border-emerald-200' });
-  } else if (ex[1] && ex[2] && appState.whiteBg) {
-    // Step 1+2 with whiteBg enabled (Step 2 only keeps background untouched)
-    resultBlocks.push({ label: '白背景', text: whiteBgTag, color: 'bg-slate-100 text-slate-700 border-slate-300' });
-  }
-
-  // Model-specific suppression suffix applies regardless of which steps are extracted
-  const negClean = getEffectiveNegativeText();
-  if ((appState.includeNegative || dnaAvoidLocked) && negClean) {
-    if (dialect === 'midjourney') {
-      const hasPacks = (typeof getActiveNegativePackIds === 'function') && getActiveNegativePackIds().length > 0;
-      const limit = (dnaAvoidLocked || hasPacks) ? 10 : 5;
-      const mjNeg = negClean.split(',').map(s => s.trim()).filter(Boolean).slice(0, limit).join(', ');
-      if (mjNeg) {
-        resultBlocks.push({ label: '抑制(--no)', text: `--no ${mjNeg}`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
-      }
-    } else if (dialect === 'gpt_image') {
-      resultBlocks.push({ label: '制約(GPT)', text: `Constraints: Do not add ${negClean}.`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
-    } else if (dialect === 'gemini_flux') {
-      if (appState.includeNegative) {
-        resultBlocks.push({
-          label: dnaAvoidLocked ? '除外・DNA(NG)' : '除外(Avoid)',
-          text: `Avoid: ${negClean}.`,
-          color: dnaAvoidLocked ? 'bg-violet-100 text-violet-900 border-violet-200' : 'bg-slate-200 text-slate-700 border-slate-300'
-        });
-      } else if (dnaAvoidLocked) {
-        resultBlocks.push({
-          label: 'スタイルDNA(NG)',
-          text: `Avoid: ${dnaCompiled.avoidTokens.join(', ')}.`,
-          color: 'bg-violet-100 text-violet-900 border-violet-200'
-        });
-      }
-    }
-  }
-
-  if (appState.emitAspectRatio !== false) {
-    if (dnaCompLocked && dnaCompiled.aspectRatioRaw) {
-      resultBlocks.push({
-        label: dialect === 'midjourney' ? '比率(--ar)' : '比率(JSON)',
-        text: dialect === 'midjourney' ? `--ar ${dnaCompiled.aspectRatioRaw}` : `${dnaCompiled.aspectRatioRaw} aspect ratio`,
-        color: 'bg-violet-100 text-violet-800 border-violet-200'
-      });
-    } else if (appState.aspectRatio) {
-      const arMap = {
-        ar_portrait: { mj: '--ar 9:16', text: 'vertical 9:16 aspect ratio' },
-        ar_square: { mj: '--ar 1:1', text: 'square 1:1 aspect ratio' },
-        ar_landscape: { mj: '--ar 16:9', text: 'horizontal 16:9 aspect ratio' },
-        ar_4_5: { mj: '--ar 4:5', text: 'vertical 4:5 aspect ratio' },
-        ar_2_3: { mj: '--ar 2:3', text: 'portrait 2:3 aspect ratio' },
-        ar_3_4: { mj: '--ar 3:4', text: 'portrait 3:4 aspect ratio' },
-        ar_21_9: { mj: '--ar 21:9', text: 'ultrawide 21:9 cinematic aspect ratio' }
-      };
-      const arInfo = arMap[appState.aspectRatio];
-      if (arInfo) {
-        resultBlocks.push({
-          label: dialect === 'midjourney' ? '比率(--ar)' : '比率',
-          text: dialect === 'midjourney' ? arInfo.mj : arInfo.text,
-          color: 'bg-sky-100 text-sky-800 border-sky-200'
-        });
-      }
-    }
-  }
-  if (appState.customSuffix && appState.customSuffix.trim()) {
-    resultBlocks.push({ label: '末尾追記', text: appState.customSuffix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
-  }
-  return resultBlocks.filter(b => b.text);
+  return buildPromptBlocksCore(appState, config);
 }
 
 function updateStepUI() {
@@ -1468,145 +781,36 @@ function renderPromptOutput() {
 function updatePromptLint(text, wordCount) {
   const box = document.getElementById('prompt-lint-box');
   const txt = document.getElementById('prompt-lint-text');
-  const dialect = appState.modelDialect || 'gemini_flux';
-  const warnings = [];
+  const res = evaluatePromptLintCore(appState, config, text, wordCount);
 
-  if (/\b(masterpiece|best quality|highly detailed|epic|beautiful)\b/i.test(text)) {
-    warnings.push('「masterpiece / highly detailed / epic」等の抽象評価語が含まれています。物理名詞への置換を推奨します');
-  }
-  if (dialect !== 'sdxl_nai' && /\b(without|no shadow|no text|no watermark|no clutter)\b/i.test(text)) {
-    warnings.push('自然文の否定語(without/no)が含まれています。肯定的な平滑面記述(featureless/calm)への置換を推奨します');
-  }
-  if (/\b(8k|4k|transparent background|checkerboard)\b/i.test(text)) {
-    warnings.push('解像度(8K)や透過指定は本文ではなく生成パラメータ側での指定を推奨します');
-  }
-  if (/\b\d+%|rule of thirds/i.test(text)) {
-    warnings.push('抽象比率(%/rule of thirds)は誤認されやすいため、領域対比（far right quarter 等）を推奨します');
-  }
-  if ((appState.lighting || []).length >= 3) {
-    warnings.push('光源が3つ以上選択されています。単一主光源＋リムライト程度に絞ると立体感が安定します');
-  }
-  if (dialect === 'gemini_flux' && wordCount > 110) {
-    warnings.push(`現在${wordCount}語です（FLUX/T5系は30〜80語前後が最も安定します）`);
-  }
-  if (appState.step === 3 && !appState.subtractionMode && (appState.effect || []).length >= 3) {
-    warnings.push('エフェクトが3個以上選択されています。引き算モードで情報を絞ると主役が際立ちます');
-  }
-  if (appState.step >= 2 && !appState.candidGaze && /looking at viewer/i.test(text)) {
-    warnings.push('Step②/③では「脱カメラ目線（没頭）」をオンにすると自然な一枚絵になります');
-  }
-  if (appState.aspectRatio === 'ar_landscape' && (appState.composition || []).includes('cp1')) {
-    warnings.push('横長比率で全身立ち構図を指定すると頭頂・足先が切れやすくなります（膝上・横余白の併用がおすすめ）');
-  }
-
-  // Hair & outfit 4-slot / subtraction lint (revised guides)
-  if ((appState.hairArrange || []).length >= 2) {
-    warnings.push('髪アレンジ（結び方）が2つ以上あります。結び目の分裂を防ぐため主役1つに絞るのがおすすめです');
-  }
-  if ((appState.hairTexture || []).length >= 3) {
-    warnings.push('髪の質感・状態が3つ以上重なっています。崩れた時は状態語を1〜2個減らしてください');
-  }
-  if (appState.hairColor === 'hc6' && appState.hairColorPattern) {
-    warnings.push('髪色「インナーカラー」と塗り分けパターンが重複しています。ベース色＋塗り分け1つに絞ると安定します');
-  }
-  if ((appState.outfitMaterial || []).length >= 3) {
-    warnings.push('服装の素材・状態が3つ以上あります。質感の混ざりを防ぐため主素材1つに絞るのがおすすめです');
-  }
-  if (((appState.outfitParts || []).length + (appState.outfitBottom || []).length) >= 5) {
-    warnings.push('衣装パーツが5つ以上選ばれています。外側の核パーツへ絞ると破綻しにくくなります（4スロット目安）');
-  }
-  if ((appState.style === 'st20' || appState.style === 'st21') && !appState.whiteBg) {
-    warnings.push('ドット絵をゲーム素材として切り抜く場合は、「白背景（切り抜き向け）」をONにすると透過処理が楽になります');
-  }
-  if ((appState.style === 'st20' || appState.style === 'st21') && (['sb2', 'sb6'].includes(appState.shadingBoundary) || ['lw4', 'lw5', 'lw9'].includes(appState.linework))) {
-    warnings.push('2Dピクセル調に柔らかいグラデ境界・水彩エッジ・色トレス・ラフ鉛筆線を重ねるとドットが滲みやすくなります');
-  }
-  if ((appState.charTraits || []).length >= 4) {
-    warnings.push('種族・体パーツの特徴が4つ以上あります。破綻を防ぐため「頭周り1＋背面1」等に絞るのがおすすめです');
-  }
-  if ((appState.composition || []).some(id => id === 'cp17' || id === 'cp18') && (appState.pose || []).length >= 2) {
-    warnings.push('真上俯瞰／真下煽りの極端アングルでは、ポーズを1つに絞ると破綻しにくくなります');
-  }
-
-  // 3-layer style conflict checks
-  if ((appState.style === 'st1' || appState.shadingBoundary === 'sb1') && (appState.style === 'st5' || appState.style === 'st9' || appState.shadingBoundary === 'sb2' || appState.shadingBoundary === 'sb6')) {
-    warnings.push('「くっきり2値影」と「柔らかグラデ／水彩」が混在しています。どちらかに寄せると塗りが安定します');
-  }
-  if ((appState.linework === 'lw1' || appState.style === 'st8') && ['lw2', 'lw3', 'lw7', 'lw8'].includes(appState.linework)) {
-    warnings.push('「主線なし」と「ペン／木炭／太線／毛筆の輪郭線」が競合しています。線の扱いを統一してください');
-  }
-  if ((appState.style === 'st7' || appState.deliverable === 'dv4') && (appState.linework === 'lw4' || appState.linework === 'lw5')) {
-    warnings.push('「モノクロ漫画」に「色トレス線」が指定されています。Gペン主線(lw3)との組み合わせがおすすめです');
-  }
-
-  if (wordCount > 80 && warnings.length === 0) {
-    warnings.push(`現在${wordCount}語です。装飾を減らしてスッキリさせるとAIの再現度が上がります`);
-  }
   const slimBtn = document.getElementById('btn-slim-prompt');
-  if (slimBtn) slimBtn.classList.toggle('hidden', wordCount <= 80);
+  if (slimBtn) slimBtn.classList.toggle('hidden', !res.showSlimBtn);
 
-  const activeConflicts = getActiveConflicts();
   const fixBtn = document.getElementById('btn-fix-conflict');
-  if (fixBtn) fixBtn.classList.toggle('hidden', activeConflicts.length === 0);
+  if (fixBtn) fixBtn.classList.toggle('hidden', !res.showFixBtn);
 
-  if (activeConflicts.length > 0) {
+  if (res.status === 'conflict') {
     box.className = 'text-[11px] px-3 py-2 rounded-lg border flex items-start justify-between gap-2 bg-rose-50 border-rose-200 text-rose-800';
-    txt.textContent = `⚠ 相性警告(${activeConflicts.length}件): ${activeConflicts[0].reason}`;
-  } else if (warnings.length > 0) {
+  } else if (res.status === 'warning') {
     box.className = 'text-[11px] px-3 py-2 rounded-lg border flex items-start justify-between gap-2 bg-amber-50 border-amber-200 text-amber-800';
-    txt.textContent = 'ヒント: ' + warnings[0];
   } else {
     box.className = 'text-[11px] px-3 py-2 rounded-lg border flex items-start justify-between gap-2 bg-emerald-50/70 border-emerald-200 text-emerald-800';
-    txt.textContent = '設計チェック: 2026年12月基準（3層分離・肯定記述・モデル適合）をクリアしています';
   }
+  txt.textContent = res.message;
 
-  // Token budget distribution summary (2026年12月改訂版 5区分)
   const budgetSumEl = document.getElementById('token-budget-summary');
   const budgetDetEl = document.getElementById('token-budget-detail');
   if (budgetSumEl && budgetDetEl) {
-    const cntWords = (s) => (s && s.trim()) ? s.trim().split(/\s+/).length : 0;
-    const sumTags = (cat, val) => {
-      if (!val) return 0;
-      const ids = Array.isArray(val) ? val : [val];
-      return ids.reduce((acc, id) => acc + cntWords(findTag(cat, id)), 0);
-    };
-    const wStyle = (appState.baseQuality && config.baseQuality ? cntWords(config.baseQuality) : 0)
-      + sumTags('deliverable', appState.deliverable) + sumTags('style', appState.style) + sumTags('linework', appState.linework)
-      + sumTags('shadingBoundary', appState.shadingBoundary) + sumTags('proportion', appState.proportion)
-      + sumTags('finishing', appState.finishing) + cntWords(appState.styleExtra);
-    const wSubj = sumTags('gender', appState.gender) + sumTags('ageGroup', appState.ageGroup)
-      + sumTags('bodyType', appState.bodyType) + sumTags('skinTone', appState.skinTone) + sumTags('skinTexture', appState.skinTexture) + sumTags('skinBlush', appState.skinBlush) + sumTags('bodyParts', appState.bodyParts) + sumTags('bodySide', appState.bodySide) + sumTags('facialHair', appState.facialHair)
-      + sumTags('hairColor', appState.hairColor) + sumTags('hairColorPattern', appState.hairColorPattern) + sumTags('hairSheen', appState.hairSheen) + sumTags('hairSide', appState.hairSide) + sumTags('hairLength', appState.hairLength)
-      + sumTags('hairTexture', appState.hairTexture) + sumTags('hairBangs', appState.hairBangs)
-      + sumTags('hairArrange', appState.hairArrange) + sumTags('hairAnime', appState.hairAnime)
-      + sumTags('eyes', appState.eyes) + sumTags('eyePupil', appState.eyePupil)
-      + sumTags('eyeColor', appState.eyeColor) + sumTags('eyelashShape', appState.eyelashShape)
-      + sumTags('eyelashColor', appState.eyelashColor) + sumTags('charTraits', appState.charTraits)
-      + sumTags('expression', appState.expression) + sumTags('mangaMarks', appState.mangaMarks)
-      + sumTags('pose', appState.pose) + sumTags('gaze', appState.gaze)
-      + sumTags('motionCue', appState.motionCue) + sumTags('composition', appState.composition)
-      + sumTags('negativeSpace', appState.negativeSpace)
-      + cntWords(appState.charExtra) + cntWords(appState.compExtra) + cntWords(appState.actionExtra);
-    const wOutfit = sumTags('outfitColor', appState.outfitColor) + sumTags('outfitColorPattern', appState.outfitColorPattern) + sumTags('outfit', appState.outfit) + sumTags('outfitParts', appState.outfitParts)
-      + sumTags('outfitBottom', appState.outfitBottom) + sumTags('outfitGear', appState.outfitGear)
-      + sumTags('outfitMaterial', appState.outfitMaterial) + sumTags('heldItem', appState.heldItem);
-    const wLight = (appState.whiteBg ? 0 : sumTags('lighting', appState.lighting))
-      + sumTags('colorPalette', appState.colorPalette) + sumTags('texture', appState.texture)
-      + (appState.hexMainEnabled ? cntWords(appState.hexMainTarget) + 2 : 0)
-      + (appState.hexAccentEnabled ? cntWords(appState.hexAccentTarget) + 2 : 0);
-    const wBg = (appState.whiteBg ? 6 : sumTags('background', appState.background) + sumTags('foreground', appState.foreground))
-      + sumTags('lens', appState.lens) + sumTags('effect', appState.effect) + cntWords(appState.bgExtra);
-    const total = Math.max(1, wStyle + wSubj + wOutfit + wLight + wBg);
-    const pct = (n) => Math.round((n / total) * 100);
-    budgetSumEl.textContent = `絵柄${pct(wStyle)}% / 主役${pct(wSubj)}% / 衣装${pct(wOutfit)}% / 光${pct(wLight)}% / 背景${pct(wBg)}%`;
+    const b = res.budget;
+    budgetSumEl.textContent = b.summaryText;
     budgetDetEl.innerHTML = `
       <div>推奨配分目安：媒体・絵柄・線質 20〜25% ・ 主被写体/構図 30〜35% ・ 衣装/素材 20% ・ 光/陰影/配色 15〜20% ・ 背景/レンズ 5〜10%</div>
       <div class="flex flex-wrap gap-1.5 pt-0.5">
-        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">3層分離: ${appState.style ? 'OK' : '未選択'}</span>
-        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">品質語排除: ${/\b(masterpiece|best quality)\b/i.test(text) ? '要確認' : 'OK'}</span>
-        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">光源数: ${appState.whiteBg ? '均一(白背景)' : ((appState.lighting || []).length + '灯')}</span>
-        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">比率: ${appState.aspectRatio ? (findLabel('aspectRatio', appState.aspectRatio) || '設定済') : '未指定'}</span>
-        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">引き算: ${appState.subtractionMode ? 'ON' : 'OFF'}</span>
+        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">3層分離: ${b.styleSelected ? 'OK' : '未選択'}</span>
+        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">品質語排除: ${b.qualityClean ? 'OK' : '要確認'}</span>
+        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">光源数: ${escapeHtml(b.lightingLabel)}</span>
+        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">比率: ${escapeHtml(b.aspectLabel)}</span>
+        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200">引き算: ${b.subtractionOn ? 'ON' : 'OFF'}</span>
       </div>
     `;
   }
@@ -1698,90 +902,7 @@ function updateStep1OutfitUI() {
 function buildPatchPromptData() {
   const targets = Array.from(document.querySelectorAll('.chk-patch-target:checked')).map(el => el.value);
   const note = (document.getElementById('input-patch-note')?.value || '').trim();
-  if (targets.length === 0 && !note) return null;
-
-  const targetBuilders = {
-    hair: {
-      label: 'hairstyle & hair color',
-      preserve: 'hairstyle and hair color',
-      val: () => [
-        findTag('hairColor', appState.hairColor),
-        findTag('hairLength', appState.hairLength),
-        ...(appState.hairTexture || []).map(id => findTag('hairTexture', id)),
-        findTag('hairBangs', appState.hairBangs),
-        ...(appState.hairArrange || []).map(id => findTag('hairArrange', id)),
-        ...(appState.hairAnime || []).map(id => findTag('hairAnime', id))
-      ].filter(Boolean).join(', ')
-    },
-    eyes: {
-      label: 'eyes & eyelashes',
-      preserve: 'face and eyes',
-      val: () => [
-        ...(appState.eyes || []).map(id => findTag('eyes', id)),
-        ...(appState.eyeColor || []).map(id => findTag('eyeColor', id)),
-        findTag('eyelashShape', appState.eyelashShape),
-        findTag('eyelashColor', appState.eyelashColor)
-      ].filter(Boolean).join(', ')
-    },
-    expression: {
-      label: 'facial expression & gaze',
-      preserve: 'facial expression and gaze',
-      val: () => [
-        findTag('expression', appState.expression),
-        findTag('gaze', appState.gaze)
-      ].filter(Boolean).join(', ')
-    },
-    pose: {
-      label: 'pose & composition',
-      preserve: 'pose and camera angle',
-      val: () => [
-        ...(appState.composition || []).map(id => findTag('composition', id)),
-        ...(appState.pose || []).map(id => findTag('pose', id)),
-        ...(appState.motionCue || []).map(id => findTag('motionCue', id))
-      ].filter(Boolean).join(', ')
-    },
-    outfit: {
-      label: 'outfit & accessories',
-      preserve: 'outfit',
-      val: () => [
-        ...getOutfitPartsArray(),
-        ...(appState.heldItem || []).map(id => findTag('heldItem', id)),
-        findTag('colorPalette', appState.colorPalette),
-        appState.actionExtra.trim()
-      ].filter(Boolean).join(', ')
-    },
-    background: {
-      label: 'background, lighting & effects',
-      preserve: 'background and lighting',
-      val: () => {
-        if (appState.whiteBg) return 'clean seamless pure white studio backdrop, even studio lighting';
-        return [
-          findTag('background', appState.background),
-          ...(appState.lighting || []).map(id => findTag('lighting', id)),
-          ...(appState.effect || []).map(id => findTag('effect', id)),
-          findTag('foreground', appState.foreground),
-          appState.bgExtra.trim()
-        ].filter(Boolean).join(', ');
-      }
-    }
-  };
-
-  const preserveList = ['exact character identity', 'art style'];
-  const changeLines = [];
-  Object.entries(targetBuilders).forEach(([key, def]) => {
-    if (targets.includes(key)) {
-      const v = def.val();
-      changeLines.push(`- ${def.label}: ${v || '(apply requested modification)'}`);
-    } else {
-      preserveList.push(def.preserve);
-    }
-  });
-  if (note) changeLines.push(`- additional adjustment: ${note}`);
-
-  return {
-    preserveText: `${preserveList.join(', ')}, and all unmentioned details`,
-    changeText: changeLines.join('\n')
-  };
+  return buildPatchPromptDataCore(appState, config, targets, note);
 }
 
 function updatePatchPreviewHint() {
@@ -1863,9 +984,7 @@ function renderAllSnippets() {
 }
 
 function pickRandomItem(catKey) {
-  const items = (config.categories[catKey]?.items || []).filter(i => appState.extendedMode || !i.extendedOnly);
-  if (items.length === 0) return '';
-  return items[Math.floor(Math.random() * items.length)].id;
+  return pickRandomItemFromConfig(config, catKey, { extendedMode: Boolean(appState.extendedMode) });
 }
 
 function renderAll() {
@@ -2800,27 +1919,8 @@ document.getElementById('btn-dict-reset').addEventListener('click', e => {
 });
 
 // Records Management
-let savedRecords = loadRecords();
-
-const RECORDS_BACKUP_KEY = `${RECORDS_STORAGE_KEY}_backup_prev`;
-const RECORDS_VER_KEY = `${RECORDS_STORAGE_KEY}_version`;
 let _recordsMigratedCount = 0;
-
-function migrateRecordArray(records) {
-  if (!Array.isArray(records)) return { list: [], migrated: 0 };
-  let migrated = 0;
-  const list = records.map(rec => {
-    if (!rec || typeof rec !== 'object') return rec;
-    const copy = JSON.parse(JSON.stringify(rec));
-    if (copy.state && typeof copy.state === 'object') {
-      const before = JSON.stringify(copy.state);
-      copy.state = migrateLegacyHairState(copy.state);
-      if (JSON.stringify(copy.state) !== before) migrated++;
-    }
-    return copy;
-  });
-  return { list, migrated };
-}
+let savedRecords = loadRecords();
 
 function updateRecordsRestoreBtn() {
   const btn = document.getElementById('btn-records-restore-backup');
@@ -2831,36 +1931,14 @@ function updateRecordsRestoreBtn() {
 }
 
 function loadRecords() {
-  try {
-    const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const lastVer = localStorage.getItem(RECORDS_VER_KEY);
-        if (lastVer !== APP_VERSION) {
-          try { localStorage.setItem(RECORDS_BACKUP_KEY, raw); } catch (e) {}
-          const { list, migrated } = migrateRecordArray(parsed);
-          _recordsMigratedCount = migrated;
-          try {
-            localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(list));
-            localStorage.setItem(RECORDS_VER_KEY, APP_VERSION);
-          } catch (e) {}
-          return list;
-        }
-        return parsed;
-      }
-    }
-  } catch (e) {}
-  return [];
+  const { records, migratedCount } = loadRecordsFromStorage();
+  _recordsMigratedCount = migratedCount;
+  return records;
 }
 
 function saveRecords() {
-  let ok = false;
-  try {
-    localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(savedRecords));
-    localStorage.setItem(RECORDS_VER_KEY, APP_VERSION);
-    ok = (localStorage.getItem(RECORDS_STORAGE_KEY) !== null);
-  } catch (e) {
+  const ok = saveRecordsToStorage(savedRecords);
+  if (!ok) {
     notifyStorageError();
   }
   updateRecordsBadge();
@@ -2974,24 +2052,7 @@ function renderRecordsModal() {
 }
 
 function buildAutoRecordTitle() {
-  const shortLabel = (catKey, id) => {
-    const lbl = findLabel(catKey, id) || '';
-    return lbl.replace(/（.*?）/g, '').trim();
-  };
-  const parts = [];
-  const hair = [shortLabel('hairColor', appState.hairColor), shortLabel('hairLength', appState.hairLength)].filter(Boolean).join('');
-  if (hair) parts.push(hair);
-  const gender = shortLabel('gender', appState.gender);
-  if (gender) parts.push(gender);
-  const outfit = shortLabel('outfit', appState.outfit);
-  const style = shortLabel('style', appState.style);
-  const bg = !appState.whiteBg ? shortLabel('background', appState.background) : '';
-  if (appState.step === 2 && outfit) parts.push(outfit);
-  else if (appState.step === 3 && bg) parts.push(bg);
-  else if (outfit) parts.push(outfit);
-  else if (style) parts.push(style);
-  const core = parts.slice(0, 3).join('・');
-  return core ? `${core} (Step${appState.step})` : `Step${appState.step} キャラ設定`;
+  return buildAutoRecordTitleCore(appState, config);
 }
 
 function buildAutoRecordMemo() {
@@ -3044,19 +2105,11 @@ function saveCreativeUndo() {
   if (undoBtn) undoBtn.classList.remove('hidden');
 }
 function pickRandomItemObj(catKey, excludeId) {
-  const items = ((config.categories[catKey] && config.categories[catKey].items) || [])
-    .filter(i => (appState.extendedMode || !i.extendedOnly) && i.id !== excludeId);
-  if (!items.length) return null;
-  return items[Math.floor(Math.random() * items.length)];
+  return pickRandomItemObjFromConfig(config, catKey, {
+    extendedMode: Boolean(appState.extendedMode),
+    excludeId
+  });
 }
-const MOOD_SCENE_PACKS = {
-  dusk_farewell: { label: '夕暮れの別れ', background: 'bg10', lighting: ['lt2'], expression: 'ex9', composition: ['cp5'], effect: ['ef5'] },
-  rainy_neon: { label: '雨のネオン街', background: 'bg4', lighting: ['lt4'], expression: 'ex5', composition: ['cp2'], effect: ['ef3'] },
-  campfire_rest: { label: '焚き火の休息', background: 'bg1', lighting: ['lt7'], expression: 'ex2', composition: ['cp3'], effect: ['ef6'] },
-  dawn_departure: { label: '朝霧の旅立ち', background: 'bg19', lighting: ['lt10'], expression: 'ex1', composition: ['cp1'], effect: ['ef5'] },
-  shrine_night: { label: '神社と月夜', background: 'bg7', lighting: ['lt9'], expression: 'ex10', composition: ['cp3'], effect: ['ef2'] },
-  battle_resolve: { label: '戦場の決意', background: 'bg18', lighting: ['lt1'], expression: 'ex5', composition: ['cp6'], effect: ['ef11'] }
-};
 
 const btnSpinOutfit = document.getElementById('btn-spin-outfit');
 if (btnSpinOutfit) {
@@ -3555,27 +2608,14 @@ function scheduleDraftSave() {
   if (document.body.classList.contains('start-active')) return;
   if (_draftSaveTimer) clearTimeout(_draftSaveTimer);
   _draftSaveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
-        version: APP_VERSION,
-        savedAt: Date.now(),
-        state: appState
-      }));
-    } catch (e) {}
+    saveDraftToStorage(appState);
   }, 250);
 }
 function loadDraftState() {
-  try {
-    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.state && typeof parsed.state === 'object') {
-      appState = migrateLegacyHairState({ ...appState, ...parsed.state });
-      if (typeof normalizeStyleDna === 'function') appState.styleDna = normalizeStyleDna(appState.styleDna);
-      return true;
-    }
-  } catch (e) {}
-  return false;
+  const loaded = loadDraftFromStorage(appState);
+  if (!loaded) return false;
+  appState = loaded;
+  return true;
 }
 
 // Init
@@ -3865,33 +2905,7 @@ if (btnResetWeights) {
   });
 }
 
-// --- 4. Locked Compatible Character Gacha ---
-const GACHA_AXES = [
-  { key: 'style', label: '画風' },
-  { key: 'body', label: '性別・体格' },
-  { key: 'hairColor', label: '髪色' },
-  { key: 'hairStyle', label: '髪型' },
-  { key: 'eyes', label: '瞳' },
-  { key: 'outfit', label: '衣装・配色' },
-  { key: 'action', label: '表情・ポーズ' },
-  { key: 'scene', label: '背景・光' },
-];
-
-// Curated harmonious color trios: [hairColor, eyeColor, outfitColor, colorPalette]
-const HARMONY_SETS = [
-  { hair: 'hc9', eye: 'ec2', outfit: 'oc_navy', palette: 'cpal1' },
-  { hair: 'hc1', eye: 'ec5', outfit: 'oc_charcoal', palette: 'cpal2' },
-  { hair: 'hc2', eye: 'ec4', outfit: 'oc_ivory', palette: 'cpal4' },
-  { hair: 'hc3', eye: 'ec1', outfit: 'oc_burgundy', palette: 'cpal6' },
-  { hair: 'hc7', eye: 'ec3', outfit: 'oc_espresso', palette: 'cpal3' },
-  { hair: 'hc12', eye: 'ec9', outfit: 'oc_pastel_pink', palette: 'cpal5' },
-  { hair: 'hc13', eye: 'ec9', outfit: 'oc_powder_blue', palette: 'cpal8' },
-  { hair: 'hc4', eye: 'ec3', outfit: 'oc_lavender', palette: 'cpal9' },
-  { hair: 'hc11', eye: 'ec3', outfit: 'oc_sage', palette: 'cpal4' },
-  { hair: 'hc8', eye: 'ec3', outfit: 'oc_charcoal', palette: 'cpal3' },
-  { hair: 'hc10', eye: 'ec5', outfit: 'oc_powder_blue', palette: 'cpal7' },
-];
-
+// --- 4. Locked Compatible Character Gacha (core logic extracted to modules/gacha.js) ---
 let _gachaUndoSnap = null;
 
 function renderGachaLockChips() {
@@ -3923,13 +2937,7 @@ function renderGachaLockChips() {
 }
 
 function pickCompatibleId(catKey, excludeIds = []) {
-  const items = (config.categories[catKey]?.items || []).filter(item => {
-    if (!appState.extendedMode && item.extendedOnly) return false;
-    if (excludeIds.includes(item.id)) return false;
-    return !getConflictReason(catKey, item.id);
-  });
-  if (items.length === 0) return pickRandomItem(catKey);
-  return items[Math.floor(Math.random() * items.length)].id;
+  return pickCompatibleIdForState(appState, config, catKey, { excludeIds });
 }
 
 function runLockedCompatibleGacha() {
@@ -3937,133 +2945,20 @@ function runLockedCompatibleGacha() {
   const undoBtn = document.getElementById('btn-gacha-undo');
   if (undoBtn) undoBtn.classList.remove('hidden');
 
-  const locks = appState.gachaLocks || {};
-  const changedLabels = [];
-  const harmony = HARMONY_SETS[Math.floor(Math.random() * HARMONY_SETS.length)];
-
-  const dnaStyleLock = (typeof isDnaLocked === 'function') && isDnaLocked('style');
-  const dnaColorLock = (typeof isDnaLocked === 'function') && isDnaLocked('color');
-  const dnaLightLock = (typeof isDnaLocked === 'function') && isDnaLocked('lighting');
-  const dnaCompLock = (typeof isDnaLocked === 'function') && isDnaLocked('composition');
-
-  // 0. Style (Step 1) - prevents photorealistic fallback when starting fresh!
-  if (!dnaStyleLock && (!locks.style || !appState.style)) {
-    const pickedStyle = pickCompatibleId('style');
-    if (pickedStyle) {
-      appState.style = pickedStyle;
-      const stPreset = (typeof STANDARD_STYLE_MAP !== 'undefined') && STANDARD_STYLE_MAP[pickedStyle];
-      if (stPreset) {
-        appState.linework = stPreset.linework || '';
-        appState.shadingBoundary = stPreset.shadingBoundary || '';
-        appState.proportion = stPreset.proportion || '';
-        appState.finishing = Array.isArray(stPreset.finishing) ? stPreset.finishing.slice() : [];
-      }
-      appState.baseQuality = true;
-      changedLabels.push('画風');
-    }
-  }
-  if (!dnaCompLock && (!appState.composition || appState.composition.length === 0)) {
-    appState.composition = ['cp2'];
-  }
-
-  if (!locks.body) {
-    appState.gender = pickCompatibleId('gender');
-    appState.ageGroup = pickCompatibleId('ageGroup');
-    appState.bodyType = pickCompatibleId('bodyType');
-    if (appState.gender === 'gd1') {
-      appState.facialHair = '';
-    }
-    changedLabels.push('性別・体格');
-  }
-
-  if (!locks.hairColor) {
-    appState.hairColor = harmony.hair;
-    changedLabels.push('髪色');
-  }
-
-  if (!locks.hairStyle) {
-    appState.hairLength = pickCompatibleId('hairLength');
-    appState.hairBangs = pickCompatibleId('hairBangs');
-    appState.hairArrange = Math.random() < 0.55 ? [pickCompatibleId('hairArrange')].filter(Boolean) : [];
-    appState.hairTexture = [pickCompatibleId('hairTexture')].filter(Boolean);
-    changedLabels.push('髪型');
-  }
-
-  if (!locks.eyes) {
-    appState.eyes = [pickCompatibleId('eyes')].filter(Boolean);
-    appState.eyeColor = [harmony.eye];
-    changedLabels.push('瞳');
-  }
-
-  if (!locks.outfit) {
-    appState.outfit = pickCompatibleId('outfit');
-    if (!dnaColorLock) {
-      appState.outfitColor = harmony.outfit;
-      appState.colorPalette = harmony.palette;
-    }
-    changedLabels.push(dnaColorLock ? '衣装' : '衣装・配色');
-  }
-
-  if (!locks.action) {
-    appState.expression = pickCompatibleId('expression');
-    const pickedPose = pickCompatibleId('pose');
-    appState.pose = [pickedPose].filter(Boolean);
-    appState.gaze = pickCompatibleId('gaze');
-    appState.heldItem = pickCompatibleHeldItem(pickedPose, 0.4);
-    changedLabels.push('表情・ポーズ');
-  }
-
-  if (!locks.scene) {
-    appState.whiteBg = false;
-    const bgId = pickCompatibleId('background');
-    appState.background = bgId;
-    const bgItem = (config.categories.background?.items || []).find(i => i.id === bgId);
-    const matched = bgItem && bgItem.genre && STANDARD_BG_GENRE_MAP && STANDARD_BG_GENRE_MAP[bgItem.genre];
-    if (!dnaLightLock) {
-      if (matched && matched.lighting) {
-        appState.lighting = matched.lighting.slice();
-        appState.foreground = matched.foreground || '';
-      } else {
-        appState.lighting = [pickCompatibleId('lighting')].filter(Boolean);
-        appState.foreground = Math.random() < 0.45 ? pickCompatibleId('foreground') : '';
-      }
-    } else {
-      appState.foreground = Math.random() < 0.45 ? pickCompatibleId('foreground') : '';
-    }
-    appState.effect = Math.random() < 0.55 ? [pickCompatibleId('effect')].filter(Boolean) : [];
-    changedLabels.push('背景・光');
-  }
-
-  // Final conflict-scrubbing pass on unlocked axes
-  const remaining = getActiveConflicts();
-  let fixedCount = 0;
-  remaining.forEach(c => {
-    const isLockedCat =
-      (locks.eyes && ['eyes','eyeColor','eyePupil','eyelashShape','eyelashColor'].includes(c.catKey)) ||
-      (locks.outfit && ['outfit','outfitColor','colorPalette'].includes(c.catKey)) ||
-      (locks.scene && ['background','lighting','effect','foreground'].includes(c.catKey));
-    if (isLockedCat) return;
-    if (Array.isArray(appState[c.catKey])) {
-      appState[c.catKey] = appState[c.catKey].filter(id => id !== c.itemId);
-    } else if (appState[c.catKey] === c.itemId) {
-      appState[c.catKey] = '';
-    }
-    fixedCount += 1;
-  });
-
-  appState.manualEdited = false;
+  const { nextState, changedLabels, fixedCount, allLocked } = runLockedCompatibleGachaCore(appState, config);
+  appState = nextState;
   renderAll();
 
   const note = document.getElementById('gacha-result-note');
   if (note) {
     note.classList.remove('hidden');
-    if (changedLabels.length === 0) {
+    if (allLocked) {
       note.textContent = 'すべてロック中です！外したい項目をタップしてから回してね。';
     } else {
       note.textContent = `変更: ${changedLabels.join('・')} ／ 相性チェックOK${fixedCount > 0 ? `（衝突${fixedCount}件を自動調整）` : '（衝突ゼロ）'}`;
     }
   }
-  showToast(changedLabels.length === 0 ? 'ロックが全てONです' : 'ロック付きガチャを回しました！');
+  showToast(allLocked ? 'ロックが全てONです' : 'ロック付きガチャを回しました！');
 }
 
 const btnRunGacha = document.getElementById('btn-run-locked-gacha');
@@ -4096,49 +2991,7 @@ if (btnGachaUndo) {
 // ver2.37 Features: Atmosphere Filter, Reverse Import, Share Backup
 // =====================================================================
 
-// --- 1. Season / Time-of-Day One-Tap Filter ---
-const ATMOSPHERE_FILTERS = {
-  spring_morning: {
-    label: '🌸 春・朝',
-    natural: 'crisp spring morning atmosphere, drifting cherry blossom petals, soft pastel sunlight',
-    sdxl: 'spring, morning, soft sunlight, cherry blossoms, pastel atmosphere'
-  },
-  summer_noon: {
-    label: '☀️ 夏・真昼',
-    natural: 'bright summer midday sky, high crisp sunlight, fluffy cumulonimbus clouds, vivid cool shadows',
-    sdxl: 'summer, midday, bright sunlight, blue sky, cumulonimbus clouds, high contrast shadows'
-  },
-  autumn_dusk: {
-    label: '🍁 秋・夕暮れ',
-    natural: 'warm autumn golden hour dusk, floating amber maple leaves, long nostalgic shadows',
-    sdxl: 'autumn, sunset, golden hour, falling maple leaves, warm lighting, long shadows'
-  },
-  winter_snow_night: {
-    label: '❄️ 冬・雪夜',
-    natural: 'serene winter snowy night, gently falling snowflakes, cool blue moonlight, faint frosted breath',
-    sdxl: 'winter, night, snowing, blue lighting, cold atmosphere, moonlight'
-  },
-  after_rain: {
-    label: '🌈 雨上がり',
-    natural: 'fresh after-rain atmosphere, glistening wet surfaces, sparkling puddles, soft diffused sky light',
-    sdxl: 'after rain, wet ground, reflections, puddles, clear diffused light, fresh air'
-  },
-  dawn_mist: {
-    label: '🌅 薄明・夜明け',
-    natural: 'quiet dawn twilight, pale pink and indigo horizon, thin drifting morning mist',
-    sdxl: 'dawn, twilight, morning mist, gradient sky, soft rim light'
-  },
-  moonlit_night: {
-    label: '🌙 深夜・月光',
-    natural: 'deep midnight serenity, silver moonlight highlighting contours, faint twinkling stars',
-    sdxl: 'night, moonlight, starry sky, dark blue lighting, rim light'
-  },
-  neon_midnight: {
-    label: '🌃 ネオン深夜',
-    natural: 'late night urban neon atmosphere, vibrant cyan and magenta reflections on edges',
-    sdxl: 'night, cyberpunk, neon lights, cyan and magenta rim light, dark moody sky'
-  }
-};
+// --- 1. Season / Time-of-Day One-Tap Filter (definitions extracted to modules/promptBuilder.js) ---
 
 function renderAtmosphereChips() {
   const wrap = document.getElementById('atmosphere-filter-chips');
@@ -4821,24 +3674,8 @@ function renderSearchSelectedTray() {
 // =====================================================================
 // ver2.49: Shared Hand-Busy Helper, Extract Warning, Toggle-All Sync
 // =====================================================================
-const HAND_BUSY_POSES = new Set([
-  'ps1','ps2','ps3','ps4','ps6','ps7','ps8','ps13','ps15','ps19',
-  'ps30','ps33','ps35','ps36','ps37','ps39','ps41','ps42'
-]);
-const HANDS_FREE_PROPS = ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'];
-
 function pickCompatibleHeldItem(poseId, freeChance = 0.4) {
-  if (poseId === 'ps6' || poseId === 'ps7' || poseId === 'ps41') {
-    return [poseId === 'ps6' ? 'hi1' : 'hi2'];
-  }
-  if (HAND_BUSY_POSES.has(poseId)) {
-    return Math.random() < 0.35
-      ? [HANDS_FREE_PROPS[Math.floor(Math.random() * HANDS_FREE_PROPS.length)]]
-      : [];
-  }
-  return Math.random() < freeChance
-    ? [pickCompatibleId('heldItem')].filter(Boolean)
-    : [];
+  return pickCompatibleHeldItemForState(appState, config, poseId, { freeChance });
 }
 
 function syncToggleAllButtonLabel() {
@@ -4891,20 +3728,11 @@ function compileStyleDna(dna, dialect) {
 
 
 function loadStyleDnaLibrary() {
-  try {
-    const raw = localStorage.getItem(STYLE_DNA_LIBRARY_KEY);
-    if (!raw) return [];
-    const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr : [];
-  } catch (e) {
-    return [];
-  }
+  return loadStyleDnaLibraryFromStorage();
 }
 
 function saveStyleDnaLibrary(list) {
-  try {
-    localStorage.setItem(STYLE_DNA_LIBRARY_KEY, JSON.stringify(list.slice(0, 20)));
-  } catch (e) {
+  if (!saveStyleDnaLibraryToStorage(list)) {
     showToast('マイスタイルの保存に失敗しました（容量上限）', 'error');
   }
 }

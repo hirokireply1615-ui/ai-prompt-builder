@@ -1,0 +1,491 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  APP_VERSION,
+  STORAGE_KEY,
+  RECORDS_STORAGE_KEY,
+  DRAFT_STORAGE_KEY,
+  DEFAULT_CONFIG
+} from '../src/data/defaultConfig.js';
+import { STYLE_DNA_LIBRARY_KEY, STYLE_DNA_SAMPLE_JSON } from '../src/modules/styleDna.js';
+import { computeNegativePackToggle } from '../src/modules/negativePacks.js';
+import { getActiveConflictsForState } from '../src/modules/compatibility.js';
+import {
+  ATMOSPHERE_FILTERS,
+  applyWeightFormat,
+  getOutfitPartsArrayCore,
+  buildPromptBlocksCore,
+  buildJapaneseRecipeCore,
+  buildPatchPromptDataCore,
+  evaluatePromptLintCore
+} from '../src/modules/promptBuilder.js';
+import {
+  RECORDS_BACKUP_KEY,
+  RECORDS_VER_KEY,
+  createBlankAppState,
+  mergeWithDefaultConfig,
+  sanitizeImportedConfig,
+  migrateLegacyHairState,
+  loadConfigFromStorage,
+  saveConfigToStorage,
+  loadRecordsFromStorage,
+  saveRecordsToStorage,
+  saveDraftToStorage,
+  loadDraftFromStorage,
+  loadStyleDnaLibraryFromStorage,
+  saveStyleDnaLibraryToStorage,
+  buildAutoRecordTitleCore
+} from '../src/modules/storage.js';
+import {
+  HANDS_FREE_PROPS,
+  pickCompatibleHeldItemForState,
+  runLockedCompatibleGachaCore
+} from '../src/modules/gacha.js';
+
+function createMockStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)); },
+    removeItem: (k) => { map.delete(k); },
+    clear: () => { map.clear(); }
+  };
+}
+
+function createSeededRng(seed = 123456789) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    return s / 0x100000000;
+  };
+}
+
+function joinedText(blocks) {
+  return blocks.map(b => b.text).join(', ');
+}
+
+// --- promptBuilder.js ---
+test('promptBuilder: applyWeightFormat across sdxl_nai and gemini_flux', () => {
+  assert.equal(applyWeightFormat('silver hair', 1, 'sdxl_nai'), 'silver hair');
+  assert.equal(applyWeightFormat('silver hair', 1.2, 'sdxl_nai'), '(silver hair:1.2)');
+  assert.equal(applyWeightFormat('silver hair', 1.35, 'sdxl_nai'), '(silver hair:1.35)');
+  assert.equal(applyWeightFormat('silver hair', 0.85, 'sdxl_nai'), '(silver hair:0.85)');
+
+  assert.equal(applyWeightFormat('silver hair', 1, 'gemini_flux'), 'silver hair');
+  assert.equal(applyWeightFormat('silver hair', 1.2, 'gemini_flux'), 'prominently featuring silver hair');
+  assert.equal(applyWeightFormat('silver hair', 1.35, 'gemini_flux'), 'strongly emphasized silver hair');
+  assert.equal(applyWeightFormat('silver hair', 0.85, 'gemini_flux'), 'subtle hint of silver hair');
+  assert.equal(applyWeightFormat('', 1.2, 'sdxl_nai'), '');
+});
+
+test('promptBuilder: getOutfitPartsArrayCore combines outfitColor with outfit or attire fallback', () => {
+  const s1 = createBlankAppState();
+  s1.outfitColor = 'oc_red';
+  s1.outfit = 'of1';
+  const combo = getOutfitPartsArrayCore(s1, DEFAULT_CONFIG);
+  assert.equal(combo.length, 1);
+  assert.ok(combo[0].startsWith('red '));
+
+  const s2 = createBlankAppState();
+  s2.outfitColor = 'oc_red';
+  const solo = getOutfitPartsArrayCore(s2, DEFAULT_CONFIG);
+  assert.deepEqual(solo, ['red attire']);
+});
+
+test('promptBuilder: buildPromptBlocksCore handles all 4 AI dialects and negative caps', () => {
+  // gemini_flux: Avoid: + natural tags
+  const gm = createBlankAppState();
+  gm.modelDialect = 'gemini_flux';
+  gm.style = 'st2';
+  gm.includeNegative = true;
+  gm.negativeText = 'bad hands, blurry';
+  gm.customPrefix = 'PREFIX_TOKEN';
+  gm.customSuffix = 'SUFFIX_TOKEN';
+  const gmBlocks = buildPromptBlocksCore(gm, DEFAULT_CONFIG);
+  const gmText = joinedText(gmBlocks);
+  assert.equal(gmBlocks[0].label, '先頭追記');
+  assert.equal(gmBlocks[gmBlocks.length - 1].label, '末尾追記');
+  assert.ok(gmText.includes('Avoid: bad hands, blurry.'));
+
+  // sdxl_nai: tagSdxl + baseQuality
+  const sd = createBlankAppState();
+  sd.modelDialect = 'sdxl_nai';
+  sd.style = 'st2';
+  sd.baseQuality = true;
+  const sdText = joinedText(buildPromptBlocksCore(sd, DEFAULT_CONFIG));
+  assert.ok(sdText.includes(DEFAULT_CONFIG.baseQuality));
+  assert.ok(sdText.includes('light novel illustration, cel shading with soft gradients'));
+
+  // midjourney: 5 token cap without pack, 10 token cap with pack, plus --ar
+  const mjBase = createBlankAppState();
+  mjBase.modelDialect = 'midjourney';
+  mjBase.includeNegative = true;
+  mjBase.negativeText = 't1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11';
+  mjBase.aspectRatio = 'ar_landscape';
+  const mj5Blocks = buildPromptBlocksCore(mjBase, DEFAULT_CONFIG);
+  const mj5Neg = mj5Blocks.find(b => b.label === '抑制(--no)').text.replace('--no ', '').split(',').map(s => s.trim());
+  assert.equal(mj5Neg.length, 5);
+  assert.ok(mj5Blocks.some(b => b.text === '--ar 16:9'));
+
+  const mjPack = createBlankAppState();
+  mjPack.modelDialect = 'midjourney';
+  mjPack.includeNegative = true;
+  mjPack.negativeText = computeNegativePackToggle('t1, t2, t3, t4, t5, t6', 'np_hands').nextText;
+  const mj10Neg = buildPromptBlocksCore(mjPack, DEFAULT_CONFIG)
+    .find(b => b.label === '抑制(--no)').text.replace('--no ', '').split(',').map(s => s.trim());
+  assert.equal(mj10Neg.length, 10);
+
+  // emitAspectRatio: false suppresses aspect ratio block
+  mjBase.emitAspectRatio = false;
+  assert.ok(!buildPromptBlocksCore(mjBase, DEFAULT_CONFIG).some(b => b.text === '--ar 16:9'));
+
+  // gpt_image: Constraints:
+  const gpt = createBlankAppState();
+  gpt.modelDialect = 'gpt_image';
+  gpt.includeNegative = true;
+  gpt.negativeText = 'bad hands, blurry';
+  assert.ok(joinedText(buildPromptBlocksCore(gpt, DEFAULT_CONFIG)).includes('Constraints: Do not add bad hands, blurry.'));
+});
+
+test('promptBuilder: Step 1 only, whiteBg/atmosphere, subtractionMode, and Style DNA locks', () => {
+  // Step 1 only default vs selected outfit
+  const st1 = createBlankAppState();
+  st1.extractSteps = { 1: true, 2: false, 3: false };
+  st1.sheetMode = 'sm2';
+  const st1DefBlocks = buildPromptBlocksCore(st1, DEFAULT_CONFIG);
+  assert.ok(st1DefBlocks.some(b => b.label === '① 標準衣装・姿勢'));
+  assert.ok(st1DefBlocks.some(b => b.label === '① 白背景'));
+
+  st1.step1OutfitMode = 'selected';
+  st1.outfitColor = 'oc_red';
+  st1.outfit = 'of1';
+  const st1SelBlocks = buildPromptBlocksCore(st1, DEFAULT_CONFIG);
+  assert.ok(st1SelBlocks.some(b => b.label === '① 基本衣装・姿勢' && b.text.includes('red ')));
+
+  // Scene + atmosphere vs whiteBg
+  const scene = createBlankAppState();
+  scene.whiteBg = false;
+  scene.background = 'bg39';
+  scene.atmosphereFilter = 'autumn_dusk';
+  const sceneText = joinedText(buildPromptBlocksCore(scene, DEFAULT_CONFIG));
+  assert.ok(sceneText.includes(ATMOSPHERE_FILTERS.autumn_dusk.natural));
+
+  scene.whiteBg = true;
+  const whiteText = joinedText(buildPromptBlocksCore(scene, DEFAULT_CONFIG));
+  assert.ok(!whiteText.includes(ATMOSPHERE_FILTERS.autumn_dusk.natural));
+  assert.ok(whiteText.includes('pure white studio backdrop'));
+
+  // subtractionMode drops ef1/ef2 and adds calm surface phrasing
+  const sub = createBlankAppState();
+  sub.subtractionMode = true;
+  sub.effect = ['ef1', 'ef2', 'ef5'];
+  sub.includeNegative = true;
+  sub.negativeText = 'blurry';
+  const subText = joinedText(buildPromptBlocksCore(sub, DEFAULT_CONFIG));
+  assert.ok(subText.includes('minimalist smooth fabric'));
+  assert.ok(!subText.includes('floating glowing spirit particles'));
+  assert.ok(subText.includes('intricate patterns'));
+
+  // Style DNA lock overrides style & color & avoid
+  const dna = createBlankAppState();
+  dna.style = 'st1';
+  dna.styleDna = {
+    enabled: true,
+    name: 'Test DNA',
+    rawJson: '',
+    parsed: STYLE_DNA_SAMPLE_JSON,
+    density: 'standard',
+    locks: { style: true, color: true, lighting: true, composition: true, avoid: true }
+  };
+  const dnaBlocks = buildPromptBlocksCore(dna, DEFAULT_CONFIG);
+  assert.ok(dnaBlocks.some(b => b.label === 'スタイルDNA(NG)'));
+  assert.ok(dnaBlocks.some(b => b.label === '比率(JSON)'));
+});
+
+test('promptBuilder: buildJapaneseRecipeCore, buildPatchPromptDataCore, and evaluatePromptLintCore', () => {
+  const blank = createBlankAppState();
+  assert.ok(buildJapaneseRecipeCore(blank, DEFAULT_CONFIG).startsWith('項目を選択すると'));
+
+  const st1 = createBlankAppState();
+  st1.extractSteps = { 1: true, 2: false, 3: false };
+  st1.sheetMode = 'sm1';
+  const st1Recipe = buildJapaneseRecipeCore(st1, DEFAULT_CONFIG);
+  assert.ok(st1Recipe.includes('【基本衣装】シンプル固定服'));
+  assert.ok(st1Recipe.includes('【背景】白背景'));
+
+  const full = createBlankAppState();
+  full.style = 'st2';
+  full.hairColor = 'hc1';
+  full.outfit = 'of1';
+  full.atmosphereFilter = 'spring_morning';
+  full.styleDna = {
+    enabled: true,
+    name: 'MyDNA',
+    rawJson: '',
+    parsed: STYLE_DNA_SAMPLE_JSON,
+    density: 'standard',
+    locks: { style: true, color: false, lighting: false, composition: false, avoid: false }
+  };
+  const fullRecipe = buildJapaneseRecipeCore(full, DEFAULT_CONFIG);
+  assert.ok(fullRecipe.includes('【スタイルJSON固定】MyDNA'));
+  assert.ok(fullRecipe.includes('春・朝'));
+
+  // Patch prompt
+  assert.equal(buildPatchPromptDataCore(full, DEFAULT_CONFIG, [], ''), null);
+  const patch = buildPatchPromptDataCore(full, DEFAULT_CONFIG, ['hair', 'outfit'], '少し明るく');
+  assert.ok(patch.preserveText.includes('face and eyes'));
+  assert.ok(!patch.preserveText.includes('hairstyle and hair color'));
+  assert.ok(patch.changeText.includes('silver hair'));
+  assert.ok(patch.changeText.includes('additional adjustment: 少し明るく'));
+
+  // Lint evaluation
+  const okLint = evaluatePromptLintCore(createBlankAppState(), DEFAULT_CONFIG, 'clean anime illustration', 3);
+  assert.equal(okLint.status, 'ok');
+  assert.equal(okLint.showSlimBtn, false);
+  assert.equal(okLint.showFixBtn, false);
+  assert.ok(okLint.budget.summaryText.includes('絵柄'));
+
+  const warnLint = evaluatePromptLintCore(createBlankAppState(), DEFAULT_CONFIG, 'masterpiece illustration', 95);
+  assert.equal(warnLint.status, 'warning');
+  assert.equal(warnLint.showSlimBtn, true);
+  assert.equal(warnLint.budget.qualityClean, false);
+
+  const pxState = createBlankAppState();
+  pxState.style = 'st20';
+  pxState.linework = 'lw5';
+  const pxLint = evaluatePromptLintCore(pxState, DEFAULT_CONFIG, 'pixel art', 2);
+  assert.equal(pxLint.status, 'warning');
+  assert.ok(pxLint.warnings.some(w => w.includes('ドット絵') || w.includes('ピクセル')));
+
+  const conflictState = createBlankAppState();
+  conflictState.pose = ['ps1'];
+  conflictState.heldItem = ['hi1'];
+  const conflictLint = evaluatePromptLintCore(conflictState, DEFAULT_CONFIG, 'sword', 1);
+  assert.equal(conflictLint.status, 'conflict');
+  assert.equal(conflictLint.showFixBtn, true);
+
+  const multiLight = createBlankAppState();
+  multiLight.lighting = ['lt1', 'lt2', 'lt3'];
+  const mlLint = evaluatePromptLintCore(multiLight, DEFAULT_CONFIG, 'lit', 1);
+  assert.ok(mlLint.warnings.some(w => w.includes('光源が3つ以上')));
+});
+
+// --- storage.js ---
+test('storage: createBlankAppState returns independent copies', () => {
+  const a = createBlankAppState();
+  const b = createBlankAppState();
+  a.pose.push('ps1');
+  a.gachaLocks.style = true;
+  assert.deepEqual(b.pose, []);
+  assert.equal(b.gachaLocks.style, false);
+});
+
+test('storage: mergeWithDefaultConfig preserves edits, backfills fields, honors deletedDefaultIds, and strips masterpiece', () => {
+  const legacy = {
+    version: 'ver2.50',
+    baseQuality: 'masterpiece, best quality',
+    defaultNegative: 'lowres, worst quality',
+    deletedDefaultIds: ['bg50'],
+    categories: {
+      lens: {
+        name: 'レンズ',
+        multi: false,
+        items: [{ id: 'ln1', label: 'カスタム広角', tag: 'custom wide' }]
+      },
+      background: {
+        name: '背景',
+        multi: false,
+        items: []
+      }
+    },
+    presets: []
+  };
+  const merged = mergeWithDefaultConfig(legacy);
+  assert.equal(merged.version, APP_VERSION);
+  assert.equal(merged.baseQuality, DEFAULT_CONFIG.baseQuality);
+  assert.ok(merged.defaultNegative.includes('plastic skin'));
+  const ln1 = merged.categories.lens.items.find(i => i.id === 'ln1');
+  assert.equal(ln1.label, 'カスタム広角');
+  assert.ok(ln1.desc && ln1.desc.length > 0);
+  assert.ok(merged.categories.lens.items.some(i => i.id === 'ln12'));
+  assert.ok(!merged.categories.background.items.some(i => i.id === 'bg50'));
+  assert.ok(merged.categories.background.items.some(i => i.id === 'bg39'));
+  assert.ok(merged.presets.length >= DEFAULT_CONFIG.presets.length);
+});
+
+test('storage: sanitizeImportedConfig removes unsafe colors and SVG scripts while keeping valid values', () => {
+  const dirty = {
+    categories: {
+      test: {
+        items: [
+          {
+            id: 'x1',
+            swatch: 'url(javascript:alert(1))',
+            swatches: ['#112233', 'expression(alert(1))', 'linear-gradient(135deg,#fff,#000)'],
+            svg: '<svg onload="alert(1)"><path/></svg>'
+          },
+          {
+            id: 'x2',
+            swatch: '#DC2626',
+            svg: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="5"/></svg>'
+          }
+        ]
+      }
+    }
+  };
+  const clean = sanitizeImportedConfig(dirty);
+  assert.equal(clean.categories.test.items[0].swatch, undefined);
+  assert.deepEqual(clean.categories.test.items[0].swatches, ['#112233', 'linear-gradient(135deg,#fff,#000)']);
+  assert.equal(clean.categories.test.items[0].svg, undefined);
+  assert.equal(clean.categories.test.items[1].swatch, '#DC2626');
+  assert.ok(clean.categories.test.items[1].svg.startsWith('<svg'));
+});
+
+test('storage: migrateLegacyHairState upgrades hairStyle, age bodyType, ey13, and ef8', () => {
+  const migrated = migrateLegacyHairState({
+    hairStyle: ['hs1', 'hs10', 'hs3'],
+    bodyType: 'bt6',
+    eyes: ['ey13'],
+    effect: ['ef8']
+  });
+  assert.equal(migrated.hairLength, 'hl14');
+  assert.equal(migrated.hairBangs, 'hb1');
+  assert.deepEqual(migrated.hairArrange, ['ha1']);
+  assert.deepEqual(migrated.hairTexture, ['ht1']);
+  assert.equal(migrated.ageGroup, 'ag1');
+  assert.equal(migrated.bodyType, '');
+  assert.deepEqual(migrated.eyes, []);
+  assert.equal(migrated.eyelashShape, 'els1');
+  assert.deepEqual(migrated.effect, []);
+  assert.deepEqual(migrated.heldItem, ['hi11']);
+});
+
+test('storage: mock storage round-trips config, records migration backup, drafts, DNA library cap, and auto title', () => {
+  const storage = createMockStorage();
+
+  // Config auto-upgrade & backup
+  const oldCfg = { version: 'ver2.40', categories: {}, presets: [] };
+  storage.setItem(STORAGE_KEY, JSON.stringify(oldCfg));
+  const loadedCfg = loadConfigFromStorage(storage);
+  assert.equal(loadedCfg.version, APP_VERSION);
+  assert.equal(storage.getItem(`${STORAGE_KEY}_backup_prev`), JSON.stringify(oldCfg));
+  assert.equal(saveConfigToStorage(loadedCfg, storage), true);
+
+  // Records auto-migration & backup
+  const oldRecords = [{ id: 'r1', name: 'Old', state: { bodyType: 'bt6', hairStyle: ['hs10'] } }];
+  storage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(oldRecords));
+  storage.setItem(RECORDS_VER_KEY, 'ver2.40');
+  const { records, migratedCount } = loadRecordsFromStorage(storage);
+  assert.equal(migratedCount, 1);
+  assert.equal(records[0].state.ageGroup, 'ag1');
+  assert.equal(records[0].state.hairBangs, 'hb1');
+  assert.equal(storage.getItem(RECORDS_BACKUP_KEY), JSON.stringify(oldRecords));
+  assert.equal(saveRecordsToStorage(records, storage), true);
+  assert.equal(storage.getItem(RECORDS_VER_KEY), APP_VERSION);
+
+  // Draft round-trip
+  const draftState = createBlankAppState();
+  draftState.hairColor = 'hc8';
+  draftState.outfitColor = 'oc_red';
+  assert.equal(saveDraftToStorage(draftState, storage), true);
+  assert.ok(storage.getItem(DRAFT_STORAGE_KEY));
+  const restored = loadDraftFromStorage(createBlankAppState(), storage);
+  assert.equal(restored.hairColor, 'hc8');
+  assert.equal(restored.outfitColor, 'oc_red');
+
+  // DNA library cap at 20
+  const many = Array.from({ length: 25 }, (_, i) => ({ id: `d${i}` }));
+  assert.equal(saveStyleDnaLibraryToStorage(many, storage), true);
+  const dnaLib = loadStyleDnaLibraryFromStorage(storage);
+  assert.equal(dnaLib.length, 20);
+  assert.ok(storage.getItem(STYLE_DNA_LIBRARY_KEY));
+
+  // Auto record title
+  const titled = createBlankAppState();
+  titled.step = 2;
+  titled.hairColor = 'hc1';
+  titled.hairLength = 'hl14';
+  titled.gender = 'gd1';
+  titled.outfit = 'of1';
+  const title = buildAutoRecordTitleCore(titled, DEFAULT_CONFIG);
+  assert.ok(title.includes('銀髪'));
+  assert.ok(title.includes('(Step2)'));
+});
+
+// --- gacha.js ---
+test('gacha: pickCompatibleHeldItemForState respects sword/busy-hand pose rules', () => {
+  const state = createBlankAppState();
+  assert.deepEqual(pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, 'ps6'), ['hi1']);
+  assert.deepEqual(pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, 'ps7'), ['hi2']);
+  assert.deepEqual(pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, 'ps41'), ['hi2']);
+
+  const rng = createSeededRng(42);
+  for (let i = 0; i < 40; i++) {
+    for (const busyPose of ['ps1', 'ps35']) {
+      const picked = pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, busyPose, { rng });
+      for (const id of picked) {
+        assert.ok(HANDS_FREE_PROPS.includes(id), `busy pose ${busyPose} got handheld item ${id}`);
+      }
+    }
+  }
+});
+
+test('gacha: runLockedCompatibleGachaCore respects locks, Style DNA, safety filters, and yields zero conflicts', () => {
+  // All 8 locks ON -> no changes
+  const locked = createBlankAppState();
+  locked.style = 'st2';
+  locked.composition = ['cp2'];
+  locked.gachaLocks = {
+    style: true, body: true, hairColor: true, hairStyle: true,
+    eyes: true, outfit: true, action: true, scene: true
+  };
+  const lockRes = runLockedCompatibleGachaCore(locked, DEFAULT_CONFIG, { rng: createSeededRng(1) });
+  assert.equal(lockRes.allLocked, true);
+  assert.deepEqual(lockRes.changedLabels, []);
+
+  // Style DNA lock preserves style & color
+  const dnaState = createBlankAppState();
+  dnaState.style = 'st1';
+  dnaState.outfitColor = 'oc_red';
+  dnaState.colorPalette = 'cpal1';
+  dnaState.styleDna = {
+    enabled: true,
+    name: 'Locked',
+    rawJson: '',
+    parsed: STYLE_DNA_SAMPLE_JSON,
+    density: 'standard',
+    locks: { style: true, color: true, lighting: true, composition: true, avoid: true }
+  };
+  const dnaRes = runLockedCompatibleGachaCore(dnaState, DEFAULT_CONFIG, { rng: createSeededRng(7) });
+  assert.equal(dnaRes.nextState.style, 'st1');
+  assert.equal(dnaRes.nextState.outfitColor, 'oc_red');
+  assert.equal(dnaRes.nextState.colorPalette, 'cpal1');
+
+  // 30-iteration fuzz test (standard mode + extended mode)
+  const rng = createSeededRng(20261230);
+  const extOnlyIds = new Set();
+  for (const cat of Object.values(DEFAULT_CONFIG.categories)) {
+    for (const item of cat.items || []) {
+      if (item.extendedOnly) extOnlyIds.add(item.id);
+    }
+  }
+
+  for (let i = 0; i < 30; i++) {
+    const stdBase = createBlankAppState();
+    stdBase.extendedMode = false;
+    const { nextState: s } = runLockedCompatibleGachaCore(stdBase, DEFAULT_CONFIG, { rng });
+    assert.deepEqual(getActiveConflictsForState(s), [], `conflict found on std run ${i}`);
+    for (const v of Object.values(s)) {
+      const ids = Array.isArray(v) ? v : (typeof v === 'string' ? [v] : []);
+      for (const id of ids) {
+        assert.ok(!extOnlyIds.has(id), `extendedOnly item ${id} leaked in standard mode`);
+      }
+    }
+
+    const extBase = createBlankAppState();
+    extBase.extendedMode = true;
+    const { nextState: e } = runLockedCompatibleGachaCore(extBase, DEFAULT_CONFIG, { rng });
+    assert.deepEqual(getActiveConflictsForState(e), [], `conflict found on ext run ${i}`);
+    assert.ok(!['ag1', 'ag2'].includes(e.ageGroup), `minor ageGroup ${e.ageGroup} selected in extendedMode`);
+  }
+});
