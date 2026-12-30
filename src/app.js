@@ -496,8 +496,8 @@ const COMPATIBILITY_CONFLICTS = [
   {
     when: (s) => s.style === 'st1' || s.shadingBoundary === 'sb1',
     targetCat: 'shadingBoundary',
-    targetIds: ['sb2'],
-    reason: '「くっきり2値影」と「柔らかグラデ塗り」は陰影境界が食い合います'
+    targetIds: ['sb2', 'sb6'],
+    reason: '「くっきり2値影」と「柔らかグラデ／水彩エッジ」は陰影境界が食い合います'
   },
   {
     when: (s) => s.style === 'st1' || s.shadingBoundary === 'sb1',
@@ -514,20 +514,20 @@ const COMPATIBILITY_CONFLICTS = [
   {
     when: (s) => s.linework === 'lw1' || s.style === 'st8',
     targetCat: 'linework',
-    targetIds: ['lw2', 'lw3'],
-    reason: '「主線なし」と「木炭／Gペン主線」は輪郭方針が競合します'
+    targetIds: ['lw2', 'lw3', 'lw7', 'lw8'],
+    reason: '「主線なし」と「木炭／Gペン／太線／毛筆の主線」は輪郭方針が競合します'
   },
   {
-    when: (s) => s.linework === 'lw2' || s.linework === 'lw3',
+    when: (s) => ['lw2', 'lw3', 'lw7', 'lw8'].includes(s.linework),
     targetCat: 'linework',
     targetIds: ['lw1'],
-    reason: '「木炭／Gペン主線」と「主線なし」は輪郭方針が競合します'
+    reason: '「木炭／Gペン／太線／毛筆の主線」と「主線なし」は輪郭方針が競合します'
   },
   {
     when: (s) => s.style === 'st7' || s.deliverable === 'dv4',
     targetCat: 'linework',
-    targetIds: ['lw4'],
-    reason: '「モノクロ漫画」と「茶色の色トレス線」は色設計が食い合います（Gペン主線推奨）'
+    targetIds: ['lw4', 'lw5'],
+    reason: '「モノクロ漫画」と「色トレス線」は色設計が食い合います（Gペン主線推奨）'
   },
   {
     when: (s) => s.proportion === 'pr3',
@@ -598,8 +598,8 @@ const COMPATIBILITY_CONFLICTS = [
   {
     when: (s) => s.style === 'st8',
     targetCat: 'texture',
-    targetIds: ['tx1', 'tx2'],
-    reason: '「主線なし・絵本フラット」にリアルな肌毛穴・泥汚れを加えると質感が混濁します'
+    targetIds: ['tx1', 'tx2', 'tx7'],
+    reason: '「主線なし・絵本フラット」にリアルな肌毛穴・泥汚れ・金属微細傷を加えると質感が混濁します'
   },
   {
     when: (s) => s.style === 'st12' || s.style === 'st16',
@@ -1666,8 +1666,8 @@ function updatePromptLint(text, wordCount) {
   if ((appState.style === 'st20' || appState.style === 'st21') && !appState.whiteBg) {
     warnings.push('ドット絵をゲーム素材として切り抜く場合は、「白背景（切り抜き向け）」をONにすると透過処理が楽になります');
   }
-  if ((appState.style === 'st20' || appState.style === 'st21') && (appState.shadingBoundary === 'sb2' || appState.linework === 'lw4')) {
-    warnings.push('2Dピクセル調に柔らかいグラデ境界・色トレス線を重ねるとドットが滲みやすくなります');
+  if ((appState.style === 'st20' || appState.style === 'st21') && (['sb2', 'sb6'].includes(appState.shadingBoundary) || ['lw4', 'lw5', 'lw9'].includes(appState.linework))) {
+    warnings.push('2Dピクセル調に柔らかいグラデ境界・水彩エッジ・色トレス・ラフ鉛筆線を重ねるとドットが滲みやすくなります');
   }
   if ((appState.charTraits || []).length >= 4) {
     warnings.push('種族・体パーツの特徴が4つ以上あります。破綻を防ぐため「頭周り1＋背面1」等に絞るのがおすすめです');
@@ -1677,14 +1677,14 @@ function updatePromptLint(text, wordCount) {
   }
 
   // 3-layer style conflict checks
-  if ((appState.style === 'st1' || appState.shadingBoundary === 'sb1') && (appState.style === 'st5' || appState.style === 'st9' || appState.shadingBoundary === 'sb2')) {
+  if ((appState.style === 'st1' || appState.shadingBoundary === 'sb1') && (appState.style === 'st5' || appState.style === 'st9' || appState.shadingBoundary === 'sb2' || appState.shadingBoundary === 'sb6')) {
     warnings.push('「くっきり2値影」と「柔らかグラデ／水彩」が混在しています。どちらかに寄せると塗りが安定します');
   }
-  if ((appState.linework === 'lw1' || appState.style === 'st8') && (appState.linework === 'lw2' || appState.linework === 'lw3')) {
-    warnings.push('「主線なし」と「ペン／木炭の輪郭線」が競合しています。線の扱いを統一してください');
+  if ((appState.linework === 'lw1' || appState.style === 'st8') && ['lw2', 'lw3', 'lw7', 'lw8'].includes(appState.linework)) {
+    warnings.push('「主線なし」と「ペン／木炭／太線／毛筆の輪郭線」が競合しています。線の扱いを統一してください');
   }
-  if ((appState.style === 'st7' || appState.deliverable === 'dv4') && appState.linework === 'lw4') {
-    warnings.push('「モノクロ漫画」に「茶色の色トレス線」が指定されています。Gペン主線(lw3)との組み合わせがおすすめです');
+  if ((appState.style === 'st7' || appState.deliverable === 'dv4') && (appState.linework === 'lw4' || appState.linework === 'lw5')) {
+    warnings.push('「モノクロ漫画」に「色トレス線」が指定されています。Gペン主線(lw3)との組み合わせがおすすめです');
   }
 
   if (wordCount > 80 && warnings.length === 0) {
@@ -1792,6 +1792,10 @@ function updateLightingEffectGuide() {
   (appState.lighting || []).forEach(lid => {
     const lt = (config.categories.lighting.items || []).find(i => i.id === lid);
     if (lt && lt.desc) parts.push(`<strong>${escapeHtml(lt.label)}：</strong>${escapeHtml(lt.desc)}`);
+  });
+  (appState.texture || []).forEach(tid => {
+    const tx = (config.categories.texture.items || []).find(i => i.id === tid);
+    if (tx && tx.desc) parts.push(`<strong>質感（${escapeHtml(tx.label)}）：</strong>${escapeHtml(tx.desc)}`);
   });
   if (parts.length === 0) {
     el.innerHTML = '上のライティングを選ぶと、光の当たり方や雰囲気の変化がここに表示されます。';

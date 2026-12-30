@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.52';
+export const APP_VERSION = 'ver2.53';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -113,7 +113,13 @@ export const DEFAULT_CONFIG = {
         { id: 'sb1', label: 'くっきり2値影', desc: '光と影の境界がはっきりしたアニメ調の塗り分けです。', tag: 'hard-edged two-tone cel shadow boundaries', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" opacity="0.45" stroke="none"/>') },
         { id: 'sb2', label: '柔らかグラデ塗り', desc: '肌の境界をふんわり溶かした透明感のある塗りです。', tag: 'soft blended gradient shading with smooth skin transitions', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><circle cx="8" cy="8" r="3" fill="currentColor" opacity="0.22" stroke="none"/>') },
         { id: 'sb3', label: 'ハイブリッド厚塗り', desc: 'アニメの明快さと厚塗りの立体感を両立した仕上げです。', tag: 'hybrid cel-shaded and painterly rendering', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><path d="M11 4a6.2 6.2 0 0 1 4.5 9.5" stroke-width="2" opacity="0.5"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor" stroke="none"/>') },
-        { id: 'sb4', label: '黒ベタ強コントラスト', desc: '濃い黒ベタと強いハイライトで劇的に見せる塗りです。', tag: 'bold black ink shadow blocks with stark high contrast', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><path d="M8.5 3.7a6.5 6.5 0 0 1 1.5 12.6z" fill="currentColor" opacity="0.8" stroke="none"/>') }
+        { id: 'sb4', label: '黒ベタ強コントラスト', desc: '濃い黒ベタと強いハイライトで劇的に見せる塗りです。', tag: 'bold black ink shadow blocks with stark high contrast', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><path d="M8.5 3.7a6.5 6.5 0 0 1 1.5 12.6z" fill="currentColor" opacity="0.8" stroke="none"/>') },
+        { id: 'sb5', label: '3段階アニメセル塗り', desc: '1号影と深い2号影の2層で立体感を出す、劇場版・高品質テレビアニメ仕様の緻密なセル塗りです。', tag: 'three-tone layered anime cel shading with distinct primary and deep secondary shadow steps', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><path d="M9.5 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" opacity="0.28" stroke="none"/><path d="M12.2 4a6.5 6.5 0 0 1 0 12z" fill="currentColor" opacity="0.58" stroke="none"/>') },
+        { id: 'sb6', label: '水彩エッジ・色溜まり', desc: '影のフチに絵具が濃く集まる水彩特有のバックラン・にじみ境界を作り、アナログ透明感を出します。', tag: 'transparent watercolor shading with crisp pigment-pooled wet edges and soft blooms', svg: miniSvg('<circle cx="10" cy="10" r="6.5" stroke-dasharray="3 1.5"/><path d="M10.5 4.2a5.8 5.8 0 0 1 2 11.2" fill="currentColor" opacity="0.22" stroke="none"/><path d="M10.5 4.2a5.8 5.8 0 0 1 2 11.2" stroke-width="1.8" opacity="0.65"/>') },
+        { id: 'sb7', label: '不透明ガッシュ・筆跡塗り', desc: '不透明絵具を重ねたようなマットで乾いた筆の面を残し、手描きポスター美術のような味わいにします。', tag: 'opaque matte gouache brushwork shading with visible flat painterly strokes', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><path d="M6 8.5l6-2M5.5 11.5l8-2.5M7 14l6.5-2" stroke-width="1.9" opacity="0.6"/>') },
+        { id: 'sb8', label: '色温度シフト影（青影・暖光）', desc: '影に黒やグレーを混ぜず、青紫や寒色へ色相をずらして塗ることで、濁りのない澄んだ色彩にします。', tag: 'hue-shifted cool-toned shadow blocks contrasting against warm sunlit highlights, clean chromatic shadows', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><circle cx="7.2" cy="7.2" r="2.2" fill="currentColor" opacity="0.2" stroke="none"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" opacity="0.45" stroke="none"/><path d="M6 10h2.5M7.25 8.75v2.5" stroke-width="1.2"/>') },
+        { id: 'sb9', label: '斜線ハッチング・網点影', desc: 'ベタやぼかしではなくペンの斜線やスクリーントーン網点で陰影を描く、漫画・版画風の表現です。', tag: 'graphic ink crosshatching and halftone dot shading for shadow depth', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><path d="M10.5 4.2l4.8 4.8M9.5 6.8l6 6M9.5 10.4l4.6 4.6M10.5 13.8l2 2" opacity="0.75"/>') },
+        { id: 'sb10', label: '影ほぼなし・フラット配色', desc: '立体的な陰影を極力省き、色の面と図形的なシルエットだけで魅せるモダンなフラットデザイン調です。', tag: 'minimal flat unshaded color fills with clean graphic silhouettes and restrained minimal shadows', svg: miniSvg('<circle cx="10" cy="10" r="6.5" fill="currentColor" opacity="0.14" stroke="none"/><circle cx="10" cy="10" r="6.5"/>') }
       ]
     },
     linework: {
@@ -123,7 +129,13 @@ export const DEFAULT_CONFIG = {
         { id: 'lw1', label: '主線なし（フラット）', swatch: 'linear-gradient(135deg,#38bdf8 50%,#fde047 50%)', desc: '黒い輪郭線をなくし、色の面だけで形を作るおしゃれな絵本・デザイン風の線表現です。', tag: 'lineless flat color-block shapes defined by crisp color boundaries' },
         { id: 'lw2', label: '木炭・鉛筆の強弱', swatch: 'linear-gradient(135deg,#475569,#cbd5e1)', desc: '手描きのかすれや太さの強弱が残り、力強くアナログ感のある線になります。', tag: 'expressive varied charcoal outlines' },
         { id: 'lw3', label: 'Gペン鋭い強弱線', swatch: 'linear-gradient(135deg,#0f172a,#64748b)', desc: '日本の漫画原稿のようにメリハリのある鋭いペン線になります。', tag: 'crisp G-pen ink lines with sharp weight variation' },
-        { id: 'lw4', label: '茶色の色トレス線', swatch: 'linear-gradient(135deg,#92400e,#fed7aa)', desc: '黒ではなく茶色系の優しい主線になり、柔らかいセルアニメ調に馴染みます。', tag: 'delicate brown-tinted ink outlines' }
+        { id: 'lw4', label: '茶色の色トレス線', swatch: 'linear-gradient(135deg,#92400e,#fed7aa)', desc: '黒ではなく茶色系の優しい主線になり、柔らかいセルアニメ調に馴染みます。', tag: 'delicate brown-tinted ink outlines' },
+        { id: 'lw5', label: '繊細カラー色トレス', swatch: 'linear-gradient(135deg,#818cf8,#f472b6)', desc: 'パーツの固有色に合わせて主線の色を馴染ませる、現代アニメ・ラノベ調の上品な繊細線です。', tag: 'ultra-fine colored lineart tinted to match adjacent local hues' },
+        { id: 'lw6', label: '均一な細いミリペン線', swatch: 'linear-gradient(135deg,#334155,#94a3b8)', desc: '太さの揺れが少ない均一な極細線で、すっきり知的な現代イラスト・バンドデシネ風の印象にします。', tag: 'clean uniform fine-liner technical pen outlines, ligne claire precision' },
+        { id: 'lw7', label: '太めポップ・グラフィック線', swatch: 'linear-gradient(135deg,#0f172a,#facc15)', desc: '外周をはっきり囲む力強い太線で、ステッカーやアニメOP・コミック調の強いシルエットを作ります。', tag: 'bold confident outer ink outlines with strong silhouette definition' },
+        { id: 'lw8', label: '毛筆・墨絵のかすれ線', swatch: 'linear-gradient(135deg,#18181b,#a1a1aa)', desc: '穂先の強弱やかすれが生きる筆致で、和風・時代劇・水墨アクションの迫力を引き出します。', tag: 'calligraphic sumi brush ink outlines with dry-brush tapered strokes' },
+        { id: 'lw9', label: 'ラフ鉛筆・下描き残し', swatch: 'linear-gradient(135deg,#cbd5e1,#64748b)', desc: 'あえてアタリ線や重ね描きの鉛筆タッチを残し、イラスト集の描き下ろしのような生きた温もりを出します。', tag: 'loose graphite sketch linework with visible overlapping construction strokes' },
+        { id: 'lw10', label: 'ボールペン・クロッキー線', swatch: 'linear-gradient(135deg,#1d4ed8,#93c5fd)', desc: 'インクの軽い引っかかりと細かい斜線ハッチングが心地よい、手帳スケッチ風のアナログ線です。', tag: 'fine ballpoint pen sketching lines with light directional crosshatching' }
       ]
     },
     finishing: {
@@ -133,7 +145,13 @@ export const DEFAULT_CONFIG = {
         { id: 'fn1', label: 'コールドプレス水彩紙', swatch: '#f5f5f4', desc: '画用紙のざらっとした紙目を加え、デジタル特有のツルツル感を消します。', tag: 'textured cold-press watercolor paper, matte paper grain' },
         { id: 'fn2', label: '35mmフィルム粒子', swatch: '#cbd5e1', desc: '映画フィルムのような細かい粒感を加え、空気感のあるレトロな仕上げにします。', tag: 'subtle 35mm film grain, slight chromatic aberration at frame edges' },
         { id: 'fn3', label: 'リソグラフ版ズレ', swatch: 'linear-gradient(135deg,#fb7185,#38bdf8)', desc: '印刷物のようなわずかな色ズレと紙の繊維感を加えたアート風の仕上げです。', tag: 'risograph print texture with subtle ink misregistration and visible paper fibers' },
-        { id: 'fn4', label: '和紙にインク滲み', swatch: '#e2e8f0', desc: '和紙に墨やインクがほんのり滲んだような趣のある質感を加えます。', tag: 'subtle ink bleed on textured paper' }
+        { id: 'fn4', label: '和紙にインク滲み', swatch: '#e2e8f0', desc: '和紙に墨やインクがほんのり滲んだような趣のある質感を加えます。', tag: 'subtle ink bleed on textured paper' },
+        { id: 'fn5', label: 'キャンバス布目・油絵具肌', swatch: '#e7e5e4', desc: '麻キャンバスの織り目と絵具のわずかな凹凸を残し、絵画らしい重みと物質感を与えます。', tag: 'subtle woven linen canvas tooth and tactile matte paint surface' },
+        { id: 'fn6', label: 'アナログ印刷・微細網点', swatch: 'linear-gradient(135deg,#f8fafc,#94a3b8)', desc: '雑誌や画集のオフセット印刷のような繊細なハーフトーン粒感と落ち着いたインク定着を加えます。', tag: 'vintage offset print finish with subtle halftone micro-dots and matte ink absorption' },
+        { id: 'fn7', label: 'セル画の微細フレア・透過光', swatch: 'linear-gradient(135deg,#fef08a,#fb923c)', desc: 'フィルム撮影台を通したセルアニメ特有の柔らかなハイライト滲み（ハレーション）を加えます。', tag: 'gentle analog cel halation and soft optical highlight bloom' },
+        { id: 'fn8', label: '色鉛筆・パステル粉感', swatch: 'linear-gradient(135deg,#fbcfe8,#fde68a)', desc: '紙の凹凸に引っかかる乾いたパステルや色鉛筆の粉っぽさを足し、優しく絵本的な手触りにします。', tag: 'dry colored pencil and soft chalk pastel tooth grain over matte paper' },
+        { id: 'fn9', label: 'マット低光沢・脱ツルツル', swatch: '#d6d3d1', desc: 'デジタル特有のギラついた艶やエアブラシ光沢を抑え、落ち着いた艶消しアートプリント調に整えます。', tag: 'velvety matte art-print finish with restrained specular glare and flat tonal calm' },
+        { id: 'fn10', label: 'ヴィンテージ紙焼け・退色調', swatch: 'linear-gradient(135deg,#fef3c7,#d97706)', desc: '古書や昭和ポスターのようにわずかに黄み帯びた紙色と控えめな退色感でノスタルジーを演出します。', tag: 'subtle aged archival paper warmth with softly faded vintage print ink' }
       ]
     },
     lens: {
@@ -185,10 +203,16 @@ export const DEFAULT_CONFIG = {
       name: '脱AI質感・不完全さ',
       multi: true,
       items: [
-        { id: 'tx1', label: '自然な肌・毛穴', tag: 'unposed, visible skin pores, natural unretouched skin' },
-        { id: 'tx2', label: '擦り切れ・泥汚れ', tag: 'dents, mud splatters, frayed leather straps, weathered texture' },
-        { id: 'tx3', label: '着古した布のシワ', tag: 'worn fabric with creased elbows' },
-        { id: 'tx4', label: '手描き背景美術', tag: 'hand-painted poster-color background art' }
+        { id: 'tx1', label: '自然な肌・毛穴', desc: '過度に補正されたプラスチック肌を避け、自然なきめと人間らしい肌質を残します。', tag: 'unposed, visible skin pores, natural unretouched skin', svg: miniSvg('<circle cx="10" cy="10" r="6.5"/><circle cx="7.5" cy="8.5" r="0.7" fill="currentColor" stroke="none"/><circle cx="11.5" cy="7.5" r="0.7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11" r="0.7" fill="currentColor" stroke="none"/><circle cx="8.5" cy="12.5" r="0.7" fill="currentColor" stroke="none"/>') },
+        { id: 'tx2', label: '擦り切れ・泥汚れ', desc: '装備や靴に小さな傷・擦れ・泥ハネを加え、実際に旅や戦闘を経たリアリティを出します。', tag: 'dents, mud splatters, frayed leather straps, weathered texture', svg: miniSvg('<path d="M4 13l4-8 4 4 4-3v9H4v-2z"/><path d="M6.5 14.5h1M11 13.5h2M13.5 11.5h1"/>') },
+        { id: 'tx3', label: '着古した布のシワ', desc: '新品すぎるツルッとした服ではなく、肘や袖に自然な生活シワと布の重みを持たせます。', tag: 'worn fabric with creased elbows', svg: miniSvg('<path d="M5 3.5h10l1.5 13h-13L5 3.5z"/><path d="M7 7.5c2 1.2 4 .2 6 1.2M6.5 12c2.2 1 4.4-.2 6.8.8"/>') },
+        { id: 'tx4', label: '手描き背景美術', desc: 'CG的な均一背景を避け、ポスターカラーや筆跡が残るアニメ背景美術の温もりを加えます。', tag: 'hand-painted poster-color background art', svg: miniSvg('<rect x="2.5" y="4" width="15" height="12" rx="1.2"/><path d="M4 13l4-4 3 3 3-3 2 2M6.5 7.5h3"/>') },
+        { id: 'tx5', label: 'おくれ毛・自然な乱れ髪', desc: '完璧に揃いすぎたAI髪型を崩し、首元やこめかみの細いおくれ毛で自然な実在感を出します。', tag: 'natural stray hair wisps and imperfect loose flyaway strands', svg: miniSvg('<path d="M6 16c1.5-4.5 1-8 3-11.5M10 16.5c0-4 2.5-7 1-11.5M13.5 15.5c1-2.5 1.8-4.5 1-7.5"/>') },
+        { id: 'tx6', label: '布の織り目・ステッチ糸', desc: '服の表面に生地の織り目や縫い目のステッチを控えめに描写し、衣装の安っぽさを防ぎます。', tag: 'subtle woven fabric grain, visible garment stitching seams, tactile cloth weave', svg: miniSvg('<rect x="3.5" y="3.5" width="13" height="13" rx="1.5"/><path d="M3.5 8h13M3.5 12h13M8 3.5v13M12 3.5v13" stroke-dasharray="1.8 1.6"/>') },
+        { id: 'tx7', label: '金属のヘアライン・微細傷', desc: '鏡のようにピカピカすぎるCG金属を避け、使い込んだ微細な擦り傷とくすんだ鈍い反射を与えます。', tag: 'brushed metal patina with fine hairline scratches and restrained matte reflections', svg: miniSvg('<rect x="3.5" y="4" width="13" height="12" rx="1.5"/><path d="M5.5 7.5l9-1.5M5 10.5l10-1.2M6 13.5l8.5-1.5"/>') },
+        { id: 'tx8', label: '塗りムラ・筆の塗り残し', desc: 'ところどころ絵具の濃度ムラや小さな白残しを残し、人が手で描いたイラスト特有の呼吸感を出します。', tag: 'subtle human hand-painted color unevenness and tiny raw paper edge skips', svg: miniSvg('<path d="M4 6.5c3-1.5 8.5-.5 12-1M3.5 10.5c4 1 9-.8 13-.5M4.5 14c3-.8 7.5.5 11-.8" stroke-width="2" opacity="0.7"/><circle cx="12.5" cy="9.5" r="1.2" fill="currentColor" stroke="none" opacity="0.35"/>') },
+        { id: 'tx9', label: '空気の塵・生活感のディテール', desc: '光に浮かぶ微細なほこりや机・床の小さな使用感など、作り物っぽさを消すさりげない日常感を加えます。', tag: 'lived-in everyday imperfections, subtle dust motes in light, organic surface wear', svg: miniSvg('<path d="M3 16l10-12"/><circle cx="13.5" cy="11.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="10.5" cy="13.5" r="0.7" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8" r="0.7" fill="currentColor" stroke="none"/><circle cx="7.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/>') },
+        { id: 'tx10', label: '左右のわずかな非対称性', desc: '左右コピーのような不自然な対称感を避け、髪・襟・表情に人間らしい自然な揺らぎを持たせます。', tag: 'natural subtle asymmetry in posture, collar folds, and hair fall, unpolished candid charm', svg: miniSvg('<line x1="10" y1="3" x2="10" y2="17" stroke-dasharray="1.6 1.6" opacity="0.45"/><path d="M4 13c1.5-5 4-7 6-7M10 6c2 0 4.5 2.5 5.5 7.5"/>') }
       ]
     },
     style: {
