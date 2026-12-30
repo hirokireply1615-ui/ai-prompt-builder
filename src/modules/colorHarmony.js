@@ -9,7 +9,9 @@ export const COLOR_HEX_MAP = {
   ec1: '#C92A2A', ec2: '#2B6CB0', ec3: '#D69E2E', ec4: '#2F855A',
   ec5: '#6B46C1', ec6: '#CBD5E1', ec7: '#EC6FA4', ec8: '#2D2A2E',
   ec9: '#38BDF8', ec10: '#DD6B20',
-  // Outfit colors
+  // Outfit colors (basic 10 + nuance 12)
+  oc_red: '#DC2626', oc_black: '#111827', oc_white: '#F8FAFC', oc_blue: '#2563EB', oc_sky: '#38BDF8',
+  oc_green: '#16A34A', oc_yellow: '#EAB308', oc_orange: '#EA580C', oc_purple: '#7C3AED', oc_pink: '#EC4899',
   oc_charcoal: '#36393F', oc_ivory: '#F5EFE6', oc_espresso: '#4A3525', oc_olive: '#556B2F',
   oc_navy: '#1B365D', oc_burgundy: '#6E1E2A', oc_pastel_pink: '#F4C2C2', oc_dusty_pink: '#C08081',
   oc_powder_blue: '#9BB7D4', oc_lavender: '#B4A7D6', oc_sage: '#8FA89B', oc_antique_gold: '#C5A059',
