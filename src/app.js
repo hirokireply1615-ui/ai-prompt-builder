@@ -7,6 +7,36 @@ import {
   DEFAULT_CONFIG
 } from './data/defaultConfig.js';
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './data/svgHelpers.js';
+import {
+  COLOR_HEX_MAP,
+  diagnoseHarmony,
+  resolveColorBalancePalette
+} from './modules/colorHarmony.js';
+import {
+  STYLE_DNA_LIBRARY_KEY,
+  STYLE_DNA_SAMPLE_JSON,
+  defaultStyleDnaLocks,
+  normalizeStyleDna,
+  isDnaAxisLocked,
+  getActiveDnaAxesLabels,
+  parseStyleDnaJson,
+  mapRawAspectRatioToId,
+  compileStyleDnaCore,
+  autoNameFromDna
+} from './modules/styleDna.js';
+import {
+  getActiveNegativePackIds as getActiveNegativePackIdsCore,
+  computeNegativePackToggle
+} from './modules/negativePacks.js';
+import {
+  COMPATIBILITY_CONFLICTS,
+  STANDARD_STYLE_MAP,
+  STANDARD_BG_GENRE_MAP,
+  getConflictReasonForState,
+  getActiveConflictsForState
+} from './modules/compatibility.js';
+import { parseReversePrompt } from './modules/reverseImport.js';
+import { generateSpecCardCanvas } from './modules/specCardExporter.js';
 
 // App State
 let config = loadConfig();
@@ -462,213 +492,15 @@ let activeBgGenre = 'all';
 let activePoseGenre = 'all';
 const expandedChipGroups = new Set();
 
-const COMPATIBILITY_CONFLICTS = [
-  {
-    when: (s) => (s.pose || []).some(id => ['ps1', 'ps2', 'ps3', 'ps4', 'ps8', 'ps13', 'ps15', 'ps19', 'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps39', 'ps42'].includes(id)),
-    targetCat: 'heldItem',
-    targetIds: ['hi1', 'hi2', 'hi3', 'hi4', 'hi5', 'hi6', 'hi7', 'hi8', 'hi9', 'hi12', 'hi13', 'hi14', 'hi15', 'hi16', 'hi17', 'hi18', 'hi19', 'hi20', 'hi21', 'hi22', 'hi23', 'hi24', 'hi25', 'hi26', 'hi27', 'hi28', 'hi29', 'hi30'],
-    reason: '両手や片手を使うポーズに別の持ち物を重ねると、腕が3本になる破綻（例：楽器を弾きながら剣を持つ等）が起きやすいです'
-  },
-  {
-    when: (s) => (s.composition || []).some(id => id === 'cp1' || id === 'cp12'),
-    targetCat: 'eyePupil',
-    targetIds: ['ep1', 'ep2', 'ep3', 'ep4', 'ep5', 'ep6'],
-    reason: '全身／広大情景の引き構図では、瞳の細部指定（Detail Cramming）がプロポーション崩れの原因になりやすいです'
-  },
-  {
-    when: (s) => (s.composition || []).some(id => id === 'cp1' || id === 'cp12'),
-    targetCat: 'eyelashShape',
-    targetIds: ['els1', 'els2', 'els3', 'els4'],
-    reason: '全身／広大情景の引き構図では、まつ毛の細部指定が顔の破綻を招きやすいです'
-  },
-  {
-    when: (s) => s.aspectRatio === 'ar_portrait',
-    targetCat: 'composition',
-    targetIds: ['cp12'],
-    reason: '縦長のアスペクト比に「広大情景＋小キャラ」を合わせると上下に切れやすくなります'
-  },
-  {
-    when: (s) => s.aspectRatio === 'ar_portrait',
-    targetCat: 'negativeSpace',
-    targetIds: ['wide_env'],
-    reason: '縦長のアスペクト比に「広大な風景＋小キャラ」は比率が食い違いやすいです'
-  },
-  {
-    when: (s) => s.style === 'st1' || s.shadingBoundary === 'sb1',
-    targetCat: 'shadingBoundary',
-    targetIds: ['sb2', 'sb6'],
-    reason: '「くっきり2値影」と「柔らかグラデ／水彩エッジ」は陰影境界が食い合います'
-  },
-  {
-    when: (s) => s.style === 'st1' || s.shadingBoundary === 'sb1',
-    targetCat: 'style',
-    targetIds: ['st5', 'st9'],
-    reason: '「くっきり2値影」と水彩・鉛筆スケッチは塗りの質感が食い合います'
-  },
-  {
-    when: (s) => s.shadingBoundary === 'sb2' || s.style === 'st5' || s.style === 'st9',
-    targetCat: 'shadingBoundary',
-    targetIds: ['sb1'],
-    reason: '「柔らかグラデ／水彩」と「くっきり2値影」は境界表現が食い合います'
-  },
-  {
-    when: (s) => s.linework === 'lw1' || s.style === 'st8',
-    targetCat: 'linework',
-    targetIds: ['lw2', 'lw3', 'lw7', 'lw8'],
-    reason: '「主線なし」と「木炭／Gペン／太線／毛筆の主線」は輪郭方針が競合します'
-  },
-  {
-    when: (s) => ['lw2', 'lw3', 'lw7', 'lw8'].includes(s.linework),
-    targetCat: 'linework',
-    targetIds: ['lw1'],
-    reason: '「木炭／Gペン／太線／毛筆の主線」と「主線なし」は輪郭方針が競合します'
-  },
-  {
-    when: (s) => s.style === 'st7' || s.deliverable === 'dv4',
-    targetCat: 'linework',
-    targetIds: ['lw4', 'lw5'],
-    reason: '「モノクロ漫画」と「色トレス線」は色設計が食い合います（Gペン主線推奨）'
-  },
-  {
-    when: (s) => s.proportion === 'pr3',
-    targetCat: 'bodyType',
-    targetIds: ['bt4', 'bt12'],
-    reason: '「ちびキャラSD(2.5〜3頭身)」と長身・モデル体型は比率が崩れやすくなります'
-  },
-  {
-    when: (s) => ['bt4', 'bt12'].includes(s.bodyType),
-    targetCat: 'proportion',
-    targetIds: ['pr3'],
-    reason: '長身・モデル体型の体格指定と「ちびキャラSD」は頭身比率が食い合います'
-  },
-  {
-    when: (s) => s.proportion === 'pr3',
-    targetCat: 'ageGroup',
-    targetIds: ['ag5', 'ag6'],
-    reason: '「ちびキャラSD」と中年・高齢指定を組み合わせるとデフォルメ度が揺らぎやすくなります'
-  },
-  {
-    when: (s) => s.ageGroup === 'ag1',
-    targetCat: 'facialHair',
-    targetIds: ['fh1', 'fh2', 'fh3', 'fh4', 'fh5', 'fh6', 'fh7'],
-    reason: '「幼児・子ども」とヒゲ指定は年齢イメージが食い合います'
-  },
-  {
-    when: (s) => Boolean(s.facialHair),
-    targetCat: 'ageGroup',
-    targetIds: ['ag1'],
-    reason: 'ヒゲ指定と「幼児・子ども」は年齢イメージが食い合います'
-  },
-  {
-    when: (s) => s.gaze === 'gz1',
-    targetCat: 'pose',
-    targetIds: ['ps31', 'ps14', 'ps15'],
-    reason: '「カメラを見る（正面固定）」と外を向く／没頭ポーズは視線が食い合います'
-  },
-  {
-    when: (s) => (s.pose || []).some(id => ['ps31', 'ps14', 'ps15'].includes(id)),
-    targetCat: 'gaze',
-    targetIds: ['gz1'],
-    reason: '外を向く／没頭ポーズと「カメラを見る（正面固定）」は視線が食い合います'
-  },
-  {
-    when: (s) => (s.composition || []).includes('cp16'),
-    targetCat: 'gaze',
-    targetIds: ['gz1'],
-    reason: '「横顔（サイドプロファイル）」と「カメラを見る（正面固定）」は顔の向きが食い合います'
-  },
-  {
-    when: (s) => (s.composition || []).includes('cp11'),
-    targetCat: 'lens',
-    targetIds: ['ln4'],
-    reason: '「超接写」と「全身両足まで収める」は距離指定が矛盾します'
-  },
-  {
-    when: (s) => s.lens === 'ln4',
-    targetCat: 'composition',
-    targetIds: ['cp11'],
-    reason: '「全身両足まで収める」と「超接写」は距離指定が矛盾します'
-  },
-  {
-    when: (s) => (s.composition || []).includes('cp12'),
-    targetCat: 'lens',
-    targetIds: ['ln3'],
-    reason: '「広大情景＋小キャラ」と「85mm中望遠ボケ」は遠近の意図が食い合います'
-  },
-  {
-    when: (s) => s.style === 'st8',
-    targetCat: 'texture',
-    targetIds: ['tx1', 'tx2', 'tx7'],
-    reason: '「主線なし・絵本フラット」にリアルな肌毛穴・泥汚れ・金属微細傷を加えると質感が混濁します'
-  },
-  {
-    when: (s) => s.style === 'st12' || s.style === 'st16',
-    targetCat: 'lighting',
-    targetIds: ['lt5'],
-    reason: '高コントラストのダーク・黒ベタ画風と「明るい自然光」は明暗方針が食い合います'
-  }
-];
-
+// Compatibility rules & maps extracted to modules/compatibility.js
 function getConflictReason(catKey, itemId) {
-  for (const rule of COMPATIBILITY_CONFLICTS) {
-    if (rule.targetCat === catKey && rule.targetIds.includes(itemId) && rule.when(appState)) {
-      return rule.reason;
-    }
-  }
-  return '';
+  return getConflictReasonForState(appState, catKey, itemId);
 }
 
 function getActiveConflicts() {
-  const found = [];
-  const seen = new Set();
-  COMPATIBILITY_CONFLICTS.forEach(rule => {
-    if (!rule.when(appState)) return;
-    const val = appState[rule.targetCat];
-    const selectedIds = Array.isArray(val) ? val : (val ? [val] : []);
-    selectedIds.forEach(id => {
-      if (rule.targetIds.includes(id)) {
-        const key = `${rule.targetCat}:${id}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          found.push({ catKey: rule.targetCat, itemId: id, reason: rule.reason });
-        }
-      }
-    });
-  });
-  return found;
+  return getActiveConflictsForState(appState);
 }
 
-const STANDARD_STYLE_MAP = {
-  st1: { linework: 'lw4', shadingBoundary: 'sb1', proportion: 'pr1', finishing: [] },
-  st2: { linework: 'lw4', shadingBoundary: 'sb2', proportion: 'pr1', finishing: [] },
-  st3: { linework: 'lw3', shadingBoundary: 'sb3', proportion: 'pr2', finishing: [] },
-  st4: { linework: 'lw2', shadingBoundary: 'sb3', proportion: 'pr2', finishing: ['fn1'] },
-  st5: { linework: 'lw2', shadingBoundary: 'sb2', proportion: 'pr1', finishing: ['fn1'] },
-  st6: { linework: 'lw4', shadingBoundary: 'sb1', proportion: 'pr1', finishing: ['fn2'] },
-  st7: { linework: 'lw3', shadingBoundary: 'sb4', proportion: 'pr1', finishing: [] },
-  st8: { linework: 'lw1', shadingBoundary: 'sb1', proportion: 'pr6', finishing: ['fn3'] },
-  st9: { linework: 'lw2', shadingBoundary: 'sb2', proportion: 'pr1', finishing: ['fn1'] },
-  st10: { linework: 'lw3', shadingBoundary: 'sb4', proportion: 'pr2', finishing: ['fn3'] },
-  st11: { linework: 'lw4', shadingBoundary: 'sb1', proportion: 'pr1', finishing: [] },
-  st12: { linework: 'lw3', shadingBoundary: 'sb4', proportion: 'pr2', finishing: [] },
-  st13: { linework: 'lw3', shadingBoundary: 'sb3', proportion: 'pr2', finishing: [] },
-  st14: { linework: 'lw4', shadingBoundary: 'sb2', proportion: 'pr2', finishing: [] },
-  st15: { linework: 'lw3', shadingBoundary: 'sb1', proportion: 'pr2', finishing: [] },
-  st16: { linework: 'lw3', shadingBoundary: 'sb4', proportion: 'pr2', finishing: [] },
-  st17: { linework: 'lw3', shadingBoundary: 'sb4', proportion: 'pr4', finishing: [] },
-  st18: { linework: 'lw2', shadingBoundary: 'sb2', proportion: 'pr1', finishing: ['fn1'] },
-  st19: { linework: 'lw4', shadingBoundary: 'sb2', proportion: 'pr2', finishing: [] }
-};
-
-const STANDARD_BG_GENRE_MAP = {
-  fantasy: { lighting: ['lt3', 'lt1'], foreground: 'fg1' },
-  sf: { lighting: ['lt4'], foreground: 'fg2' },
-  japanese: { lighting: ['lt2', 'lt8'], foreground: 'fg3' },
-  modern: { lighting: ['lt6', 'lt8'], foreground: 'fg4' },
-  nature: { lighting: ['lt10', 'lt3'], foreground: 'fg1' },
-  battle: { lighting: ['lt1', 'lt7'], foreground: 'fg3' },
-  space: { lighting: ['lt1'], foreground: 'fg2' }
-};
 
 function isProvisionalKey(stateKey) {
   return Boolean(appState.provisionalKeys && appState.provisionalKeys[stateKey]);
@@ -3796,62 +3628,7 @@ function reactGuideToToast(msg, type) {
   });
 })();
 
-// --- 2. Color Balance Bar (60% / 30% / 10%) ---
-const COLOR_HEX_MAP = {
-  // Hair colors
-  hc1: '#D8DEE9', hc2: '#E9C46A', hc3: '#2B2D42', hc4: '#5E4B8B',
-  hc7: '#7F5539', hc8: '#B53838', hc9: '#31569A', hc10: '#72B6E8',
-  hc11: '#3A7D5C', hc12: '#F2A2B8', hc13: '#F4F6FA', hc5: '#7B6CF6', hc6: '#4A5568',
-  // Eye colors
-  ec1: '#C92A2A', ec2: '#2B6CB0', ec3: '#D69E2E', ec4: '#2F855A',
-  ec5: '#6B46C1', ec6: '#CBD5E1', ec7: '#EC6FA4', ec8: '#2D2A2E',
-  ec9: '#38BDF8', ec10: '#DD6B20',
-  // Outfit colors
-  oc_charcoal: '#36393F', oc_ivory: '#F5EFE6', oc_espresso: '#4A3525', oc_olive: '#556B2F',
-  oc_navy: '#1B365D', oc_burgundy: '#6E1E2A', oc_pastel_pink: '#F4C2C2', oc_dusty_pink: '#C08081',
-  oc_powder_blue: '#9BB7D4', oc_lavender: '#B4A7D6', oc_sage: '#8FA89B', oc_antique_gold: '#C5A059',
-  // Theme palettes [main, sub, accent]
-  cpal1: ['#F8FAFC', '#1E3A8A', '#D4AF37'],
-  cpal2: ['#1F2937', '#CBD5E1', '#3B82F6'],
-  cpal3: ['#9B2C2C', '#5C4033', '#FFF5E1'],
-  cpal4: ['#22543D', '#D6C7B2', '#D4AF37'],
-  cpal5: ['#F7B2C4', '#9BD1F2', '#FFFFFF'],
-  cpal6: ['#1A1A2E', '#8B1E3F', '#6B46C1'],
-  cpal7: ['#111827', '#06B6D4', '#F43F5E'],
-  cpal8: ['#E8B4B8', '#8FA6CB', '#F5EFE6'],
-  cpal9: ['#B8A9D9', '#9DB8A5', '#FFFFFF'],
-};
-
-function hexToHsl(hex) {
-  const clean = (hex || '#64748b').replace('#', '');
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h = 0, s = 0, l = (max + min) / 2;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-    else if (max === g) h = ((b - r) / d + 2) / 6;
-    else h = ((r - g) / d + 4) / 6;
-  }
-  return { h: h * 360, s, l };
-}
-
-function diagnoseHarmony(mainHex, subHex, accHex) {
-  const m = hexToHsl(mainHex);
-  const s = hexToHsl(subHex);
-  const a = hexToHsl(accHex);
-  const lumSpread = Math.max(m.l, s.l, a.l) - Math.min(m.l, s.l, a.l);
-  const hueDiff = Math.min(Math.abs(m.h - a.h), 360 - Math.abs(m.h - a.h));
-  if (m.s < 0.14 || s.s < 0.14) return { text: '無彩色×差し色で王道バランス', cls: 'bg-indigo-100 text-indigo-800' };
-  if (lumSpread > 0.42 && hueDiff > 90) return { text: '明暗差◎ 主役がくっきり映える配色', cls: 'bg-emerald-100 text-emerald-800' };
-  if (hueDiff <= 45) return { text: '同系色で統一感のある上品な配色', cls: 'bg-sky-100 text-sky-800' };
-  if (lumSpread < 0.2) return { text: '明度が近め・差し色を明るくすると◎', cls: 'bg-amber-100 text-amber-800' };
-  return { text: 'バランスの良い調和配色', cls: 'bg-emerald-50 text-emerald-800' };
-}
-
+// --- 2. Color Balance Bar (60% / 30% / 10%; core logic extracted to modules/colorHarmony.js) ---
 function renderColorBalanceBar() {
   const segMain = document.getElementById('cb-seg-main');
   const segSub = document.getElementById('cb-seg-sub');
@@ -3860,53 +3637,13 @@ function renderColorBalanceBar() {
   const badge = document.getElementById('color-harmony-badge');
   if (!segMain || !segSub || !segAcc || !legend) return;
 
-  const _dnaColorBar = (typeof isDnaLocked === 'function' && isDnaLocked('color') && typeof compileStyleDna === 'function')
+  const dnaColorCompiled = (typeof isDnaLocked === 'function' && isDnaLocked('color') && typeof compileStyleDna === 'function')
     ? compileStyleDna(appState.styleDna, appState.modelDialect || 'gemini_flux')
     : null;
-  const _dnaTrip = _dnaColorBar && _dnaColorBar.hexTriplet;
-  const pal = COLOR_HEX_MAP[appState.colorPalette];
-  // Main 60%
-  let mainHex = '#334155', mainLabel = '未選択';
-  if (_dnaTrip) {
-    mainHex = _dnaTrip.mainHex;
-    mainLabel = 'JSON主色';
-  } else if (appState.hexMainEnabled && appState.hexMainColor) {
-    mainHex = appState.hexMainColor;
-    mainLabel = appState.hexMainTarget?.trim() || 'HEXメイン';
-  } else if (appState.outfitColor && COLOR_HEX_MAP[appState.outfitColor]) {
-    mainHex = COLOR_HEX_MAP[appState.outfitColor];
-    mainLabel = findLabel('outfitColor', appState.outfitColor) || '衣装色';
-  } else if (Array.isArray(pal)) {
-    mainHex = pal[0];
-    mainLabel = 'パレット主色';
-  }
-  // Sub 30%
-  let subHex = '#64748b', subLabel = '未選択';
-  if (_dnaTrip) {
-    subHex = _dnaTrip.subHex;
-    subLabel = 'JSON補助';
-  } else if (appState.hairColor && COLOR_HEX_MAP[appState.hairColor]) {
-    subHex = COLOR_HEX_MAP[appState.hairColor];
-    subLabel = findLabel('hairColor', appState.hairColor) || '髪色';
-  } else if (Array.isArray(pal)) {
-    subHex = pal[1];
-    subLabel = 'パレット補助';
-  }
-  // Accent 10%
-  let accHex = '#E08A2B', accLabel = '未選択';
-  if (_dnaTrip) {
-    accHex = _dnaTrip.accHex;
-    accLabel = 'JSON差し';
-  } else if (appState.hexAccentEnabled && appState.hexAccentColor) {
-    accHex = appState.hexAccentColor;
-    accLabel = appState.hexAccentTarget?.trim() || 'HEX差し色';
-  } else if ((appState.eyeColor || []).length > 0 && COLOR_HEX_MAP[appState.eyeColor[0]]) {
-    accHex = COLOR_HEX_MAP[appState.eyeColor[0]];
-    accLabel = findLabel('eyeColor', appState.eyeColor[0]) || '瞳色';
-  } else if (Array.isArray(pal)) {
-    accHex = pal[2];
-    accLabel = 'パレット差し';
-  }
+  const { mainHex, mainLabel, subHex, subLabel, accHex, accLabel } = resolveColorBalancePalette(appState, {
+    findLabel,
+    dnaColorCompiled
+  });
 
   segMain.style.backgroundColor = mainHex;
   segSub.style.backgroundColor = subHex;
@@ -4358,56 +4095,8 @@ if (btnClearAtmo) {
   });
 }
 
-// --- 2. Reverse Prompt Import (English prompt -> chips + weights + leftovers) ---
+// --- 2. Reverse Prompt Import (parsing extracted to modules/reverseImport.js) ---
 let _reverseUndoSnap = null;
-
-function splitPromptSmart(raw) {
-  const parts = [];
-  let cur = '';
-  let depth = 0;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '(' || ch === '[') depth += 1;
-    else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
-    if ((ch === ',' || ch === '\n') && depth === 0) {
-      const s = cur.trim();
-      if (s) parts.push(s);
-      cur = '';
-    } else {
-      cur += ch;
-    }
-  }
-  if (cur.trim()) parts.push(cur.trim());
-  return parts;
-}
-
-function parseWeightedToken(token) {
-  const s = token.trim();
-  // Match (some tag:1.2) or (some tag)
-  const m = s.match(/^\((.+?)(?::\s*([0-9.]+))?\)$/);
-  if (m) {
-    const w = m[2] ? parseFloat(m[2]) : 1.1;
-    return { text: m[1].trim(), weight: Number.isFinite(w) ? w : 1 };
-  }
-  // Match natural emphasis prefixes generated by this app
-  if (/^strongly emphasized\s+/i.test(s)) {
-    return { text: s.replace(/^strongly emphasized\s+/i, '').trim(), weight: 1.35 };
-  }
-  if (/^prominently featuring\s+/i.test(s)) {
-    return { text: s.replace(/^prominently featuring\s+/i, '').trim(), weight: 1.2 };
-  }
-  if (/^subtle hint of\s+/i.test(s)) {
-    return { text: s.replace(/^subtle hint of\s+/i, '').trim(), weight: 0.85 };
-  }
-  return { text: s, weight: 1 };
-}
-
-function snapWeight(w) {
-  if (!w || Math.abs(w - 1) < 0.05) return 1;
-  if (w >= 1.3) return 1.35;
-  if (w > 1.0) return 1.2;
-  return 0.85;
-}
 
 function runReversePromptImport() {
   const inp = document.getElementById('input-reverse-prompt');
@@ -4423,62 +4112,31 @@ function runReversePromptImport() {
   _reverseUndoSnap = JSON.parse(JSON.stringify(appState));
   if (undoBtn) undoBtn.classList.remove('hidden');
 
-  // Build candidate phrase index sorted longest-first
-  const candidates = [];
-  Object.entries(config.categories || {}).forEach(([catKey, cat]) => {
-    const stateKey = CAT_TO_STATE_KEY[catKey];
-    if (!stateKey || !cat || !Array.isArray(cat.items)) return;
-    cat.items.forEach(item => {
-      if (!appState.extendedMode && item.extendedOnly) return;
-      [item.tag, item.tagSdxl].forEach(t => {
-        if (!t || !t.trim()) return;
-        const norm = t.toLowerCase().trim();
-        candidates.push({ catKey, stateKey, isRadio: !cat.multi, item, norm });
-      });
+  if (!appState.tagWeights) appState.tagWeights = {};
+  const {
+    radioUpdates,
+    arrayAdds,
+    weightUpdates,
+    matchedLabels,
+    unmatched,
+    weightCount
+  } = parseReversePrompt(raw, {
+    categories: config.categories,
+    catToStateKey: CAT_TO_STATE_KEY,
+    extendedMode: Boolean(appState.extendedMode)
+  });
+
+  Object.entries(radioUpdates).forEach(([k, v]) => {
+    appState[k] = v;
+  });
+  Object.entries(arrayAdds).forEach(([k, ids]) => {
+    if (!Array.isArray(appState[k])) appState[k] = [];
+    ids.forEach(id => {
+      if (!appState[k].includes(id)) appState[k].push(id);
     });
   });
-  candidates.sort((a, b) => b.norm.length - a.norm.length);
-
-  const tokens = splitPromptSmart(raw);
-  const matchedLabels = [];
-  const unmatched = [];
-  let weightCount = 0;
-  if (!appState.tagWeights) appState.tagWeights = {};
-
-  tokens.forEach(tok => {
-    const parsed = parseWeightedToken(tok);
-    const normTok = parsed.text.toLowerCase().replace(/\s+/g, ' ').trim();
-    if (!normTok) return;
-    // Skip MJ aspect ratio directly if it matches known ar values
-    if (/^--ar\s+9:16$/i.test(normTok)) { appState.aspectRatio = 'ar_portrait'; matchedLabels.push('縦長(9:16)'); return; }
-    if (/^--ar\s+1:1$/i.test(normTok)) { appState.aspectRatio = 'ar_square'; matchedLabels.push('正方形(1:1)'); return; }
-    if (/^--ar\s+16:9$/i.test(normTok)) { appState.aspectRatio = 'ar_landscape'; matchedLabels.push('横長(16:9)'); return; }
-    if (/^--ar\s+4:5$/i.test(normTok)) { appState.aspectRatio = 'ar_4_5'; matchedLabels.push('SNS縦(4:5)'); return; }
-    if (/^--ar\s+2:3$/i.test(normTok)) { appState.aspectRatio = 'ar_2_3'; matchedLabels.push('ポートレート(2:3)'); return; }
-    if (/^--ar\s+3:4$/i.test(normTok)) { appState.aspectRatio = 'ar_3_4'; matchedLabels.push('イラスト縦(3:4)'); return; }
-    if (/^--ar\s+21:9$/i.test(normTok)) { appState.aspectRatio = 'ar_21_9'; matchedLabels.push('シネマ横(21:9)'); return; }
-
-    let hit = candidates.find(c => c.norm === normTok)
-      || candidates.find(c => c.norm.length >= 6 && (normTok.includes(c.norm) || (normTok.length >= 6 && c.norm.includes(normTok))));
-
-    if (hit) {
-      if (hit.isRadio) {
-        appState[hit.stateKey] = hit.item.id;
-      } else {
-        if (!Array.isArray(appState[hit.stateKey])) appState[hit.stateKey] = [];
-        if (!appState[hit.stateKey].includes(hit.item.id)) {
-          appState[hit.stateKey].push(hit.item.id);
-        }
-      }
-      const snapped = snapWeight(parsed.weight);
-      if (snapped !== 1) {
-        appState.tagWeights[`${hit.catKey}:${hit.item.id}`] = snapped;
-        weightCount += 1;
-      }
-      if (!matchedLabels.includes(hit.item.label)) matchedLabels.push(hit.item.label);
-    } else {
-      unmatched.push(tok.trim());
-    }
+  Object.entries(weightUpdates).forEach(([k, w]) => {
+    appState.tagWeights[k] = w;
   });
 
   if (unmatched.length > 0) {
@@ -4764,374 +4422,41 @@ if (btnQsTools) {
 })();
 
 // =====================================================================
-// ver2.41: Character Spec Card PNG Exporter (Pure HTML5 Canvas)
+// ver2.41: Character Spec Card PNG Exporter (rendering extracted to modules/specCardExporter.js)
 // =====================================================================
 let _lastSpecCardBlob = null;
 let _lastSpecCardDataUrl = '';
 let _lastSpecCardFilename = 'character-spec-card.png';
 
-function drawRoundRect(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rad);
-  ctx.arcTo(x + w, y + h, x, y + h, rad);
-  ctx.arcTo(x, y + h, x, y, rad);
-  ctx.arcTo(x, y, x + w, y, rad);
-  ctx.closePath();
-}
-
-function wrapTextLines(ctx, text, maxWidth, byChar = false) {
-  if (!text) return [];
-  const paragraphs = String(text).split('\n');
-  const lines = [];
-  paragraphs.forEach(p => {
-    const src = p.trim();
-    if (!src) return;
-    if (byChar) {
-      let cur = '';
-      for (const ch of src) {
-        const test = cur + ch;
-        if (ctx.measureText(test).width > maxWidth && cur) {
-          lines.push(cur);
-          cur = ch;
-        } else {
-          cur = test;
-        }
-      }
-      if (cur) lines.push(cur);
-    } else {
-      const words = src.split(/\s+/);
-      let cur = '';
-      words.forEach(w => {
-        const test = cur ? `${cur} ${w}` : w;
-        if (ctx.measureText(test).width > maxWidth && cur) {
-          lines.push(cur);
-          cur = w;
-        } else {
-          cur = test;
-        }
-      });
-      if (cur) lines.push(cur);
-    }
-  });
-  return lines;
-}
-
 function getSpecCardPalette() {
-  const _dnaCard = (typeof isDnaLocked === 'function' && isDnaLocked('color') && typeof compileStyleDna === 'function')
+  const dnaColorCompiled = isDnaLocked('color')
     ? compileStyleDna(appState.styleDna, appState.modelDialect || 'gemini_flux')
     : null;
-  if (_dnaCard && _dnaCard.hexTriplet) {
-    return {
-      mainHex: _dnaCard.hexTriplet.mainHex,
-      mainLabel: 'JSON主色',
-      subHex: _dnaCard.hexTriplet.subHex,
-      subLabel: 'JSON補助',
-      accHex: _dnaCard.hexTriplet.accHex,
-      accLabel: 'JSON差し'
-    };
-  }
-  const pal = COLOR_HEX_MAP[appState.colorPalette];
-  let mainHex = '#334155', mainLabel = '未選択';
-  if (appState.hexMainEnabled && appState.hexMainColor) {
-    mainHex = appState.hexMainColor;
-    mainLabel = appState.hexMainTarget?.trim() || 'HEXメイン';
-  } else if (appState.outfitColor && COLOR_HEX_MAP[appState.outfitColor]) {
-    mainHex = COLOR_HEX_MAP[appState.outfitColor];
-    mainLabel = findLabel('outfitColor', appState.outfitColor) || '衣装色';
-  } else if (Array.isArray(pal)) {
-    mainHex = pal[0];
-    mainLabel = 'パレット主色';
-  }
-  let subHex = '#64748b', subLabel = '未選択';
-  if (appState.hairColor && COLOR_HEX_MAP[appState.hairColor]) {
-    subHex = COLOR_HEX_MAP[appState.hairColor];
-    subLabel = findLabel('hairColor', appState.hairColor) || '髪色';
-  } else if (Array.isArray(pal)) {
-    subHex = pal[1];
-    subLabel = 'パレット補助';
-  }
-  let accHex = '#E08A2B', accLabel = '未選択';
-  if (appState.hexAccentEnabled && appState.hexAccentColor) {
-    accHex = appState.hexAccentColor;
-    accLabel = appState.hexAccentTarget?.trim() || 'HEX差し色';
-  } else if ((appState.eyeColor || []).length > 0 && COLOR_HEX_MAP[appState.eyeColor[0]]) {
-    accHex = COLOR_HEX_MAP[appState.eyeColor[0]];
-    accLabel = findLabel('eyeColor', appState.eyeColor[0]) || '瞳色';
-  } else if (Array.isArray(pal)) {
-    accHex = pal[2];
-    accLabel = 'パレット差し';
-  }
-  return { mainHex, mainLabel, subHex, subLabel, accHex, accLabel };
-}
-
-function generateSpecCardCanvas() {
-  const W = 1080;
-  const PAD = 56;
-  const INNER = W - PAD * 2;
-  const fontSans = '"Inter", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
-  const fontMono = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-
-  const nameInput = document.getElementById('input-record-name');
-  const title = (nameInput && nameInput.value.trim()) || (typeof buildAutoRecordTitle === 'function' ? buildAutoRecordTitle() : '') || 'オリジナルキャラクター';
-  const recipe = typeof buildJapaneseRecipe === 'function' ? buildJapaneseRecipe() : '';
-  const promptText = (document.getElementById('output-prompt')?.value || '').trim() || '(プロンプト未生成)';
-  const palette = getSpecCardPalette();
-  const diag = diagnoseHarmony(palette.mainHex, palette.subHex, palette.accHex);
-  const serviceMap = {
-    gemini_flux: 'Google Gemini（FLUX / Ideogram対応）',
-    sdxl_nai: 'NovelAI / Stable Diffusion（SDXL）',
-    midjourney: 'Midjourney / にじジャーニー',
-    gpt_image: 'ChatGPT（OpenAI GPT Image）'
-  };
-  const serviceName = serviceMap[appState.modelDialect || 'gemini_flux'] || 'Google Gemini';
-  const now = new Date();
-  const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
-
-  const lbls = (cat, val) => {
-    const arr = Array.isArray(val) ? val : (val ? [val] : []);
-    return arr.map(id => findLabel(cat, id)).filter(Boolean).join('・') || '—';
-  };
-  const atmoLabel = (appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter])
-    ? ATMOSPHERE_FILTERS[appState.atmosphereFilter].label.replace(/^[^\wぁ-んァ-ヶ一-龥]+\s*/, '')
-    : '—';
-
-  const specs = [
-    ['画風', lbls('style', appState.style)],
-    ['性別・年齢・体格', [lbls('gender', appState.gender), lbls('ageGroup', appState.ageGroup), lbls('bodyType', appState.bodyType)].filter(x => x !== '—').join(' / ') || '—'],
-    ['髪色・髪型', [lbls('hairColor', appState.hairColor), lbls('hairLength', appState.hairLength), lbls('hairBangs', appState.hairBangs)].filter(x => x !== '—').join(' / ') || '—'],
-    ['瞳', [lbls('eyes', appState.eyes), lbls('eyeColor', appState.eyeColor)].filter(x => x !== '—').join(' / ') || '—'],
-    ['表情・ポーズ', [lbls('expression', appState.expression), lbls('pose', appState.pose)].filter(x => x !== '—').join(' / ') || '—'],
-    ['衣装・配色', [lbls('outfit', appState.outfit), lbls('outfitColor', appState.outfitColor)].filter(x => x !== '—').join(' / ') || '—'],
-    ['背景・光', appState.whiteBg ? '白背景（切り抜き用）' : ([lbls('background', appState.background), lbls('lighting', appState.lighting)].filter(x => x !== '—').join(' / ') || '—')],
-    ['季節・比率', [atmoLabel, lbls('aspectRatio', appState.aspectRatio)].filter(x => x !== '—').join(' / ') || '—'],
-  ];
-
-  // Active weights summary
-  const weightItems = [];
-  if (appState.tagWeights) {
-    Object.entries(appState.tagWeights).forEach(([k, w]) => {
-      if (!w || w === 1) return;
-      const [catKey, id] = k.split(':');
-      const l = findLabel(catKey, id);
-      if (l) weightItems.push(`${l} (${w})`);
-    });
-  }
-
-  // Measure dynamic text heights on a scratch canvas
-  const measureCanvas = document.createElement('canvas');
-  const mctx = measureCanvas.getContext('2d');
-  mctx.font = `500 22px ${fontSans}`;
-  const recipeLines = wrapTextLines(mctx, recipe || '設定した要素がここにまとまります', INNER - 48, true).slice(0, 6);
-  mctx.font = `500 18px ${fontMono}`;
-  const promptLines = wrapTextLines(mctx, promptText, INNER - 48, false).slice(0, 26);
-
-  const headerH = 190;
-  const palH = 165;
-  const recipeH = 72 + recipeLines.length * 32;
-  const gridRows = Math.ceil(specs.length / 2);
-  const gridH = 56 + gridRows * 84;
-  const weightH = weightItems.length > 0 ? 74 : 0;
-  const promptH = 76 + promptLines.length * 26;
-  const footerH = 70;
-  const totalH = headerH + 28 + palH + 24 + recipeH + 24 + gridH + (weightH ? 20 + weightH : 0) + 24 + promptH + footerH + 24;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = totalH;
-  const ctx = canvas.getContext('2d');
-
-  // Background
-  ctx.fillStyle = '#f1f5f9';
-  ctx.fillRect(0, 0, W, totalH);
-
-  // Header gradient
-  const grad = ctx.createLinearGradient(0, 0, W, headerH);
-  grad.addColorStop(0, '#312e81');
-  grad.addColorStop(0.55, '#4338ca');
-  grad.addColorStop(1, '#2563eb');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, headerH);
-
-  // Decorative subtle circles in header
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.beginPath(); ctx.arc(W - 90, 40, 120, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(W - 210, 175, 70, 0, Math.PI * 2); ctx.fill();
-
-  ctx.fillStyle = 'rgba(224,231,255,0.95)';
-  ctx.font = `700 20px ${fontSans}`;
-  ctx.fillText(`CHARACTER SPEC CARD  •  ${APP_VERSION}`, PAD, 62);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `700 42px ${fontSans}`;
-  const titleLines = wrapTextLines(ctx, title, INNER, true);
-  ctx.fillText(titleLines[0] || title, PAD, 118);
-
-  ctx.fillStyle = 'rgba(224,231,255,0.9)';
-  ctx.font = `500 20px ${fontSans}`;
-  ctx.fillText(`${serviceName}  ｜  ${dateStr}`, PAD, 158);
-
-  let y = headerH + 28;
-
-  // Color Palette Card (60 / 30 / 10)
-  ctx.fillStyle = '#ffffff';
-  drawRoundRect(ctx, PAD, y, INNER, palH, 20);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = '#1e293b';
-  ctx.font = `700 22px ${fontSans}`;
-  ctx.fillText('配色バランス（60 / 30 / 10）', PAD + 26, y + 40);
-
-  // Harmony pill
-  ctx.font = `600 17px ${fontSans}`;
-  const diagW = ctx.measureText(diag.text).width + 28;
-  ctx.fillStyle = '#e0e7ff';
-  drawRoundRect(ctx, PAD + INNER - 26 - diagW, y + 18, diagW, 32, 16);
-  ctx.fill();
-  ctx.fillStyle = '#3730a3';
-  ctx.fillText(diag.text, PAD + INNER - 26 - diagW + 14, y + 40);
-
-  // Segmented bar
-  const barX = PAD + 26;
-  const barY = y + 60;
-  const barW = INNER - 52;
-  const barH = 34;
-  ctx.save();
-  drawRoundRect(ctx, barX, barY, barW, barH, 17);
-  ctx.clip();
-  ctx.fillStyle = palette.mainHex;
-  ctx.fillRect(barX, barY, barW * 0.6, barH);
-  ctx.fillStyle = palette.subHex;
-  ctx.fillRect(barX + barW * 0.6, barY, barW * 0.3, barH);
-  ctx.fillStyle = palette.accHex;
-  ctx.fillRect(barX + barW * 0.9, barY, barW * 0.1, barH);
-  ctx.restore();
-  drawRoundRect(ctx, barX, barY, barW, barH, 17);
-  ctx.strokeStyle = 'rgba(15,23,42,0.12)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Swatch legend
-  const swData = [
-    ['60% 主色', palette.mainHex, palette.mainLabel],
-    ['30% 補助', palette.subHex, palette.subLabel],
-    ['10% 差し', palette.accHex, palette.accLabel],
-  ];
-  const swW = barW / 3;
-  swData.forEach(([role, hex, label], i) => {
-    const sx = barX + i * swW;
-    ctx.fillStyle = hex;
-    drawRoundRect(ctx, sx, barY + 52, 22, 22, 6);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(15,23,42,0.18)';
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.font = `700 18px ${fontSans}`;
-    ctx.fillText(role, sx + 30, barY + 69);
-    ctx.fillStyle = '#64748b';
-    ctx.font = `500 16px ${fontSans}`;
-    ctx.fillText(`${label}  ${hex.toUpperCase()}`, sx + 30, barY + 91);
-  });
-
-  y += palH + 24;
-
-  // Japanese Recipe Card
-  ctx.fillStyle = '#ffffff';
-  drawRoundRect(ctx, PAD, y, INNER, recipeH, 20);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = '#3730a3';
-  ctx.font = `700 22px ${fontSans}`;
-  ctx.fillText('日本語レシピ要約', PAD + 26, y + 40);
-  ctx.fillStyle = '#334155';
-  ctx.font = `500 22px ${fontSans}`;
-  recipeLines.forEach((line, i) => {
-    ctx.fillText(line, PAD + 26, y + 76 + i * 32);
-  });
-
-  y += recipeH + 24;
-
-  // Spec Grid Card
-  ctx.fillStyle = '#ffffff';
-  drawRoundRect(ctx, PAD, y, INNER, gridH, 20);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = '#0f172a';
-  ctx.font = `700 22px ${fontSans}`;
-  ctx.fillText('主要スペック', PAD + 26, y + 40);
-
-  const cellW = (INNER - 72) / 2;
-  specs.forEach(([k, v], i) => {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const cx = PAD + 26 + col * (cellW + 20);
-    const cy = y + 58 + row * 82;
-    ctx.fillStyle = '#f8fafc';
-    drawRoundRect(ctx, cx, cy, cellW, 68, 12);
-    ctx.fill();
-    ctx.fillStyle = '#64748b';
-    ctx.font = `700 16px ${fontSans}`;
-    ctx.fillText(k, cx + 16, cy + 25);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = `600 18px ${fontSans}`;
-    const vLine = wrapTextLines(ctx, v, cellW - 32, true)[0] || '—';
-    ctx.fillText(vLine, cx + 16, cy + 52);
-  });
-
-  y += gridH + (weightH ? 20 : 24);
-
-  // Active weights bar (optional)
-  if (weightH) {
-    ctx.fillStyle = '#fffbeb';
-    drawRoundRect(ctx, PAD, y, INNER, weightH, 16);
-    ctx.fill();
-    ctx.strokeStyle = '#fde68a';
-    ctx.stroke();
-    ctx.fillStyle = '#92400e';
-    ctx.font = `700 18px ${fontSans}`;
-    const wLine = wrapTextLines(ctx, `強調タグ: ${weightItems.join(' / ')}`, INNER - 48, true)[0] || '';
-    ctx.fillText(wLine, PAD + 24, y + 44);
-    y += weightH + 24;
-  }
-
-  // English Prompt Box (Dark)
-  ctx.fillStyle = '#0f172a';
-  drawRoundRect(ctx, PAD, y, INNER, promptH, 20);
-  ctx.fill();
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = `700 18px ${fontSans}`;
-  ctx.fillText('ENGLISH PROMPT', PAD + 26, y + 38);
-  ctx.fillStyle = '#f1f5f9';
-  ctx.font = `500 18px ${fontMono}`;
-  promptLines.forEach((line, i) => {
-    ctx.fillText(line, PAD + 26, y + 72 + i * 26);
-  });
-
-  y += promptH;
-
-  // Footer
-  ctx.fillStyle = '#64748b';
-  ctx.font = `500 18px ${fontSans}`;
-  ctx.textAlign = 'center';
-  ctx.fillText(`AIキャラ制作プロンプトビルダー ${APP_VERSION}  •  ${dateStr}`, W / 2, y + 46);
-  ctx.textAlign = 'left';
-
-  return canvas;
+  return resolveColorBalancePalette(appState, { findLabel, dnaColorCompiled });
 }
 
 function openSpecCardModal() {
-  const canvas = generateSpecCardCanvas();
+  const nameInput = document.getElementById('input-record-name');
+  const title = (nameInput && nameInput.value.trim())
+    || (typeof buildAutoRecordTitle === 'function' ? buildAutoRecordTitle() : '')
+    || 'オリジナルキャラクター';
+  const recipe = typeof buildJapaneseRecipe === 'function' ? buildJapaneseRecipe() : '';
+  const promptText = (document.getElementById('output-prompt')?.value || '').trim() || '(プロンプト未生成)';
+  const palette = getSpecCardPalette();
+  const atmosphereLabel = (appState.atmosphereFilter && typeof ATMOSPHERE_FILTERS !== 'undefined' && ATMOSPHERE_FILTERS[appState.atmosphereFilter])
+    ? ATMOSPHERE_FILTERS[appState.atmosphereFilter].label.replace(/^[^\wぁ-んァ-ヶ一-龥]+\s*/, '')
+    : '—';
+
+  const canvas = generateSpecCardCanvas({
+    appState,
+    title,
+    recipe,
+    promptText,
+    palette,
+    atmosphereLabel,
+    findLabel,
+    appVersion: APP_VERSION
+  });
   const img = document.getElementById('spec-card-preview-img');
   _lastSpecCardDataUrl = canvas.toDataURL('image/png');
   const now = new Date();
@@ -5461,301 +4786,16 @@ if (btnTurnOffWhiteBgAtmo) {
 
 
 // =====================================================================
-// ver2.51: Style DNA JSON Lock Module
+// ver2.51: Style DNA JSON Lock Module (core logic extracted to modules/styleDna.js)
 // =====================================================================
-const STYLE_DNA_LIBRARY_KEY = 'ai_char_style_dna_library_v1';
-const STYLE_DNA_SAMPLE_JSON = {
-  overall: {
-    category: 'illustration',
-    rendering_technique: 'semi-painterly digital cel-shading with smooth gradient blending',
-    motion_or_perspective: 'low-angle upward tilt with dynamic foreshortening'
-  },
-  color_palette: {
-    polarity: 'high contrast',
-    temperature: 'cool',
-    roles: {
-      primary: 'off-white, pale lavender-grey, and dark charcoal-slate',
-      background: 'deep indigo, navy blue, and violet-blue gradients',
-      accent: 'metallic warm gold and subtle magenta-violet glow'
-    },
-    hex_values: ['#181B38', '#36447D', '#6B78B8', '#E8E7F2', '#2D293A', '#D4B36A', '#A46CE6'],
-    saturation: 'balanced',
-    hue_range: '220-280 degrees (blue to violet) with 38-45 degrees (gold) accents',
-    forbidden_colors: ['neon green', 'bright orange', 'warm yellow-green']
-  },
-  lighting_and_atmosphere: {
-    main_light_direction: 'strong upper-left backlighting with soft frontal bounce fill',
-    shadows: 'medium-high density, crisp edges blended with soft cool-tinted falloff',
-    highlights_and_bloom: 'intense luminous rim lighting, localized specular glints, soft halation',
-    texture_and_grain: 'clean smooth digital finish with subtle atmospheric haze and floating particles'
-  },
-  composition_and_camera: {
-    aspect_ratio: '2:3',
-    layout_logic: 'centered vertical focus with diagonal sweeping motion',
-    viewing_distance: 'medium',
-    depth_of_field_and_focus: 'sharp foreground focus, moderately softened distant background',
-    negative_space_ratio: 'low-to-moderate (~35% outer atmospheric framing)'
-  },
-  materials_and_geometry: {
-    surface: 'semi-glossy rigid plates, matte soft fabrics, luminous glowing edges',
-    shape_and_edges: 'sharp angular paneling contrasted against flowing tapered ribbons',
-    proportion_and_scale: 'elongated vertical perspective with fine high-density detailing',
-    stroke_and_line_style: 'thin, crisp, tapered colored outlines matching adjacent local hues',
-    patterns: 'segmented geometric paneling and scattered micro-speckles'
-  },
-  typography: {
-    primary_font_style: null,
-    secondary_and_hierarchy: null,
-    pairing_and_scale: null,
-    text_treatment: null
-  },
-  key_takeaways: {
-    must_preserve: [
-      'cool-toned indigo and off-white palette accented with warm metallic gold',
-      'strong rim backlighting with soft atmospheric bloom and lens flare glints',
-      'thin, clean colored line art paired with smooth blended cel-shading',
-      'sharp angular surface detailing contrasted with flowing light strokes',
-      'high contrast value separation between bright highlights and deep cool shadows'
-    ],
-    avoid: [
-      'flat unshaded coloring',
-      'thick uniform black outlines',
-      'muddy warm brown or overly desaturated color grading',
-      'heavy traditional paper grain or rough sketchy brushwork'
-    ],
-    style_prompt_seed: 'clean digital illustration style, thin colored line art, semi-painterly cel-shading, cool indigo and off-white palette with metallic gold accents, strong rim backlighting, luminous bloom, soft atmospheric haze, crisp specular highlights, smooth gradient shadows, high contrast.'
-  }
-};
-
-function defaultStyleDnaLocks() {
-  return { style: true, color: true, lighting: true, composition: false, avoid: true };
-}
-
-function normalizeStyleDna(dna) {
-  if (!dna || typeof dna !== 'object') {
-    return { enabled: false, name: '', rawJson: '', parsed: null, density: 'standard', locks: defaultStyleDnaLocks() };
-  }
-  const locks = (dna.locks && typeof dna.locks === 'object') ? dna.locks : {};
-  return {
-    enabled: Boolean(dna.enabled && dna.parsed && typeof dna.parsed === 'object'),
-    name: typeof dna.name === 'string' ? dna.name : '',
-    rawJson: typeof dna.rawJson === 'string' ? dna.rawJson : '',
-    parsed: (dna.parsed && typeof dna.parsed === 'object' && !Array.isArray(dna.parsed)) ? dna.parsed : null,
-    density: dna.density === 'detailed' ? 'detailed' : 'standard',
-    locks: {
-      style: locks.style !== false,
-      color: locks.color !== false,
-      lighting: locks.lighting !== false,
-      composition: Boolean(locks.composition),
-      avoid: locks.avoid !== false
-    }
-  };
-}
-
 function isDnaLocked(axis) {
-  const dna = appState.styleDna;
-  return Boolean(dna && dna.enabled && dna.parsed && dna.locks && dna.locks[axis]);
-}
-
-function getActiveDnaAxesLabels(dna) {
-  const map = [
-    ['style', '画風・塗り'],
-    ['color', '配色・HEX'],
-    ['lighting', '光・空気感'],
-    ['composition', '構図・比率'],
-    ['avoid', 'NG事項']
-  ];
-  return map.filter(([k]) => dna && dna.locks && dna.locks[k]).map(([, label]) => label);
-}
-
-function stripJsonCodeFence(rawText) {
-  let s = String(rawText || '').trim();
-  const m = s.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  if (m) s = m[1].trim();
-  return s;
-}
-
-function parseStyleDnaJson(rawText) {
-  const cleaned = stripJsonCodeFence(rawText);
-  if (!cleaned) {
-    return { ok: false, error: 'JSONテキストを入力してください。' };
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch (err) {
-    return { ok: false, error: `JSONの形式エラーです: ${err.message}` };
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: 'オブジェクト形式のJSON（{ ... }）を入力してください。' };
-  }
-  const recognizedKeys = [
-    'overall', 'color_palette', 'lighting_and_atmosphere',
-    'composition_and_camera', 'materials_and_geometry', 'key_takeaways', 'style_prompt_seed'
-  ];
-  if (!recognizedKeys.some(k => Object.prototype.hasOwnProperty.call(parsed, k))) {
-    return { ok: false, error: 'スタイル特徴JSONの形式が見つかりません（overall / color_palette / key_takeaways 等のキーが必要です）。' };
-  }
-  return { ok: true, parsed, cleaned };
-}
-
-function mapRawAspectRatioToId(arStr) {
-  const s = String(arStr || '').trim();
-  const map = {
-    '9:16': 'ar_portrait',
-    '1:1': 'ar_square',
-    '16:9': 'ar_landscape',
-    '4:5': 'ar_4_5',
-    '2:3': 'ar_2_3',
-    '3:4': 'ar_3_4',
-    '21:9': 'ar_21_9'
-  };
-  return map[s] || '';
-}
-
-function extractDnaHexTriplet(parsed) {
-  const rawList = (parsed && parsed.color_palette && Array.isArray(parsed.color_palette.hex_values))
-    ? parsed.color_palette.hex_values
-    : [];
-  const hexes = [];
-  rawList.forEach(h => {
-    const val = String(h || '').trim().toUpperCase();
-    if (/^#[0-9A-F]{6}$/.test(val) && !hexes.includes(val)) hexes.push(val);
-  });
-  if (hexes.length === 0) return null;
-  if (hexes.length === 1) return { mainHex: hexes[0], subHex: '#64748B', accHex: '#D4B36A' };
-  if (hexes.length === 2) return { mainHex: hexes[0], subHex: hexes[1], accHex: '#D4B36A' };
-
-  const mainHex = hexes[0];
-  const mHsl = hexToHsl(mainHex);
-  const rest = hexes.slice(1);
-  // Sub = largest lightness contrast against main
-  let subHex = rest[0];
-  let bestLumDiff = -1;
-  rest.forEach(h => {
-    const diff = Math.abs(hexToHsl(h).l - mHsl.l);
-    if (diff > bestLumDiff) {
-      bestLumDiff = diff;
-      subHex = h;
-    }
-  });
-  // Accent = largest hue difference against main among remaining
-  const rem = rest.filter(h => h !== subHex);
-  let accHex = rem[0] || rest[1] || hexes[2];
-  let bestHueScore = -1;
-  rem.forEach(h => {
-    const hsl = hexToHsl(h);
-    const hDiff = Math.min(Math.abs(hsl.h - mHsl.h), 360 - Math.abs(hsl.h - mHsl.h));
-    const score = hDiff * (0.4 + hsl.s);
-    if (score > bestHueScore) {
-      bestHueScore = score;
-      accHex = h;
-    }
-  });
-  return { mainHex, subHex, accHex };
-}
-
-function dedupePhrases(arr) {
-  const seen = new Set();
-  const out = [];
-  arr.forEach(item => {
-    const s = String(item || '').trim().replace(/[.,;]+$/, '');
-    if (!s) return;
-    const key = s.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(s);
-    }
-  });
-  return out;
+  return isDnaAxisLocked(appState.styleDna, axis);
 }
 
 function compileStyleDna(dna, dialect) {
-  if (!dna || !dna.enabled || !dna.parsed || typeof dna.parsed !== 'object') return null;
-  const p = dna.parsed;
-  const detailed = dna.density === 'detailed';
-  const ov = p.overall || {};
-  const cp = p.color_palette || {};
-  const roles = cp.roles || {};
-  const lt = p.lighting_and_atmosphere || {};
-  const cc = p.composition_and_camera || {};
-  const mg = p.materials_and_geometry || {};
-  const kt = p.key_takeaways || {};
-
-  // Style
-  const stylePieces = [];
-  const seed = kt.style_prompt_seed || p.style_prompt_seed || '';
-  if (seed) {
-    stylePieces.push(seed);
-  } else {
-    stylePieces.push(ov.category, ov.rendering_technique, mg.stroke_and_line_style);
-  }
-  if (detailed) {
-    stylePieces.push(
-      ov.category, ov.rendering_technique,
-      mg.stroke_and_line_style, mg.surface, mg.shape_and_edges, mg.proportion_and_scale, mg.patterns
-    );
-    if (Array.isArray(kt.must_preserve)) stylePieces.push(...kt.must_preserve);
-  }
-  const styleText = dedupePhrases(stylePieces).join(', ');
-
-  // Color
-  const colorPieces = [];
-  if (cp.polarity) colorPieces.push(cp.polarity);
-  if (cp.temperature) colorPieces.push(`${cp.temperature} color palette`);
-  if (roles.primary) colorPieces.push(`primary colors: ${roles.primary}`);
-  if (roles.accent) colorPieces.push(`accent colors: ${roles.accent}`);
-  if (!appState.whiteBg && roles.background) colorPieces.push(`background palette: ${roles.background}`);
-  if (detailed) {
-    if (cp.saturation) colorPieces.push(`${cp.saturation} saturation`);
-    if (cp.hue_range) colorPieces.push(`hue range ${cp.hue_range}`);
-    if (Array.isArray(cp.hex_values) && cp.hex_values.length) {
-      colorPieces.push(`palette hex: ${cp.hex_values.slice(0, 7).join(', ')}`);
-    }
-  }
-  const colorText = dedupePhrases(colorPieces).join(', ');
-
-  // Lighting
-  const lightPieces = [lt.main_light_direction, lt.highlights_and_bloom];
-  if (detailed) lightPieces.push(lt.shadows, lt.texture_and_grain);
-  const lightingText = dedupePhrases(lightPieces).join(', ');
-
-  // Composition
-  const compPieces = [ov.motion_or_perspective, cc.layout_logic];
-  if (cc.viewing_distance) compPieces.push(`${cc.viewing_distance} shot distance`);
-  if (detailed) compPieces.push(cc.depth_of_field_and_focus, cc.negative_space_ratio);
-  const compText = dedupePhrases(compPieces).join(', ');
-
-  // Avoid tokens
-  const avoidTokens = dedupePhrases([
-    ...(Array.isArray(kt.avoid) ? kt.avoid : []),
-    ...(Array.isArray(cp.forbidden_colors) ? cp.forbidden_colors : [])
-  ]);
-
-  const aspectRatioRaw = String(cc.aspect_ratio || '').trim();
-  const hexTriplet = extractDnaHexTriplet(p);
-
-  return {
-    styleText,
-    colorText,
-    lightingText,
-    compText,
-    aspectRatioRaw,
-    avoidTokens,
-    hexTriplet
-  };
+  return compileStyleDnaCore(dna, dialect, { whiteBg: Boolean(appState.whiteBg) });
 }
 
-function autoNameFromDna(parsed) {
-  const cp = (parsed && parsed.color_palette) || {};
-  const temp = cp.temperature ? String(cp.temperature).trim() : '';
-  const ov = (parsed && parsed.overall) || {};
-  const tech = ov.rendering_technique ? String(ov.rendering_technique).split(' ')[0] : '';
-  if (temp && tech) return `${temp} / ${tech}`;
-  if (temp) return `${temp}スタイル`;
-  if (ov.category) return String(ov.category);
-  return 'カスタムスタイルDNA';
-}
 
 function loadStyleDnaLibrary() {
   try {
@@ -6082,46 +5122,26 @@ if (btnDnaSaveLib) {
 }
 
 // =====================================================================
-// ver2.52: Negative Preset Packs Module
+// ver2.52: Negative Preset Packs Module (logic extracted to modules/negativePacks.js)
 // =====================================================================
-function parseNegativeTokens(text) {
-  if (!text || typeof text !== 'string') return [];
-  const seen = new Set();
-  const out = [];
-  text.split(/[,、\n]+/).forEach(raw => {
-    const t = raw.trim();
-    if (!t) return;
-    const key = t.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(t);
-  });
-  return out;
-}
-
 function getActiveNegativePackIds(text = appState.negativeText) {
-  const tokenSet = new Set(parseNegativeTokens(text).map(t => t.toLowerCase()));
-  if (!tokenSet.size || !Array.isArray(NEGATIVE_PACKS)) return [];
-  return NEGATIVE_PACKS
-    .filter(pack => Array.isArray(pack.tokens) && pack.tokens.length > 0 && pack.tokens.every(t => tokenSet.has(t.toLowerCase())))
-    .map(pack => pack.id);
+  return getActiveNegativePackIdsCore(text);
 }
 
 function toggleNegativePack(packId) {
-  const pack = (NEGATIVE_PACKS || []).find(p => p.id === packId);
-  if (!pack) return;
-  const curTokens = parseNegativeTokens(appState.negativeText);
-  const curLowerSet = new Set(curTokens.map(t => t.toLowerCase()));
-  const activeIds = getActiveNegativePackIds(appState.negativeText);
-  const isActive = activeIds.includes(packId);
+  const result = computeNegativePackToggle(
+    appState.negativeText,
+    packId,
+    config.defaultNegative || DEFAULT_CONFIG.defaultNegative
+  );
+  if (!result.changed || !result.pack) return;
+  const pack = result.pack;
+  appState.negativeText = result.nextText;
 
   const negTa = document.getElementById('output-negative');
   const negChk = document.getElementById('chk-include-negative');
 
-  if (!isActive) {
-    const missing = pack.tokens.filter(t => !curLowerSet.has(t.toLowerCase()));
-    const nextTokens = [...missing, ...curTokens];
-    appState.negativeText = nextTokens.join(', ');
+  if (result.isNowActive) {
     const autoEnabled = !appState.includeNegative;
     appState.includeNegative = true;
     if (negTa) negTa.value = appState.negativeText;
@@ -6136,22 +5156,6 @@ function toggleNegativePack(packId) {
       setGuideMood('wink', `「${pack.label}」を除外に追加したよ！`);
     }
   } else {
-    const otherPackSet = new Set();
-    NEGATIVE_PACKS.forEach(p => {
-      if (p.id !== packId && activeIds.includes(p.id)) {
-        p.tokens.forEach(t => otherPackSet.add(t.toLowerCase()));
-      }
-    });
-    const defTokens = parseNegativeTokens(config.defaultNegative || DEFAULT_CONFIG.defaultNegative);
-    const defSet = new Set(defTokens.map(t => t.toLowerCase()));
-    const hasDefaultBase = curLowerSet.has('lowres') && curLowerSet.has('worst quality');
-    const removeSet = new Set(
-      pack.tokens
-        .map(t => t.toLowerCase())
-        .filter(tl => !otherPackSet.has(tl) && !(hasDefaultBase && defSet.has(tl)))
-    );
-    const nextTokens = curTokens.filter(t => !removeSet.has(t.toLowerCase()));
-    appState.negativeText = nextTokens.join(', ');
     if (negTa) negTa.value = appState.negativeText;
     appState.manualEdited = false;
     renderPromptOutput();
