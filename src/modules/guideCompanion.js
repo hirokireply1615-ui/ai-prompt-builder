@@ -194,7 +194,7 @@ export const FEATURE_TOGGLE_GUIDES = {
     on: {
       mood: 'wink',
       label: '基本品質',
-      text: '基本品質タグON：線・塗り・構図の安定を助ける最小限の品質語を先頭に添えます。'
+      text: '基本品質タグON（SDXL / NovelAI時のみ反映）：線・塗り・構図の安定を助ける最小限の品質語を先頭に添えます。'
     },
     off: {
       mood: 'neutral',

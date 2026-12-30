@@ -166,7 +166,9 @@ export const STANDARD_STYLE_MAP = {
   st16: { linework: 'lw3', shadingBoundary: 'sb4', proportion: 'pr2', finishing: [] },
   st17: { linework: 'lw3', shadingBoundary: 'sb4', proportion: 'pr4', finishing: [] },
   st18: { linework: 'lw2', shadingBoundary: 'sb2', proportion: 'pr1', finishing: ['fn1'] },
-  st19: { linework: 'lw4', shadingBoundary: 'sb2', proportion: 'pr2', finishing: [] }
+  st19: { linework: 'lw4', shadingBoundary: 'sb2', proportion: 'pr2', finishing: [] },
+  st20: { linework: '', shadingBoundary: 'sb1', proportion: 'pr6', finishing: [] },
+  st21: { linework: '', shadingBoundary: 'sb1', proportion: 'pr1', finishing: [] }
 };
 
 export const STANDARD_BG_GENRE_MAP = {

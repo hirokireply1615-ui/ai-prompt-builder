@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.57';
+export const APP_VERSION = 'ver2.58';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -194,7 +194,7 @@ export const DEFAULT_CONFIG = {
         { id: 'top_space', label: '上部に広い余白（空）', tag: 'subject positioned in the lower quarter; the upper two-thirds of the frame is completely empty flat sky or open wall', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="3.5" y="5" width="13" height="5.5" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="10" cy="12.2" r="1.6" fill="currentColor" stroke="none"/><path d="M7.5 16.5c0-1.4 1.1-2.2 2.5-2.2s2.5.8 2.5 2.2"/>'), desc: '下側にキャラを置き上を広く空け、空の広がりやタイトル枠を作ります。' },
         { id: 'wide_env', label: '広大な風景＋小キャラ', tag: 'wide landscape shot, character shown small against a vast environment', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><path d="M2.5 13l4-4 3 2.5 3.5-3.5 4.5 5" opacity="0.45"/><circle cx="10" cy="13.5" r="1" fill="currentColor" stroke="none"/><path d="M10 14.5v2"/>'), desc: '景色を主役にしキャラを小さく置いて、世界観や孤独感を引き立てます。' },
         { id: 'bottom_space', label: '下部に広い余白', tag: 'subject positioned in the upper area with clean open negative space below', desc: '上側にキャラを配置し下をスッキリ空け、字幕やUI枠に活かせます。' },
-        { id: 'golden_offcenter', label: '黄金比オフセンター', tag: 'rule of thirds off-center framing with generous breathing space', desc: '中央から少しずらす三分割配置で、プロっぽい抜け感を出します。' },
+        { id: 'golden_offcenter', label: '黄金比オフセンター', tag: 'off-center asymmetric subject placement with generous calm breathing space', desc: '中央から少しずらす三分割配置で、プロっぽい抜け感を出します。' },
         { id: 'headroom_sky', label: '頭上たっぷり空抜け', tag: 'low subject placement with expansive calm sky headroom', desc: '頭上に広い空を取って開放感や静かな余韻を強調する構図です。' },
         { id: 'symmetric_margin', label: '左右対称・静かな余白', tag: 'centered symmetrical composition with balanced calm negative space', desc: '左右均等の余白で中央のキャラを際立たせ、端正で静かな印象にします。' }
       ]
@@ -1123,24 +1123,10 @@ export const DEFAULT_CONFIG = {
   presets: [
     {
       step: 1,
-  step1OutfitMode: 'fixed',
-  extendedMode: false,
-  modelDialect: 'gemini_flux',
-  deliverable: '',
-  linework: 'lw4',
-  finishing: [],
-  lens: '',
-  texture: [],
-  hexMainEnabled: false,
-  hexMainColor: '#1B365D',
-  hexMainTarget: '',
-  hexAccentEnabled: false,
-  hexAccentColor: '#E08A2B',
-  hexAccentTarget: '',
       title: 'ステップ①：基本の正面立ち絵（ファンタジー少女）',
       desc: '白背景・正面・全身でキャラを固定する基本パターン',
       state: {
-        style: 'st2', sheetMode: 'sm1', composition: [], gender: 'gd1',
+        style: 'st2', linework: 'lw4', step1OutfitMode: 'fixed', sheetMode: 'sm1', composition: [], gender: 'gd1',
         hairColor: 'hc1', hairLength: 'hl14', hairBangs: 'hb1', hairArrange: [], hairTexture: ['ht1'], hairAnime: ['hn5'], eyes: [], eyeColor: ['ec1'],
         charExtra: 'hair ornament', expression: 'ex1', pose: [], outfit: 'of2',
         actionExtra: '', whiteBg: true, background: '', lighting: [], effect: []
@@ -1148,25 +1134,10 @@ export const DEFAULT_CONFIG = {
     },
     {
       step: 1,
-  focusMode: true,
-  modelDialect: 'gemini_flux',
-  deliverable: '',
-  linework: '',
-  shadingBoundary: '',
-  proportion: '',
-  finishing: [],
-  lens: '',
-  texture: [],
-  hexMainEnabled: false,
-  hexMainColor: '#1B365D',
-  hexMainTarget: '',
-  hexAccentEnabled: false,
-  hexAccentColor: '#E08A2B',
-  hexAccentTarget: '',
       title: 'ステップ①：三面図設定画（SF青年）',
       desc: '正面・横・背面の3アングルを1枚に出力する設定画',
       state: {
-        style: 'st1', sheetMode: 'sm2', composition: [], gender: 'gd2',
+        style: 'st1', focusMode: true, sheetMode: 'sm2', composition: [], gender: 'gd2',
         hairColor: 'hc3', hairLength: 'hl2', hairBangs: 'hb2', hairArrange: [], hairTexture: ['ht7'], hairAnime: [], eyes: ['ey1'], eyeColor: ['ec2'],
         charExtra: 'headset', expression: 'ex1', pose: [], outfit: '',
         actionExtra: 'wearing sleek white and black sci-fi jacket, dark cargo pants, glowing cyan accents, futuristic sneakers',
@@ -1175,20 +1146,6 @@ export const DEFAULT_CONFIG = {
     },
     {
       step: 1,
-  modelDialect: 'gemini_flux',
-  deliverable: '',
-  linework: '',
-  shadingBoundary: '',
-  proportion: '',
-  finishing: [],
-  lens: '',
-  texture: [],
-  hexMainEnabled: false,
-  hexMainColor: '#1B365D',
-  hexMainTarget: '',
-  hexAccentEnabled: false,
-  hexAccentColor: '#E08A2B',
-  hexAccentTarget: '',
       title: 'ステップ①：立ち絵＋表情差分3種（和風剣士）',
       desc: '左に全身、右に笑顔・真剣・驚きの表情差分を配置',
       state: {
@@ -1317,10 +1274,10 @@ export const DEFAULT_CONFIG = {
         deliverable: 'dv3', style: 'st2', linework: '', finishing: [],
         sheetMode: '', composition: ['cp1'], lens: 'ln2', negativeSpace: 'left_space',
         gender: 'gd1', hairColor: 'hc2', hairLength: 'hl14', hairBangs: 'hb3', hairArrange: [], hairTexture: ['ht2', 'ht11'], hairAnime: [], eyes: ['ey2'], eyeColor: ['ec4'],
-        eyelashShape: 'els3', eyelashColor: 'elc4', charExtra: 'elven princess, pointed ears',
+        eyelashColor: 'elc4', charExtra: 'elven princess, pointed ears',
         expression: 'ex9', pose: ['ps15'], outfit: 'of2', candidGaze: true,
         actionExtra: 'plucking harp strings gently, calm subdued outfit',
-        whiteBg: false, background: '', lighting: ['lt10', 'lt11'], effect: ['ef7', 'ef8'],
+        whiteBg: false, background: '', lighting: ['lt10', 'lt11'], effect: ['ef7'],
         subtractionMode: true, texture: [],
         bgExtra: 'misty tranquil lake surface filling the left half of frame, pale blue-green tone'
       }

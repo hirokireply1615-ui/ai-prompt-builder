@@ -12,6 +12,29 @@ import { findLabelFromConfig } from './promptBuilder.js';
 export const RECORDS_BACKUP_KEY = `${RECORDS_STORAGE_KEY}_backup_prev`;
 export const RECORDS_VER_KEY = `${RECORDS_STORAGE_KEY}_version`;
 
+export const CHAR_STATE_KEYS = [
+  'gender', 'hairColor', 'hairColorPattern', 'hairSheen', 'hairSide',
+  'hairLength', 'hairBangs', 'hairArrange', 'hairTexture', 'hairAnime',
+  'eyes', 'eyePupil', 'eyeColor', 'eyelashShape', 'eyelashColor',
+  'eyebrowShape', 'mouthMakeup', 'ageGroup', 'bodyType', 'skinTone',
+  'skinTexture', 'skinBlush', 'bodyParts', 'bodySide', 'facialHair',
+  'charTraits', 'charExtra'
+];
+
+export const ACTION_STATE_KEYS = [
+  'expression', 'mangaMarks', 'pose', 'outfit', 'outfitColor',
+  'outfitColorPattern', 'outfitParts', 'outfitBottom', 'outfitGear',
+  'outfitMaterial', 'gaze', 'motionCue', 'heldItem', 'colorPalette',
+  'candidGaze', 'actionExtra'
+];
+
+export const BG_STATE_KEYS = [
+  'whiteBg', 'background', 'lighting', 'effect', 'foreground',
+  'texture', 'subtractionMode', 'bgExtra', 'hexMainEnabled',
+  'hexMainColor', 'hexMainTarget', 'hexAccentEnabled', 'hexAccentColor',
+  'hexAccentTarget', 'atmosphereFilter'
+];
+
 export const LEGACY_HAIR_MAP = {
   hs1: { hairLength: 'hl14', hairTexture: ['ht1'] },
   hs2: { hairLength: 'hl13', hairTexture: ['ht2'] },
@@ -195,6 +218,35 @@ export function mergeWithDefaultConfig(saved) {
   return merged;
 }
 
+const ALLOWED_SVG_TAGS = new Set([
+  'svg', 'path', 'circle', 'ellipse', 'line', 'polygon', 'polyline', 'rect', 'g'
+]);
+
+export function sanitizeSvgMarkup(svgStr) {
+  if (typeof svgStr !== 'string') return undefined;
+  const trimmed = svgStr.trim();
+  if (!trimmed.toLowerCase().startsWith('<svg') || !trimmed.toLowerCase().endsWith('</svg>')) {
+    return undefined;
+  }
+  if (/<!--|<!\[CDATA\[|<!doctype|<\?/i.test(trimmed)) return undefined;
+  const tagRe = /<\/?([a-zA-Z0-9:-]+)\b([^>]*)>/g;
+  let match;
+  let tagCount = 0;
+  while ((match = tagRe.exec(trimmed)) !== null) {
+    tagCount++;
+    const tagName = match[1].toLowerCase();
+    if (!ALLOWED_SVG_TAGS.has(tagName)) {
+      return undefined;
+    }
+    const attrs = match[2] || '';
+    if (/\bon\w+\s*=|javascript:|data:|vbscript:|\b(?:xlink:)?href\s*=|\bstyle\s*=/i.test(attrs)) {
+      return undefined;
+    }
+  }
+  if (tagCount === 0) return undefined;
+  return trimmed;
+}
+
 export function sanitizeImportedConfig(parsed) {
   if (!parsed || typeof parsed !== 'object' || !parsed.categories) return parsed;
   const safeColorRe = /^(#[0-9a-fA-F]{3,8}|linear-gradient\([^;{}<>]+\)|rgba?\([^;{}<>]+\))$/;
@@ -209,13 +261,73 @@ export function sanitizeImportedConfig(parsed) {
         item.swatches = item.swatches.filter(c => typeof c === 'string' && safeColorRe.test(c.trim()));
       }
       if (typeof item.svg === 'string') {
-        if (/<script|on\w+\s*=|javascript:/i.test(item.svg)) {
+        const cleanSvg = sanitizeSvgMarkup(item.svg);
+        if (cleanSvg === undefined) {
           delete item.svg;
+        } else {
+          item.svg = cleanSvg;
         }
       }
     });
   });
   return parsed;
+}
+
+export function extractRecordsArrayFromImport(parsed) {
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === 'object' && Array.isArray(parsed.records)) return parsed.records;
+  return null;
+}
+
+export function resetStateKeys(state, keys, defaultNegative = DEFAULT_CONFIG.defaultNegative) {
+  const blank = createBlankAppState(defaultNegative);
+  const keySet = new Set(Array.isArray(keys) ? keys : []);
+  keySet.forEach(k => {
+    if (Object.prototype.hasOwnProperty.call(blank, k)) {
+      const defVal = blank[k];
+      state[k] = Array.isArray(defVal)
+        ? [...defVal]
+        : (defVal && typeof defVal === 'object' ? JSON.parse(JSON.stringify(defVal)) : defVal);
+    }
+  });
+  if (state.tagWeights && typeof state.tagWeights === 'object') {
+    Object.keys(state.tagWeights).forEach(wKey => {
+      const prefix = wKey.split(':')[0];
+      if (keySet.has(prefix)) delete state.tagWeights[wKey];
+    });
+  }
+  if (state.provisionalKeys && typeof state.provisionalKeys === 'object') {
+    keySet.forEach(k => { delete state.provisionalKeys[k]; });
+  }
+  if (state.provisionalPrev && typeof state.provisionalPrev === 'object') {
+    keySet.forEach(k => { delete state.provisionalPrev[k]; });
+  }
+  return state;
+}
+
+export function buildPresetAppState(prevState, preset, defaultNegative = DEFAULT_CONFIG.defaultNegative) {
+  const base = createBlankAppState(defaultNegative);
+  const prev = (prevState && typeof prevState === 'object') ? prevState : {};
+  const next = {
+    ...base,
+    modelDialect: prev.modelDialect || base.modelDialect,
+    focusMode: prev.focusMode !== undefined ? prev.focusMode : true,
+    includeNegative: Boolean(prev.includeNegative),
+    negativeText: typeof prev.negativeText === 'string' ? prev.negativeText : base.negativeText,
+    emitAspectRatio: prev.emitAspectRatio !== false,
+    autoEnrich: prev.autoEnrich !== false,
+    gachaLocks: (prev.gachaLocks && typeof prev.gachaLocks === 'object')
+      ? JSON.parse(JSON.stringify(prev.gachaLocks))
+      : base.gachaLocks,
+    step: (preset && preset.step) || 1,
+    extendedMode: false,
+    baseQuality: true,
+    manualEdited: false,
+    ...(preset && preset.state ? JSON.parse(JSON.stringify(preset.state)) : {})
+  };
+  const migrated = migrateLegacyHairState(next);
+  migrated.styleDna = normalizeStyleDna(migrated.styleDna);
+  return migrated;
 }
 
 export function migrateLegacyHairState(st) {
@@ -290,13 +402,13 @@ export function loadConfigFromStorage(storage = globalThis.localStorage) {
   try {
     const saved = storage.getItem(STORAGE_KEY);
     if (saved) {
-      const parsed = JSON.parse(saved);
+      const parsed = sanitizeImportedConfig(JSON.parse(saved));
       if (parsed && parsed.categories && parsed.presets) {
         if (parsed.version !== APP_VERSION) {
           try {
             storage.setItem(`${STORAGE_KEY}_backup_prev`, saved);
           } catch (e) {}
-          const upgraded = mergeWithDefaultConfig(parsed);
+          const upgraded = sanitizeImportedConfig(mergeWithDefaultConfig(parsed));
           try {
             storage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
           } catch (e) {}

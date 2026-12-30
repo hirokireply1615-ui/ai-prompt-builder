@@ -4,10 +4,18 @@ import fs from 'node:fs';
 import { APP_VERSION, NEGATIVE_PACKS, DEFAULT_CONFIG } from '../src/data/defaultConfig.js';
 import { getActiveNegativePackIds } from '../src/modules/negativePacks.js';
 import { COLOR_HEX_MAP } from '../src/modules/colorHarmony.js';
+import { STANDARD_STYLE_MAP, getActiveConflictsForState } from '../src/modules/compatibility.js';
 import { INTERMEDIATE_CATEGORY_META, GUIDE_MOOD_LABELS } from '../src/modules/guideCompanion.js';
 import { HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, HANDS_FREE_PROPS } from '../src/modules/gacha.js';
+import { createBlankAppState, sanitizeSvgMarkup } from '../src/modules/storage.js';
+import { LUCIDE_ICON_PATHS } from '../src/ui/icons.js';
 
-const LINT_NG = /\b(masterpiece|best quality|highly detailed|epic|beautiful|without|no shadow|no text|no watermark|no clutter|8k|4k|transparent background|checkerboard)\b/i;
+const LINT_NG = /\b(masterpiece|best quality|highly detailed|epic|beautiful|without|no shadow|no text|no watermark|no clutter|8k|4k|transparent background|checkerboard|rule of thirds)\b/i;
+
+function readAllUiSources() {
+  const uiFiles = fs.readdirSync('src/ui').filter(f => f.endsWith('.js')).map(f => `src/ui/${f}`);
+  return ['src/app.js', ...uiFiles].map(path => ({ path, code: fs.readFileSync(path, 'utf8') }));
+}
 
 test('DEFAULT_CONFIG has valid version, 56 categories, 699 items, and zero duplicate IDs', () => {
   assert.match(APP_VERSION, /^ver\d+\.\d+$/);
@@ -17,6 +25,44 @@ test('DEFAULT_CONFIG has valid version, 56 categories, 699 items, and zero dupli
   assert.equal(allIds.length, 699);
   const dupIds = allIds.filter((id, idx) => allIds.indexOf(id) !== idx);
   assert.deepEqual(dupIds, []);
+});
+
+test('all 699 catalog items pass extended Lint NG and all 368 SVGs pass sanitizeSvgMarkup', () => {
+  let svgCount = 0;
+  for (const [catKey, cat] of Object.entries(DEFAULT_CONFIG.categories)) {
+    for (const item of cat.items || []) {
+      if (item.tag) {
+        assert.ok(!LINT_NG.test(item.tag), `lint NG in ${catKey}:${item.id}: ${item.tag}`);
+      }
+      if (item.svg) {
+        svgCount++;
+        const clean = sanitizeSvgMarkup(item.svg);
+        assert.ok(clean && clean.startsWith('<svg'), `SVG rejected by whitelist sanitizer on ${catKey}:${item.id}`);
+      }
+    }
+  }
+  assert.ok(svgCount >= 360, `expected >= 360 SVGs, got ${svgCount}`);
+});
+
+test('STANDARD_STYLE_MAP covers all 21 styles and COLOR_HEX_MAP covers all 11 palettes', () => {
+  for (const item of DEFAULT_CONFIG.categories.style.items) {
+    assert.ok(STANDARD_STYLE_MAP[item.id], `missing STANDARD_STYLE_MAP entry for ${item.id}`);
+  }
+  for (const item of DEFAULT_CONFIG.categories.colorPalette.items) {
+    assert.ok(Array.isArray(COLOR_HEX_MAP[item.id]) && COLOR_HEX_MAP[item.id].length === 3, `missing COLOR_HEX_MAP triplet for ${item.id}`);
+  }
+});
+
+test('all 16 presets have clean top-level schema and zero compatibility conflicts', () => {
+  const allowedKeys = new Set(['step', 'title', 'desc', 'state']);
+  assert.equal(DEFAULT_CONFIG.presets.length, 16);
+  DEFAULT_CONFIG.presets.forEach((p, idx) => {
+    const extraKeys = Object.keys(p).filter(k => !allowedKeys.has(k));
+    assert.deepEqual(extraKeys, [], `preset[${idx}] has misplaced top-level keys: ${extraKeys.join(', ')}`);
+    const st = { ...createBlankAppState(), step: p.step, ...(p.state || {}) };
+    const conflicts = getActiveConflictsForState(st);
+    assert.deepEqual(conflicts, [], `preset[${idx}] (${p.title}) has conflicts: ${JSON.stringify(conflicts)}`);
+  });
 });
 
 test('outfitColor (22), heldItem (34 categorized), and background (50 incl. everyday modern) are valid', () => {
@@ -87,7 +133,7 @@ test('NEGATIVE_PACKS has 8 unique, lint-clean packs with no false positives on d
   assert.deepEqual(getActiveNegativePackIds(DEFAULT_CONFIG.defaultNegative), []);
 });
 
-test('index.html has zero duplicate IDs, balanced structural tags, and satisfies all app.js getElementById refs', () => {
+test('index.html has zero duplicate IDs, balanced tags, dialog ARIA, and satisfies all src/app.js + src/ui/*.js getElementById refs', () => {
   const html = fs.readFileSync('index.html', 'utf8');
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
   const dupIds = ids.filter((id, idx) => ids.indexOf(id) !== idx);
@@ -104,24 +150,65 @@ test('index.html has zero duplicate IDs, balanced structural tags, and satisfies
     assert.equal(opens, closes, `unbalanced <${tag}> (${opens} vs ${closes})`);
   }
 
-  const appJs = fs.readFileSync('src/app.js', 'utf8');
-  const missing = [...new Set(
-    [...appJs.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]).filter(id => !idSet.has(id))
-  )];
-  assert.deepEqual(missing, [], `missing HTML IDs referenced in app.js: ${missing.join(', ')}`);
+  for (const { path, code } of readAllUiSources()) {
+    const missing = [...new Set(
+      [...code.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]).filter(id => !idSet.has(id))
+    )];
+    assert.deepEqual(missing, [], `missing HTML IDs referenced in ${path}: ${missing.join(', ')}`);
+  }
+
+  const modals = ['modal-presets', 'modal-dict', 'modal-records', 'modal-style-dna', 'modal-spec-card'];
+  for (const mId of modals) {
+    const re = new RegExp(`<div[^>]*id="${mId}"[^>]*>`, 'i');
+    const tagMatch = html.match(re);
+    assert.ok(tagMatch, `missing modal #${mId}`);
+    const tagStr = tagMatch[0];
+    assert.ok(tagStr.includes('role="dialog"'), `#${mId} missing role="dialog"`);
+    assert.ok(tagStr.includes('aria-modal="true"'), `#${mId} missing aria-modal="true"`);
+    const labelMatch = tagStr.match(/aria-labelledby="([^"]+)"/);
+    assert.ok(labelMatch && idSet.has(labelMatch[1]), `#${mId} missing valid aria-labelledby`);
+  }
 });
 
-test('src/app.js has no duplicate top-level function declarations', () => {
-  const appJs = fs.readFileSync('src/app.js', 'utf8');
-  const fns = [...appJs.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m => m[1]);
-  const dups = [...new Set(fns.filter((n, idx) => fns.indexOf(n) !== idx))];
-  assert.deepEqual(dups, []);
+test('all data-lucide icons used in index.html and src/ui/*.js exist in LUCIDE_ICON_PATHS', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const iconNames = new Set([
+    ...[...html.matchAll(/data-lucide="([^"]+)"/g)].map(m => m[1])
+  ]);
+  for (const { code } of readAllUiSources()) {
+    for (const m of code.matchAll(/data-lucide="([^"]+)"/g)) {
+      iconNames.add(m[1]);
+    }
+  }
+  const missing = [...iconNames].filter(name => !LUCIDE_ICON_PATHS[name]);
+  assert.deepEqual(missing, [], `missing icons in src/ui/icons.js: ${missing.join(', ')}`);
 });
 
-test('public/sw.js cache version matches APP_VERSION', () => {
-  const expected = `ai-char-prompt-builder-v${APP_VERSION.replace(/^ver/, '').replace(/\./g, '')}`;
+test('index.html and src/styles.css contain zero external CDN URLs', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const css = fs.readFileSync('src/styles.css', 'utf8');
+  const banned = /cdn\.tailwindcss\.com|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com/i;
+  assert.ok(!banned.test(html), 'external CDN URL found in index.html');
+  assert.ok(!banned.test(css), 'external CDN URL found in src/styles.css');
+});
+
+test('src/app.js and src/ui/*.js have no duplicate top-level declarations and no dynamic Tailwind prefix interpolation', () => {
+  const dynRe = /(?:bg|text|border|ring|from|to|via|p|px|py|m|mx|my|w|h|gap|font|grid-cols|col-span)-\$\{/;
+  for (const { path, code } of readAllUiSources()) {
+    const fns = [...code.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m => m[1]);
+    const dups = [...new Set(fns.filter((n, idx) => fns.indexOf(n) !== idx))];
+    assert.deepEqual(dups, [], `duplicate top-level functions in ${path}: ${dups.join(', ')}`);
+    assert.ok(!dynRe.test(code), `dynamic Tailwind class prefix interpolation found in ${path}`);
+  }
+});
+
+test('package.json version, APP_VERSION, and public/sw.js cache version stay in sync', () => {
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  const verDigits = APP_VERSION.replace(/^ver/, '');
+  assert.equal(pkg.version, `${verDigits}.0`);
+  const expectedCache = `ai-char-prompt-builder-v${verDigits.replace(/\./g, '')}`;
   const sw = fs.readFileSync('public/sw.js', 'utf8');
-  assert.ok(sw.includes(expected), `expected sw.js to include ${expected}`);
+  assert.ok(sw.includes(expectedCache), `expected sw.js to include ${expectedCache}`);
 });
 
 test('all 23 intermediate categories have valid moods, 100% desc coverage, and lint-clean tags', () => {
@@ -140,7 +227,7 @@ test('all 23 intermediate categories have valid moods, 100% desc coverage, and l
   }
 });
 
-test('index.html contains all top-docked guide bar IDs', () => {
+test('index.html contains all top-docked guide bar IDs and undo/redo IDs', () => {
   const html = fs.readFileSync('index.html', 'utf8');
   const required = [
     'guide-widget',
@@ -152,19 +239,23 @@ test('index.html contains all top-docked guide bar IDs', () => {
     'btn-guide-close',
     'btn-guide-reopen',
     'guide-reopen-img',
-    'guide-reopen-dot'
+    'guide-reopen-dot',
+    'btn-global-undo',
+    'btn-global-redo',
+    'base-quality-dialect-hint'
   ];
   for (const id of required) {
-    assert.ok(html.includes(`id="${id}"`), `missing required guide ID #${id}`);
+    assert.ok(html.includes(`id="${id}"`), `missing required ID #${id}`);
   }
 });
 
-test('all 11 modules exist under src/modules/', () => {
-  const expected = [
+test('all 12 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
+  const expectedModules = [
     'colorHarmony.js',
     'compatibility.js',
     'gacha.js',
     'guideCompanion.js',
+    'history.js',
     'negativePacks.js',
     'promptBuilder.js',
     'reverseImport.js',
@@ -172,9 +263,26 @@ test('all 11 modules exist under src/modules/', () => {
     'specCardExporter.js',
     'storage.js',
     'styleDna.js'
-  ];
-  const actual = fs.readdirSync('src/modules').filter(f => f.endsWith('.js')).sort();
-  assert.deepEqual(actual, expected.sort());
+  ].sort();
+  const actualModules = fs.readdirSync('src/modules').filter(f => f.endsWith('.js')).sort();
+  assert.deepEqual(actualModules, expectedModules);
+
+  const expectedUi = [
+    'chipsView.js',
+    'domUtils.js',
+    'guideBar.js',
+    'icons.js',
+    'modalManager.js',
+    'presetsAndDictModal.js',
+    'previewPanel.js',
+    'recordsModal.js',
+    'startScreen.js',
+    'stepNavigation.js',
+    'styleDnaAndSpecCard.js',
+    'toolsPanel.js'
+  ].sort();
+  const actualUi = fs.readdirSync('src/ui').filter(f => f.endsWith('.js')).sort();
+  assert.deepEqual(actualUi, expectedUi);
 });
 
 test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS reference valid item IDs', () => {

@@ -15,6 +15,7 @@ import {
   applyWeightFormat,
   getOutfitPartsArrayCore,
   buildPromptBlocksCore,
+  formatPromptBlocksCore,
   buildJapaneseRecipeCore,
   buildPatchPromptDataCore,
   evaluatePromptLintCore
@@ -22,9 +23,15 @@ import {
 import {
   RECORDS_BACKUP_KEY,
   RECORDS_VER_KEY,
+  CHAR_STATE_KEYS,
+  ACTION_STATE_KEYS,
   createBlankAppState,
   mergeWithDefaultConfig,
+  sanitizeSvgMarkup,
   sanitizeImportedConfig,
+  extractRecordsArrayFromImport,
+  resetStateKeys,
+  buildPresetAppState,
   migrateLegacyHairState,
   loadConfigFromStorage,
   saveConfigToStorage,
@@ -488,4 +495,126 @@ test('gacha: runLockedCompatibleGachaCore respects locks, Style DNA, safety filt
     assert.deepEqual(getActiveConflictsForState(e), [], `conflict found on ext run ${i}`);
     assert.ok(!['ag1', 'ag2'].includes(e.ageGroup), `minor ageGroup ${e.ageGroup} selected in extendedMode`);
   }
+});
+
+// --- ver2.58 regression tests ---
+test('storage: extractRecordsArrayFromImport accepts array and share-backup wrapper object', () => {
+  const sample = [{ id: 'r1', name: 'A' }];
+  assert.deepEqual(extractRecordsArrayFromImport(sample), sample);
+  assert.deepEqual(
+    extractRecordsArrayFromImport({ version: APP_VERSION, count: 1, records: sample }),
+    sample
+  );
+  assert.equal(extractRecordsArrayFromImport({ version: APP_VERSION }), null);
+  assert.equal(extractRecordsArrayFromImport('invalid'), null);
+  assert.equal(extractRecordsArrayFromImport(null), null);
+});
+
+test('storage: resetStateKeys clears all char/action fields and associated tagWeights/provisionals', () => {
+  const st = createBlankAppState();
+  st.hairColorPattern = 'hcp1';
+  st.hairSheen = 'hs_s1';
+  st.hairSide = 'left';
+  st.ageGroup = 'ag4';
+  st.skinTone = 'sk1';
+  st.skinTexture = 'stx1';
+  st.skinBlush = 'sb_b1';
+  st.bodyParts = ['bp1'];
+  st.bodySide = 'right';
+  st.facialHair = 'fh1';
+  st.outfitColor = 'oc_red';
+  st.outfitColorPattern = 'ocp1';
+  st.background = 'bg1';
+  st.tagWeights = { 'hairColor:hc1': 1.2, 'outfitColor:oc_red': 1.35, 'background:bg1': 1.2 };
+  st.provisionalKeys = { ageGroup: true, background: true };
+
+  resetStateKeys(st, CHAR_STATE_KEYS);
+  for (const key of ['hairColorPattern', 'hairSheen', 'hairSide', 'ageGroup', 'skinTone', 'skinTexture', 'skinBlush', 'bodySide', 'facialHair']) {
+    assert.equal(st[key], '', `${key} should be reset`);
+  }
+  assert.deepEqual(st.bodyParts, []);
+  assert.equal(st.tagWeights['hairColor:hc1'], undefined);
+  assert.equal(st.tagWeights['outfitColor:oc_red'], 1.35);
+  assert.equal(st.provisionalKeys.ageGroup, undefined);
+  assert.equal(st.provisionalKeys.background, true);
+
+  resetStateKeys(st, ACTION_STATE_KEYS);
+  assert.equal(st.outfitColor, '');
+  assert.equal(st.outfitColorPattern, '');
+  assert.equal(st.tagWeights['outfitColor:oc_red'], undefined);
+  assert.equal(st.background, 'bg1');
+  assert.equal(st.tagWeights['background:bg1'], 1.2);
+});
+
+test('storage: buildPresetAppState clears stale fields while preserving dialect preferences', () => {
+  const prev = createBlankAppState();
+  prev.modelDialect = 'midjourney';
+  prev.eyebrowShape = 'eb1';
+  prev.mouthMakeup = ['mmk1'];
+  prev.eyePupil = ['ep1'];
+  prev.atmosphereFilter = 'autumn_dusk';
+  prev.tagWeights = { 'style:st1': 1.35 };
+  prev.customPrefix = 'OLD_PREFIX';
+  prev.customSuffix = 'OLD_SUFFIX';
+  prev.styleDna = {
+    enabled: true,
+    name: 'OldDNA',
+    rawJson: '{}',
+    parsed: STYLE_DNA_SAMPLE_JSON,
+    density: 'standard',
+    locks: { style: true, color: true, lighting: true, composition: false, avoid: true }
+  };
+
+  const next = buildPresetAppState(prev, DEFAULT_CONFIG.presets[0], DEFAULT_CONFIG.defaultNegative);
+  assert.equal(next.modelDialect, 'midjourney');
+  assert.equal(next.eyebrowShape, '');
+  assert.deepEqual(next.mouthMakeup, []);
+  assert.deepEqual(next.eyePupil, []);
+  assert.equal(next.atmosphereFilter, '');
+  assert.deepEqual(next.tagWeights, {});
+  assert.equal(next.customPrefix, '');
+  assert.equal(next.customSuffix, '');
+  assert.equal(next.styleDna.enabled, false);
+  assert.equal(next.style, 'st2');
+});
+
+test('promptBuilder: formatPromptBlocksCore avoids Midjourney comma glitches and period-comma sequences', () => {
+  const mjText = formatPromptBlocksCore([
+    { label: '①', text: 'anime illustration' },
+    { label: '抑制(--no)', text: '--no bad hands, blurry' },
+    { label: '比率(--ar)', text: '--ar 9:16' },
+    { label: '末尾追記', text: '--stylize 250' }
+  ], 'midjourney');
+  assert.equal(mjText, 'anime illustration --no bad hands, blurry --ar 9:16 --stylize 250');
+
+  const geminiText = formatPromptBlocksCore([
+    { label: '①', text: 'silver hair' },
+    { label: '除外', text: 'Avoid: blurry, bad hands.' },
+    { label: '比率', text: 'vertical 9:16 aspect ratio' }
+  ], 'gemini_flux');
+  assert.equal(geminiText, 'silver hair, Avoid: blurry, bad hands. vertical 9:16 aspect ratio');
+  assert.ok(!geminiText.includes('., '));
+});
+
+test('promptBuilder: buildJapaneseRecipeCore handles Step1-only outfitColor-only selection', () => {
+  const st = createBlankAppState();
+  st.extractSteps = { 1: true, 2: false, 3: false };
+  st.step1OutfitMode = 'selected';
+  st.outfitColor = 'oc_red';
+  st.outfit = '';
+  assert.ok(buildJapaneseRecipeCore(st, DEFAULT_CONFIG).includes('【基本衣装】赤の服'));
+
+  st.outfit = 'of1';
+  const comboRecipe = buildJapaneseRecipeCore(st, DEFAULT_CONFIG);
+  assert.ok(comboRecipe.includes('【基本衣装】赤の'));
+});
+
+test('storage: sanitizeSvgMarkup enforces whitelist tags and rejects dangerous SVG payloads', () => {
+  assert.ok(sanitizeSvgMarkup('<svg viewBox="0 0 20 20"><g><path d="M1 1h10"/></g></svg>'));
+  assert.equal(sanitizeSvgMarkup('<svg viewBox="0 0 20 20"><foreignObject><div>xss</div></foreignObject></svg>'), undefined);
+  assert.equal(sanitizeSvgMarkup('<svg viewBox="0 0 20 20"><use href="#x"/></svg>'), undefined);
+  assert.equal(sanitizeSvgMarkup('<svg viewBox="0 0 20 20"><animate attributeName="x"/></svg>'), undefined);
+  assert.equal(sanitizeSvgMarkup('<svg viewBox="0 0 20 20" onload="alert(1)"><circle/></svg>'), undefined);
+  assert.equal(sanitizeSvgMarkup('<svg viewBox="0 0 20 20"><path style="fill:url(x)" d="M0 0"/></svg>'), undefined);
+  assert.equal(sanitizeSvgMarkup('<div>not svg</div>'), undefined);
 });

@@ -40,6 +40,8 @@ import {
   buildToggleGuideMessage,
   buildDialectGuideMessage
 } from '../src/modules/guideCompanion.js';
+import { createHistoryManager } from '../src/modules/history.js';
+import { computeChipGroupSignature } from '../src/ui/chipsView.js';
 
 // --- colorHarmony.js ---
 test('colorHarmony: hexToHsl, diagnoseHarmony, and resolveColorBalancePalette priority', () => {
@@ -329,4 +331,80 @@ test('guideCompanion: tips, toggles, and dialect guides all use valid moods and 
     assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label && msg.text);
   }
   assert.equal(buildDialectGuideMessage('unknownDialect'), null);
+});
+
+// --- history.js ---
+test('history: push deduplicates, undo/redo round-trips, branch clears redo, and maxDepth trims', () => {
+  const hist = createHistoryManager({ maxDepth: 3 });
+  assert.equal(hist.canUndo(), false);
+  assert.equal(hist.canRedo(), false);
+
+  assert.equal(hist.push({ v: 1 }), true);
+  assert.equal(hist.push({ v: 1 }), false); // duplicate skipped
+  hist.push({ v: 2 });
+  hist.push({ v: 3 });
+  hist.push({ v: 4 }); // trims v:1
+  assert.deepEqual(hist.counts(), { undo: 3, redo: 0 });
+
+  assert.deepEqual(hist.undo({ v: 5 }), { v: 4 });
+  assert.deepEqual(hist.undo({ v: 4 }), { v: 3 });
+  assert.equal(hist.canRedo(), true);
+  assert.deepEqual(hist.redo({ v: 3 }), { v: 4 });
+
+  // Branch push clears redo stack
+  hist.push({ v: 99 });
+  assert.equal(hist.canRedo(), false);
+  assert.deepEqual(hist.undo({ v: 100 }), { v: 99 });
+
+  hist.clear();
+  assert.deepEqual(hist.counts(), { undo: 0, redo: 0 });
+});
+
+// --- chipsView.js ---
+test('chipsView: computeChipGroupSignature changes only on relevant state, conflicts, expansion, or config revision', () => {
+  const spec = { catKey: 'heldItem', stateKey: 'heldItem' };
+  const cat = DEFAULT_CONFIG.categories.heldItem;
+  const baseState = { heldItem: [], pose: [], extendedMode: false, provisionalKeys: {} };
+
+  const sigBase = computeChipGroupSignature({ spec, state: baseState, cat, configRevision: 0 });
+  const sigUnrelated = computeChipGroupSignature({
+    spec,
+    state: { ...baseState, hairColor: 'hc1' },
+    cat,
+    configRevision: 0
+  });
+  assert.equal(sigBase, sigUnrelated);
+
+  const sigSelected = computeChipGroupSignature({
+    spec,
+    state: { ...baseState, heldItem: ['hi1'] },
+    cat,
+    configRevision: 0
+  });
+  assert.notEqual(sigBase, sigSelected);
+
+  const sigConflict = computeChipGroupSignature({
+    spec,
+    state: { ...baseState, pose: ['ps1'] },
+    cat,
+    configRevision: 0
+  });
+  assert.notEqual(sigBase, sigConflict);
+
+  const sigExpanded = computeChipGroupSignature({
+    spec,
+    state: baseState,
+    cat,
+    configRevision: 0,
+    isExpanded: true
+  });
+  assert.notEqual(sigBase, sigExpanded);
+
+  const sigConfigBump = computeChipGroupSignature({
+    spec,
+    state: baseState,
+    cat,
+    configRevision: 1
+  });
+  assert.notEqual(sigBase, sigConfigBump);
 });

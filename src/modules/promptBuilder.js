@@ -166,9 +166,20 @@ export function buildJapaneseRecipeCore(state, config) {
     ];
     if (aLabels.length) groups.push(`【演技・衣装】${aLabels.join('・')}`);
   } else if (isOnlyStep1) {
-    const st1Outfit = (state.step1OutfitMode === 'selected' && state.outfit)
-      ? findLabelFromConfig(config, 'outfit', state.outfit)
-      : 'シンプル固定服';
+    let st1Outfit = 'シンプル固定服';
+    if (state.step1OutfitMode === 'selected') {
+      const outfitLbl = state.outfit ? findLabelFromConfig(config, 'outfit', state.outfit) : '';
+      const colorLbl = state.outfitColor ? findLabelFromConfig(config, 'outfitColor', state.outfitColor) : '';
+      const hasCustomParts =
+        (Array.isArray(state.outfitParts) && state.outfitParts.length > 0) ||
+        (Array.isArray(state.outfitBottom) && state.outfitBottom.length > 0) ||
+        (Array.isArray(state.outfitGear) && state.outfitGear.length > 0) ||
+        (Array.isArray(state.outfitMaterial) && state.outfitMaterial.length > 0);
+      if (outfitLbl && colorLbl) st1Outfit = `${colorLbl}の${outfitLbl}`;
+      else if (outfitLbl) st1Outfit = outfitLbl;
+      else if (colorLbl) st1Outfit = `${colorLbl}の服`;
+      else if (hasCustomParts) st1Outfit = 'カスタム衣装パーツ';
+    }
     groups.push(`【基本衣装】${st1Outfit}`);
   }
   if (ex[3]) {
@@ -540,6 +551,20 @@ export function buildPromptBlocksCore(state, config) {
     resultBlocks.push({ label: '末尾追記', text: state.customSuffix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
   }
   return resultBlocks.filter(b => b.text);
+}
+
+export function formatPromptBlocksCore(blocks = [], _dialect = 'gemini_flux') {
+  const texts = (Array.isArray(blocks) ? blocks : [])
+    .map(b => (b && typeof b.text === 'string' ? b.text.trim() : ''))
+    .filter(Boolean);
+  if (texts.length === 0) return '';
+  let out = texts[0];
+  for (let i = 1; i < texts.length; i++) {
+    const next = texts[i];
+    const sep = (out.endsWith('.') || next.startsWith('--')) ? ' ' : ', ';
+    out += `${sep}${next}`;
+  }
+  return out;
 }
 
 export function buildPatchPromptDataCore(state, config, targets = [], note = '') {
