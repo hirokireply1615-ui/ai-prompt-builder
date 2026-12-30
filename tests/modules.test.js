@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_CONFIG, NEGATIVE_PACKS } from '../src/data/defaultConfig.js';
+import { hexToHsl, diagnoseHarmony, resolveColorBalancePalette } from '../src/modules/colorHarmony.js';
+import {
+  STYLE_DNA_SAMPLE_JSON,
+  normalizeStyleDna,
+  isDnaAxisLocked,
+  parseStyleDnaJson,
+  mapRawAspectRatioToId,
+  extractDnaHexTriplet,
+  compileStyleDnaCore,
+  autoNameFromDna
+} from '../src/modules/styleDna.js';
+import {
+  parseNegativeTokens,
+  getActiveNegativePackIds,
+  computeNegativePackToggle
+} from '../src/modules/negativePacks.js';
+import {
+  getConflictReasonForState,
+  getActiveConflictsForState
+} from '../src/modules/compatibility.js';
+import {
+  splitPromptSmart,
+  parseWeightedToken,
+  snapWeight,
+  parseReversePrompt
+} from '../src/modules/reverseImport.js';
+import { drawRoundRect, wrapTextLines } from '../src/modules/specCardExporter.js';
+
+// --- colorHarmony.js ---
+test('colorHarmony: hexToHsl, diagnoseHarmony, and resolveColorBalancePalette priority', () => {
+  const red = hexToHsl('#FF0000');
+  assert.ok(Math.abs(red.h - 0) < 0.01 && Math.abs(red.s - 1) < 0.01 && Math.abs(red.l - 0.5) < 0.01);
+  assert.ok(diagnoseHarmony('#1B365D', '#E5E5E5', '#D4AF37').text.includes('無彩色'));
+  assert.ok(diagnoseHarmony('#111827', '#1E3A8A', '#FACC15').text.length > 0);
+
+  const findLabel = (cat, id) => {
+    const it = (DEFAULT_CONFIG.categories[cat]?.items || []).find(i => i.id === id);
+    return it ? it.label : '';
+  };
+
+  // Fallback to theme palette
+  const fromPal = resolveColorBalancePalette({ colorPalette: 'cpal1' }, { findLabel });
+  assert.equal(fromPal.mainHex, '#F8FAFC');
+  assert.equal(fromPal.subHex, '#1E3A8A');
+  assert.equal(fromPal.accHex, '#D4AF37');
+
+  // Outfit / hair / eye override palette
+  const fromSlots = resolveColorBalancePalette(
+    { colorPalette: 'cpal1', outfitColor: 'oc_navy', hairColor: 'hc1', eyeColor: ['ec1'] },
+    { findLabel }
+  );
+  assert.equal(fromSlots.mainHex, '#1B365D');
+  assert.equal(fromSlots.subHex, '#D8DEE9');
+  assert.equal(fromSlots.accHex, '#C92A2A');
+
+  // HEX overrides outfit/eye
+  const fromHex = resolveColorBalancePalette(
+    {
+      outfitColor: 'oc_navy',
+      hexMainEnabled: true, hexMainColor: '#AA1122', hexMainTarget: 'cloak',
+      hexAccentEnabled: true, hexAccentColor: '#22CC88', hexAccentTarget: 'gem'
+    },
+    { findLabel }
+  );
+  assert.equal(fromHex.mainHex, '#AA1122');
+  assert.equal(fromHex.mainLabel, 'cloak');
+  assert.equal(fromHex.accHex, '#22CC88');
+  assert.equal(fromHex.accLabel, 'gem');
+
+  // DNA lock overrides everything
+  const fromDna = resolveColorBalancePalette(
+    { hexMainEnabled: true, hexMainColor: '#AA1122' },
+    { findLabel, dnaColorCompiled: { hexTriplet: { mainHex: '#112233', subHex: '#445566', accHex: '#778899' } } }
+  );
+  assert.equal(fromDna.mainHex, '#112233');
+  assert.equal(fromDna.mainLabel, 'JSON主色');
+});
+
+// --- styleDna.js ---
+test('styleDna: parseStyleDnaJson strips code fence and rejects invalid/unrecognized JSON', () => {
+  const fenced = '```json\n' + JSON.stringify(STYLE_DNA_SAMPLE_JSON) + '\n```';
+  const ok = parseStyleDnaJson(fenced);
+  assert.equal(ok.ok, true);
+  assert.equal(parseStyleDnaJson('').ok, false);
+  assert.equal(parseStyleDnaJson('{broken').ok, false);
+  assert.equal(parseStyleDnaJson('[]').ok, false);
+  assert.equal(parseStyleDnaJson('{"foo":"bar"}').ok, false);
+});
+
+test('styleDna: normalize, axis lock, hex triplet, ratio map, auto name, and whiteBg compile', () => {
+  const normalized = normalizeStyleDna({ enabled: true, parsed: STYLE_DNA_SAMPLE_JSON, density: 'detailed' });
+  assert.equal(isDnaAxisLocked(normalized, 'style'), true);
+  assert.equal(isDnaAxisLocked(normalized, 'composition'), false);
+  assert.equal(mapRawAspectRatioToId('2:3'), 'ar_2_3');
+  assert.equal(mapRawAspectRatioToId('unknown'), '');
+  assert.ok(autoNameFromDna(STYLE_DNA_SAMPLE_JSON).includes('cool'));
+
+  const triplet = extractDnaHexTriplet(STYLE_DNA_SAMPLE_JSON);
+  assert.equal(triplet.mainHex, '#181B38');
+  assert.ok(triplet.subHex && triplet.accHex);
+
+  const stdWithBg = compileStyleDnaCore({ ...normalized, density: 'standard' }, 'gemini_flux', { whiteBg: false });
+  const stdWhiteBg = compileStyleDnaCore({ ...normalized, density: 'standard' }, 'gemini_flux', { whiteBg: true });
+  assert.ok(stdWithBg.colorText.includes('background palette:'));
+  assert.ok(!stdWhiteBg.colorText.includes('background palette:'));
+
+  const det = compileStyleDnaCore(normalized, 'gemini_flux', { whiteBg: false });
+  assert.ok(det.colorText.includes('palette hex:'));
+  assert.ok(det.avoidTokens.length > 0);
+});
+
+// --- negativePacks.js ---
+test('negativePacks: parse tokens and idempotent toggle on default, empty, and multi bases', () => {
+  assert.deepEqual(parseNegativeTokens('a, b、A\n c , '), ['a', 'b', 'c']);
+  for (const pack of NEGATIVE_PACKS) {
+    const onDef = computeNegativePackToggle(DEFAULT_CONFIG.defaultNegative, pack.id);
+    assert.equal(onDef.isNowActive, true);
+    assert.ok(getActiveNegativePackIds(onDef.nextText).includes(pack.id));
+    const offDef = computeNegativePackToggle(onDef.nextText, pack.id);
+    assert.equal(offDef.isNowActive, false);
+    assert.equal(offDef.nextText, DEFAULT_CONFIG.defaultNegative);
+
+    const onEmpty = computeNegativePackToggle('', pack.id);
+    assert.ok(getActiveNegativePackIds(onEmpty.nextText).includes(pack.id));
+    const offEmpty = computeNegativePackToggle(onEmpty.nextText, pack.id);
+    assert.equal(offEmpty.nextText, '');
+  }
+
+  let text = computeNegativePackToggle('', 'np_hands').nextText;
+  text = computeNegativePackToggle(text, 'np_face').nextText;
+  assert.deepEqual(getActiveNegativePackIds(text).sort(), ['np_face', 'np_hands']);
+  text = computeNegativePackToggle(text, 'np_hands').nextText;
+  assert.deepEqual(getActiveNegativePackIds(text), ['np_face']);
+  assert.equal(text, NEGATIVE_PACKS.find(p => p.id === 'np_face').tokens.join(', '));
+});
+
+// --- compatibility.js ---
+test('compatibility: detects key conflicts including expanded ver2.53 style layers', () => {
+  assert.ok(getConflictReasonForState({ pose: ['ps1'] }, 'heldItem', 'hi1'));
+  assert.ok(getConflictReasonForState({ deliverable: 'dv4' }, 'linework', 'lw5'));
+  assert.ok(getConflictReasonForState({ linework: 'lw1' }, 'linework', 'lw7'));
+  assert.ok(getConflictReasonForState({ linework: 'lw1' }, 'linework', 'lw8'));
+  assert.ok(getConflictReasonForState({ shadingBoundary: 'sb1' }, 'shadingBoundary', 'sb6'));
+  assert.ok(getConflictReasonForState({ style: 'st8' }, 'texture', 'tx7'));
+  assert.equal(getConflictReasonForState({ style: 'st8' }, 'texture', 'tx3'), '');
+
+  const list = getActiveConflictsForState({ deliverable: 'dv4', linework: 'lw5', style: 'st8', texture: ['tx7'] });
+  assert.ok(list.some(c => c.catKey === 'linework' && c.itemId === 'lw5'));
+  assert.ok(list.some(c => c.catKey === 'texture' && c.itemId === 'tx7'));
+});
+
+// --- reverseImport.js ---
+test('reverseImport: splitPromptSmart, parseWeightedToken, snapWeight, and parseReversePrompt', () => {
+  assert.deepEqual(splitPromptSmart('silver hair, (blue eyes, glowing:1.2), --ar 16:9'), [
+    'silver hair',
+    '(blue eyes, glowing:1.2)',
+    '--ar 16:9'
+  ]);
+  assert.deepEqual(parseWeightedToken('(silver hair:1.2)'), { text: 'silver hair', weight: 1.2 });
+  assert.deepEqual(parseWeightedToken('strongly emphasized silver hair'), { text: 'silver hair', weight: 1.35 });
+  assert.deepEqual(parseWeightedToken('subtle hint of silver hair'), { text: 'silver hair', weight: 0.85 });
+  assert.equal(snapWeight(1.02), 1);
+  assert.equal(snapWeight(1.18), 1.2);
+  assert.equal(snapWeight(1.32), 1.35);
+  assert.equal(snapWeight(0.8), 0.85);
+
+  const catToStateKey = { hairColor: 'hairColor', eyeColor: 'eyeColor', aspectRatio: 'aspectRatio' };
+  const parsed = parseReversePrompt('(silver hair:1.2), unknown custom token, --ar 16:9', {
+    categories: DEFAULT_CONFIG.categories,
+    catToStateKey,
+    extendedMode: false
+  });
+  assert.equal(parsed.radioUpdates.hairColor, 'hc1');
+  assert.equal(parsed.radioUpdates.aspectRatio, 'ar_landscape');
+  assert.equal(parsed.weightUpdates['hairColor:hc1'], 1.2);
+  assert.equal(parsed.weightCount, 1);
+  assert.deepEqual(parsed.unmatched, ['unknown custom token']);
+});
+
+// --- specCardExporter.js ---
+test('specCardExporter: drawRoundRect and wrapTextLines work with mock canvas context', () => {
+  const calls = [];
+  const mockCtx = {
+    beginPath: () => calls.push('beginPath'),
+    moveTo: () => calls.push('moveTo'),
+    arcTo: () => calls.push('arcTo'),
+    closePath: () => calls.push('closePath'),
+    measureText: (s) => ({ width: String(s).length * 10 })
+  };
+  drawRoundRect(mockCtx, 0, 0, 100, 40, 8);
+  assert.equal(calls.filter(c => c === 'arcTo').length, 4);
+  assert.deepEqual(wrapTextLines(mockCtx, 'hello world test', 110, false), ['hello world', 'test']);
+  assert.deepEqual(wrapTextLines(mockCtx, 'あいうえおかきく', 40, true), ['あいうえ', 'おかきく']);
+});

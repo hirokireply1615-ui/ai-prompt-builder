@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { APP_VERSION, NEGATIVE_PACKS, DEFAULT_CONFIG } from '../src/data/defaultConfig.js';
+import { getActiveNegativePackIds } from '../src/modules/negativePacks.js';
+
+const LINT_NG = /\b(masterpiece|best quality|highly detailed|epic|beautiful|without|no shadow|no text|no watermark|no clutter|8k|4k|transparent background|checkerboard)\b/i;
+
+test('DEFAULT_CONFIG has valid version, 56 categories, 677 items, and zero duplicate IDs', () => {
+  assert.match(APP_VERSION, /^ver\d+\.\d+$/);
+  const cats = Object.entries(DEFAULT_CONFIG.categories);
+  assert.equal(cats.length, 56);
+  const allIds = cats.flatMap(([, c]) => (c.items || []).map(i => i.id));
+  assert.equal(allIds.length, 677);
+  const dupIds = allIds.filter((id, idx) => allIds.indexOf(id) !== idx);
+  assert.deepEqual(dupIds, []);
+});
+
+test('deliverable (12) and 4 expanded style-layer categories (10 each) are complete and lint-clean', () => {
+  const checks = [
+    { key: 'deliverable', prefix: 'dv', count: 12, media: 'svg' },
+    { key: 'linework', prefix: 'lw', count: 10, media: 'swatch' },
+    { key: 'shadingBoundary', prefix: 'sb', count: 10, media: 'svg' },
+    { key: 'finishing', prefix: 'fn', count: 10, media: 'swatch' },
+    { key: 'texture', prefix: 'tx', count: 10, media: 'svg' }
+  ];
+  for (const { key, prefix, count, media } of checks) {
+    const items = DEFAULT_CONFIG.categories[key].items;
+    assert.equal(items.length, count, `${key} should have ${count} items`);
+    assert.deepEqual(items.map(i => i.id), Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`));
+    for (const it of items) {
+      for (const field of ['id', 'label', 'tag', 'desc', media]) {
+        assert.ok(it[field] && typeof it[field] === 'string' && it[field].length > 0, `missing ${field} on ${it.id}`);
+      }
+      if (media === 'svg') {
+        assert.ok(it.svg.startsWith('<svg') && it.svg.endsWith('</svg>'), `invalid svg on ${it.id}`);
+      }
+      assert.ok(!LINT_NG.test(it.tag), `lint NG in ${it.id}: ${it.tag}`);
+    }
+  }
+});
+
+test('NEGATIVE_PACKS has 8 unique, lint-clean packs with no false positives on defaultNegative', () => {
+  assert.equal(NEGATIVE_PACKS.length, 8);
+  const ids = NEGATIVE_PACKS.map(p => p.id);
+  assert.equal(new Set(ids).size, 8);
+  const seen = new Map();
+  for (const p of NEGATIVE_PACKS) {
+    for (const tok of p.tokens) {
+      const key = tok.toLowerCase();
+      assert.ok(!seen.has(key), `duplicate token "${tok}" in ${p.id} and ${seen.get(key)}`);
+      seen.set(key, p.id);
+      assert.ok(!LINT_NG.test(tok), `lint NG in pack token "${tok}"`);
+    }
+  }
+  assert.deepEqual(getActiveNegativePackIds(DEFAULT_CONFIG.defaultNegative), []);
+});
+
+test('index.html has zero duplicate IDs, balanced structural tags, and satisfies all app.js getElementById refs', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  const dupIds = ids.filter((id, idx) => ids.indexOf(id) !== idx);
+  assert.deepEqual(dupIds, []);
+  const idSet = new Set(ids);
+
+  const stripped = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '');
+  for (const tag of ['div', 'details', 'summary', 'span', 'button', 'label']) {
+    const opens = (stripped.match(new RegExp(`<${tag}(?:\\s|>)`, 'gi')) || []).length;
+    const closes = (stripped.match(new RegExp(`</${tag}\\s*>`, 'gi')) || []).length;
+    assert.equal(opens, closes, `unbalanced <${tag}> (${opens} vs ${closes})`);
+  }
+
+  const appJs = fs.readFileSync('src/app.js', 'utf8');
+  const missing = [...new Set(
+    [...appJs.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]).filter(id => !idSet.has(id))
+  )];
+  assert.deepEqual(missing, [], `missing HTML IDs referenced in app.js: ${missing.join(', ')}`);
+});
+
+test('src/app.js has no duplicate top-level function declarations', () => {
+  const appJs = fs.readFileSync('src/app.js', 'utf8');
+  const fns = [...appJs.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map(m => m[1]);
+  const dups = [...new Set(fns.filter((n, idx) => fns.indexOf(n) !== idx))];
+  assert.deepEqual(dups, []);
+});
+
+test('public/sw.js cache version matches APP_VERSION', () => {
+  const expected = `ai-char-prompt-builder-v${APP_VERSION.replace(/^ver/, '').replace(/\./g, '')}`;
+  const sw = fs.readFileSync('public/sw.js', 'utf8');
+  assert.ok(sw.includes(expected), `expected sw.js to include ${expected}`);
+});
