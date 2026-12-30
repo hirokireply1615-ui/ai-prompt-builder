@@ -1,0 +1,422 @@
+// Storage persistence, config migration, sanitization, and legacy state normalization (zero DOM dependencies)
+import {
+  APP_VERSION,
+  STORAGE_KEY,
+  RECORDS_STORAGE_KEY,
+  DRAFT_STORAGE_KEY,
+  DEFAULT_CONFIG
+} from '../data/defaultConfig.js';
+import { STYLE_DNA_LIBRARY_KEY, normalizeStyleDna } from './styleDna.js';
+import { findLabelFromConfig } from './promptBuilder.js';
+
+export const RECORDS_BACKUP_KEY = `${RECORDS_STORAGE_KEY}_backup_prev`;
+export const RECORDS_VER_KEY = `${RECORDS_STORAGE_KEY}_version`;
+
+export const LEGACY_HAIR_MAP = {
+  hs1: { hairLength: 'hl14', hairTexture: ['ht1'] },
+  hs2: { hairLength: 'hl13', hairTexture: ['ht2'] },
+  hs3: { hairArrange: ['ha1'] },
+  hs4: { hairArrange: ['ha4'] },
+  hs5: { hairLength: 'hl7' },
+  hs6: { hairLength: 'hl2', hairTexture: ['ht7'] },
+  hs7: { hairArrange: ['ha7'] },
+  hs8: { hairArrange: ['ha10'] },
+  hs9: { hairAnime: ['hn1'] },
+  hs10: { hairBangs: 'hb1' },
+  hs11: { hairBangs: 'hb11' },
+  hs12: { hairLength: 'hl10' },
+  hs13: { hairLength: 'hl5' },
+  hs14: { hairArrange: ['ha6'] },
+  hs15: { hairBangs: 'hb8' },
+  hs16: { hairArrange: ['ha3'] }
+};
+
+export function createBlankAppState(defaultNegative = DEFAULT_CONFIG.defaultNegative) {
+  return {
+    step: 1,
+    modelDialect: 'gemini_flux',
+    deliverable: '',
+    linework: '',
+    shadingBoundary: '',
+    proportion: '',
+    finishing: [],
+    lens: '',
+    texture: [],
+    hexMainEnabled: false,
+    hexMainColor: '#1B365D',
+    hexMainTarget: '',
+    hexAccentEnabled: false,
+    hexAccentColor: '#E08A2B',
+    hexAccentTarget: '',
+    baseQuality: false,
+    style: '',
+    styleExtra: '',
+    sheetMode: '',
+    composition: [],
+    compExtra: '',
+    gender: '',
+    hairColor: '',
+    hairLength: '',
+    hairBangs: '',
+    hairArrange: [],
+    hairTexture: [],
+    hairAnime: [],
+    hairColorPattern: '',
+    hairSheen: '',
+    hairSide: '',
+    eyes: [],
+    eyePupil: [],
+    eyeColor: [],
+    eyelashShape: '',
+    eyelashColor: '',
+    eyebrowShape: '',
+    mouthMakeup: [],
+    negativeSpace: '',
+    aspectRatio: '',
+    candidGaze: false,
+    subtractionMode: false,
+    autoEnrich: true,
+    ageGroup: '',
+    bodyType: '',
+    skinTone: '',
+    skinTexture: '',
+    skinBlush: '',
+    bodyParts: [],
+    bodySide: '',
+    facialHair: '',
+    charTraits: [],
+    heldItem: [],
+    colorPalette: '',
+    gaze: '',
+    motionCue: [],
+    foreground: '',
+    charExtra: '',
+    expression: '',
+    mangaMarks: [],
+    pose: [],
+    outfit: '',
+    outfitParts: [],
+    outfitBottom: [],
+    outfitGear: [],
+    outfitMaterial: [],
+    outfitColor: '',
+    outfitColorPattern: '',
+    actionExtra: '',
+    whiteBg: false,
+    background: '',
+    lighting: [],
+    effect: [],
+    bgExtra: '',
+    includeNegative: false,
+    negativeText: defaultNegative,
+    extractSteps: { 1: true, 2: true, 3: true },
+    provisionalKeys: {},
+    provisionalPrev: {},
+    manualEdited: false,
+    customPrefix: '',
+    customSuffix: '',
+    emitAspectRatio: true,
+    atmosphereFilter: '',
+    tagWeights: {},
+    gachaLocks: {
+      style: false,
+      body: false,
+      hairColor: false,
+      hairStyle: false,
+      eyes: false,
+      outfit: false,
+      action: false,
+      scene: false
+    },
+    styleDna: {
+      enabled: false,
+      name: '',
+      rawJson: '',
+      parsed: null,
+      density: 'standard',
+      locks: {
+        style: true,
+        color: true,
+        lighting: true,
+        composition: false,
+        avoid: true
+      }
+    }
+  };
+}
+
+export function mergeWithDefaultConfig(saved) {
+  const merged = JSON.parse(JSON.stringify(saved));
+  merged.version = APP_VERSION;
+  if (!merged.baseQuality || merged.baseQuality.includes('masterpiece')) merged.baseQuality = DEFAULT_CONFIG.baseQuality;
+  if (!merged.defaultNegative) {
+    merged.defaultNegative = DEFAULT_CONFIG.defaultNegative;
+  } else {
+    const stdNeg = ['3d render', 'plastic skin', 'over-detailed lineart', 'muddy colors'];
+    const curNegSet = new Set(merged.defaultNegative.split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
+    const addNeg = stdNeg.filter(t => !curNegSet.has(t));
+    if (addNeg.length && curNegSet.has('lowres') && curNegSet.has('worst quality')) {
+      merged.defaultNegative = `${merged.defaultNegative.trim()}, ${addNeg.join(', ')}`;
+    }
+  }
+  if (!merged.snippets) merged.snippets = JSON.parse(JSON.stringify(DEFAULT_CONFIG.snippets));
+  Object.keys(DEFAULT_CONFIG.snippets).forEach(k => {
+    if (!Array.isArray(merged.snippets[k])) merged.snippets[k] = [...DEFAULT_CONFIG.snippets[k]];
+  });
+
+  Object.entries(DEFAULT_CONFIG.categories).forEach(([catKey, defCat]) => {
+    if (!merged.categories[catKey]) {
+      merged.categories[catKey] = JSON.parse(JSON.stringify(defCat));
+    } else {
+      if (defCat.exclusiveGroups) {
+        merged.categories[catKey].exclusiveGroups = JSON.parse(JSON.stringify(defCat.exclusiveGroups));
+      }
+      const defMap = new Map(defCat.items.map(i => [i.id, i]));
+      merged.categories[catKey].items = merged.categories[catKey].items.map(it => {
+        const d = defMap.get(it.id);
+        return d ? { ...d, ...it, desc: it.desc || d.desc, tagSdxl: it.tagSdxl || d.tagSdxl, presetLine: d.presetLine !== undefined ? d.presetLine : it.presetLine, presetFinish: d.presetFinish || it.presetFinish, genre: d.genre || it.genre, svg: d.svg || it.svg, swatch: it.swatch || d.swatch, swatches: it.swatches || d.swatches } : it;
+      });
+      const existingIds = new Set(merged.categories[catKey].items.map(i => i.id));
+      const deletedIds = new Set(merged.deletedDefaultIds || []);
+      defCat.items.forEach(defItem => {
+        if (!existingIds.has(defItem.id) && !deletedIds.has(defItem.id)) {
+          merged.categories[catKey].items.push(JSON.parse(JSON.stringify(defItem)));
+        }
+      });
+    }
+  });
+
+  const existingPresetTitles = new Set((merged.presets || []).map(p => p.title));
+  DEFAULT_CONFIG.presets.forEach(defPreset => {
+    if (!existingPresetTitles.has(defPreset.title)) {
+      merged.presets.push(JSON.parse(JSON.stringify(defPreset)));
+    }
+  });
+  return merged;
+}
+
+export function sanitizeImportedConfig(parsed) {
+  if (!parsed || typeof parsed !== 'object' || !parsed.categories) return parsed;
+  const safeColorRe = /^(#[0-9a-fA-F]{3,8}|linear-gradient\([^;{}<>]+\)|rgba?\([^;{}<>]+\))$/;
+  Object.values(parsed.categories).forEach(cat => {
+    if (!cat || !Array.isArray(cat.items)) return;
+    cat.items.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      if (typeof item.swatch === 'string' && !safeColorRe.test(item.swatch.trim())) {
+        delete item.swatch;
+      }
+      if (Array.isArray(item.swatches)) {
+        item.swatches = item.swatches.filter(c => typeof c === 'string' && safeColorRe.test(c.trim()));
+      }
+      if (typeof item.svg === 'string') {
+        if (/<script|on\w+\s*=|javascript:/i.test(item.svg)) {
+          delete item.svg;
+        }
+      }
+    });
+  });
+  return parsed;
+}
+
+export function migrateLegacyHairState(st) {
+  if (!st) return st;
+  const arrayKeys = ['finishing','texture','composition','hairArrange','hairTexture','hairAnime','eyes','eyePupil','eyeColor','pose','mangaMarks','outfitParts','outfitBottom','outfitGear','outfitMaterial','charTraits','heldItem','motionCue','lighting','effect'];
+  arrayKeys.forEach(k => { if (!Array.isArray(st[k])) st[k] = []; });
+  if (!st.step1OutfitMode) st.step1OutfitMode = 'fixed';
+  if (st.extendedMode === undefined) st.extendedMode = false;
+  if (st.autoEnrich === undefined) st.autoEnrich = true;
+  if (st.ageGroup === undefined) st.ageGroup = '';
+  if (st.facialHair === undefined) st.facialHair = '';
+  if (st.hairColorPattern === undefined) st.hairColorPattern = '';
+  if (st.hairSheen === undefined) st.hairSheen = '';
+  if (st.hairSide === undefined) st.hairSide = '';
+  if (st.outfitColor === undefined) st.outfitColor = '';
+  if (st.outfitColorPattern === undefined) st.outfitColorPattern = '';
+  if (st.aspectRatio === undefined) st.aspectRatio = '';
+  if (st.skinTone === undefined) st.skinTone = '';
+  if (st.skinTexture === undefined) st.skinTexture = '';
+  if (st.skinBlush === undefined) st.skinBlush = '';
+  if (!Array.isArray(st.bodyParts)) st.bodyParts = [];
+  if (st.bodySide === undefined) st.bodySide = '';
+  const legacyAgeMap = { bt6: 'ag1', bt7: 'ag2', bt8: 'ag4', bt9: 'ag5', bt10: 'ag6' };
+  if (legacyAgeMap[st.bodyType]) {
+    if (!st.ageGroup) st.ageGroup = legacyAgeMap[st.bodyType];
+    st.bodyType = '';
+  }
+  if (Array.isArray(st.eyes) && st.eyes.includes('ey13')) {
+    st.eyes = st.eyes.filter(id => id !== 'ey13');
+    if (!st.eyelashShape) st.eyelashShape = 'els1';
+  }
+  if (Array.isArray(st.effect) && st.effect.includes('ef8')) {
+    st.effect = st.effect.filter(id => id !== 'ef8');
+    if (!Array.isArray(st.heldItem)) st.heldItem = [];
+    if (!st.heldItem.includes('hi11')) st.heldItem.push('hi11');
+  }
+  if (st.hairLength !== undefined) return st;
+  st.hairLength = '';
+  st.hairBangs = '';
+  st.hairArrange = [];
+  st.hairTexture = [];
+  st.hairAnime = [];
+  (st.hairStyle || []).forEach(id => {
+    const m = LEGACY_HAIR_MAP[id];
+    if (!m) return;
+    if (m.hairLength && !st.hairLength) st.hairLength = m.hairLength;
+    if (m.hairBangs && !st.hairBangs) st.hairBangs = m.hairBangs;
+    if (m.hairArrange) st.hairArrange.push(...m.hairArrange);
+    if (m.hairTexture) st.hairTexture.push(...m.hairTexture);
+    if (m.hairAnime) st.hairAnime.push(...m.hairAnime);
+  });
+  return st;
+}
+
+export function migrateRecordArray(records) {
+  if (!Array.isArray(records)) return { list: [], migrated: 0 };
+  let migrated = 0;
+  const list = records.map(rec => {
+    if (!rec || typeof rec !== 'object') return rec;
+    const copy = JSON.parse(JSON.stringify(rec));
+    if (copy.state && typeof copy.state === 'object') {
+      const before = JSON.stringify(copy.state);
+      copy.state = migrateLegacyHairState(copy.state);
+      if (JSON.stringify(copy.state) !== before) migrated++;
+    }
+    return copy;
+  });
+  return { list, migrated };
+}
+
+export function loadConfigFromStorage(storage = globalThis.localStorage) {
+  try {
+    const saved = storage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.categories && parsed.presets) {
+        if (parsed.version !== APP_VERSION) {
+          try {
+            storage.setItem(`${STORAGE_KEY}_backup_prev`, saved);
+          } catch (e) {}
+          const upgraded = mergeWithDefaultConfig(parsed);
+          try {
+            storage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
+          } catch (e) {}
+          return upgraded;
+        }
+        return parsed;
+      }
+    }
+  } catch (e) {
+    // Fallback to default
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+}
+
+export function saveConfigToStorage(cfg, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function loadRecordsFromStorage(storage = globalThis.localStorage) {
+  try {
+    const raw = storage.getItem(RECORDS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const lastVer = storage.getItem(RECORDS_VER_KEY);
+        if (lastVer !== APP_VERSION) {
+          try { storage.setItem(RECORDS_BACKUP_KEY, raw); } catch (e) {}
+          const { list, migrated } = migrateRecordArray(parsed);
+          try {
+            storage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(list));
+            storage.setItem(RECORDS_VER_KEY, APP_VERSION);
+          } catch (e) {}
+          return { records: list, migratedCount: migrated };
+        }
+        return { records: parsed, migratedCount: 0 };
+      }
+    }
+  } catch (e) {}
+  return { records: [], migratedCount: 0 };
+}
+
+export function saveRecordsToStorage(records, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(records));
+    storage.setItem(RECORDS_VER_KEY, APP_VERSION);
+    return storage.getItem(RECORDS_STORAGE_KEY) !== null;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function saveDraftToStorage(state, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+      version: APP_VERSION,
+      savedAt: Date.now(),
+      state
+    }));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function loadDraftFromStorage(baseState, storage = globalThis.localStorage) {
+  try {
+    const raw = storage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.state && typeof parsed.state === 'object') {
+      const merged = migrateLegacyHairState({ ...baseState, ...parsed.state });
+      merged.styleDna = normalizeStyleDna(merged.styleDna);
+      return merged;
+    }
+  } catch (e) {}
+  return null;
+}
+
+export function loadStyleDnaLibraryFromStorage(storage = globalThis.localStorage) {
+  try {
+    const raw = storage.getItem(STYLE_DNA_LIBRARY_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+export function saveStyleDnaLibraryToStorage(list, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(STYLE_DNA_LIBRARY_KEY, JSON.stringify((Array.isArray(list) ? list : []).slice(0, 20)));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function buildAutoRecordTitleCore(state, config) {
+  const shortLabel = (catKey, id) => {
+    const lbl = findLabelFromConfig(config, catKey, id) || '';
+    return lbl.replace(/（.*?）/g, '').trim();
+  };
+  const parts = [];
+  const hair = [shortLabel('hairColor', state.hairColor), shortLabel('hairLength', state.hairLength)].filter(Boolean).join('');
+  if (hair) parts.push(hair);
+  const gender = shortLabel('gender', state.gender);
+  if (gender) parts.push(gender);
+  const outfit = shortLabel('outfit', state.outfit);
+  const style = shortLabel('style', state.style);
+  const bg = !state.whiteBg ? shortLabel('background', state.background) : '';
+  if (state.step === 2 && outfit) parts.push(outfit);
+  else if (state.step === 3 && bg) parts.push(bg);
+  else if (outfit) parts.push(outfit);
+  else if (style) parts.push(style);
+  const core = parts.slice(0, 3).join('・');
+  return core ? `${core} (Step${state.step})` : `Step${state.step} キャラ設定`;
+}

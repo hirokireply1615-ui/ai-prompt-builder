@@ -5,6 +5,7 @@ import { APP_VERSION, NEGATIVE_PACKS, DEFAULT_CONFIG } from '../src/data/default
 import { getActiveNegativePackIds } from '../src/modules/negativePacks.js';
 import { COLOR_HEX_MAP } from '../src/modules/colorHarmony.js';
 import { INTERMEDIATE_CATEGORY_META, GUIDE_MOOD_LABELS } from '../src/modules/guideCompanion.js';
+import { HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, HANDS_FREE_PROPS } from '../src/modules/gacha.js';
 
 const LINT_NG = /\b(masterpiece|best quality|highly detailed|epic|beautiful|without|no shadow|no text|no watermark|no clutter|8k|4k|transparent background|checkerboard)\b/i;
 
@@ -156,4 +157,43 @@ test('index.html contains all top-docked guide bar IDs', () => {
   for (const id of required) {
     assert.ok(html.includes(`id="${id}"`), `missing required guide ID #${id}`);
   }
+});
+
+test('all 11 modules exist under src/modules/', () => {
+  const expected = [
+    'colorHarmony.js',
+    'compatibility.js',
+    'gacha.js',
+    'guideCompanion.js',
+    'negativePacks.js',
+    'promptBuilder.js',
+    'reverseImport.js',
+    'searchHelper.js',
+    'specCardExporter.js',
+    'storage.js',
+    'styleDna.js'
+  ];
+  const actual = fs.readdirSync('src/modules').filter(f => f.endsWith('.js')).sort();
+  assert.deepEqual(actual, expected.sort());
+});
+
+test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS reference valid item IDs', () => {
+  const hasId = (catKey, id) =>
+    (DEFAULT_CONFIG.categories[catKey]?.items || []).some(i => i.id === id);
+
+  for (const h of HARMONY_SETS) {
+    assert.ok(hasId('hairColor', h.hair), `invalid hairColor ${h.hair}`);
+    assert.ok(hasId('eyeColor', h.eye), `invalid eyeColor ${h.eye}`);
+    assert.ok(hasId('outfitColor', h.outfit), `invalid outfitColor ${h.outfit}`);
+    assert.ok(hasId('colorPalette', h.palette), `invalid colorPalette ${h.palette}`);
+  }
+  for (const [key, pack] of Object.entries(MOOD_SCENE_PACKS)) {
+    assert.ok(hasId('background', pack.background), `${key}: invalid background ${pack.background}`);
+    assert.ok(hasId('expression', pack.expression), `${key}: invalid expression ${pack.expression}`);
+    for (const id of pack.lighting) assert.ok(hasId('lighting', id), `${key}: invalid lighting ${id}`);
+    for (const id of pack.composition) assert.ok(hasId('composition', id), `${key}: invalid composition ${id}`);
+    for (const id of pack.effect) assert.ok(hasId('effect', id), `${key}: invalid effect ${id}`);
+  }
+  for (const id of HAND_BUSY_POSES) assert.ok(hasId('pose', id), `invalid HAND_BUSY_POSES ${id}`);
+  for (const id of HANDS_FREE_PROPS) assert.ok(hasId('heldItem', id), `invalid HANDS_FREE_PROPS ${id}`);
 });
