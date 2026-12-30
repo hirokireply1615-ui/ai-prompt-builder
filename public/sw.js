@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-char-prompt-builder-v252';
+const CACHE_NAME = 'ai-char-prompt-builder-v253';
 const APP_SHELL = [
   './',
   './index.html',
