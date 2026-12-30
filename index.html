@@ -1193,7 +1193,10 @@
         <details id="advanced-preview-details" class="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
           <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
             <span>⚙️ こだわり設定・詳細調整（拡張・強調・除外・色分け）</span>
-            <span class="text-[10px] font-medium text-slate-500">必要なときだけ開く</span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              <span id="advanced-neg-badge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-bold">除外ON</span>
+              <span class="text-[10px] font-medium text-slate-500">必要なときだけ開く</span>
+            </span>
           </summary>
           <div class="pt-3 mt-2 border-t border-slate-200 space-y-3">
         <!-- Visual Color Breakdown -->
@@ -1255,15 +1258,25 @@
         </details>
 
         <!-- Negative Prompt -->
-        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70">
-          <div class="flex items-center justify-between mb-1.5">
+        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
             <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
               <input type="checkbox" id="chk-include-negative" class="rounded border-slate-300 text-indigo-600" />
               <span>ネガティブプロンプトを含める</span>
+              <span id="neg-pack-count-badge" class="hidden px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold"></span>
             </label>
-            <button type="button" id="btn-copy-negative" class="text-[11px] text-slate-500 hover:text-indigo-600">ネガティブのみコピー</button>
+            <div class="flex items-center gap-2 text-[11px]">
+              <button type="button" id="btn-reset-negative" class="text-slate-500 hover:text-indigo-600">標準に戻す</button>
+              <button type="button" id="btn-clear-negative" class="text-slate-500 hover:text-rose-600">空にする</button>
+              <button type="button" id="btn-copy-negative" class="text-slate-500 hover:text-indigo-600 font-medium">コピー</button>
+            </div>
           </div>
-          <textarea id="output-negative" rows="2" class="w-full p-2 text-[11px] font-mono bg-white text-slate-600 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
+          <div class="space-y-1">
+            <div class="text-[10px] font-semibold text-slate-600">🛡️ 失敗を減らすネガティブ定型パック（ワンタップでON/OFF）</div>
+            <div id="negative-pack-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div id="negative-dialect-hint" class="text-[10px] text-slate-500 leading-relaxed"></div>
+          <textarea id="output-negative" rows="3" placeholder="除外したい英語タグをカンマ区切りで入力（または上の定型パックをタップ）" class="w-full p-2 text-[11px] font-mono bg-white text-slate-600 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
         </div>
 
         <!-- Extended (Adult/Costume) Mode Toggle -->

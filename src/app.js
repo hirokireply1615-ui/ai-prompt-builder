@@ -3,6 +3,7 @@ import {
   STORAGE_KEY,
   RECORDS_STORAGE_KEY,
   DRAFT_STORAGE_KEY,
+  NEGATIVE_PACKS,
   DEFAULT_CONFIG
 } from './data/defaultConfig.js';
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './data/svgHelpers.js';
@@ -1328,19 +1329,28 @@ function buildPromptBlocks() {
   const negClean = getEffectiveNegativeText();
   if ((appState.includeNegative || dnaAvoidLocked) && negClean) {
     if (dialect === 'midjourney') {
-      const limit = dnaAvoidLocked ? 8 : 5;
+      const hasPacks = (typeof getActiveNegativePackIds === 'function') && getActiveNegativePackIds().length > 0;
+      const limit = (dnaAvoidLocked || hasPacks) ? 10 : 5;
       const mjNeg = negClean.split(',').map(s => s.trim()).filter(Boolean).slice(0, limit).join(', ');
       if (mjNeg) {
         resultBlocks.push({ label: '抑制(--no)', text: `--no ${mjNeg}`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
       }
     } else if (dialect === 'gpt_image') {
       resultBlocks.push({ label: '制約(GPT)', text: `Constraints: Do not add ${negClean}.`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
-    } else if (dialect === 'gemini_flux' && dnaAvoidLocked) {
-      resultBlocks.push({
-        label: 'スタイルDNA(NG)',
-        text: `Avoid: ${dnaCompiled.avoidTokens.join(', ')}.`,
-        color: 'bg-violet-100 text-violet-900 border-violet-200'
-      });
+    } else if (dialect === 'gemini_flux') {
+      if (appState.includeNegative) {
+        resultBlocks.push({
+          label: dnaAvoidLocked ? '除外・DNA(NG)' : '除外(Avoid)',
+          text: `Avoid: ${negClean}.`,
+          color: dnaAvoidLocked ? 'bg-violet-100 text-violet-900 border-violet-200' : 'bg-slate-200 text-slate-700 border-slate-300'
+        });
+      } else if (dnaAvoidLocked) {
+        resultBlocks.push({
+          label: 'スタイルDNA(NG)',
+          text: `Avoid: ${dnaCompiled.avoidTokens.join(', ')}.`,
+          color: 'bg-violet-100 text-violet-900 border-violet-200'
+        });
+      }
     }
   }
 
@@ -1598,7 +1608,9 @@ function renderPromptOutput() {
   [1, 2, 3].forEach(n => {
     const chk = document.getElementById(`chk-extract-${n}`);
     if (chk) chk.checked = Boolean(ex[n]);
-  });      scheduleDraftSave();
+  });
+  if (typeof renderNegativePacksUI === 'function') renderNegativePacksUI();
+  scheduleDraftSave();
 }
 
 function updatePromptLint(text, wordCount) {
@@ -1707,7 +1719,7 @@ function updatePromptLint(text, wordCount) {
       return ids.reduce((acc, id) => acc + cntWords(findTag(cat, id)), 0);
     };
     const wStyle = (appState.baseQuality && config.baseQuality ? cntWords(config.baseQuality) : 0)
-      + sumTags('style', appState.style) + sumTags('linework', appState.linework)
+      + sumTags('deliverable', appState.deliverable) + sumTags('style', appState.style) + sumTags('linework', appState.linework)
       + sumTags('shadingBoundary', appState.shadingBoundary) + sumTags('proportion', appState.proportion)
       + sumTags('finishing', appState.finishing) + cntWords(appState.styleExtra);
     const wSubj = sumTags('gender', appState.gender) + sumTags('ageGroup', appState.ageGroup)
@@ -1754,6 +1766,8 @@ function updateStyleEffectGuide() {
   const parts = [];
   const st = (config.categories.style.items || []).find(i => i.id === appState.style);
   if (st && st.desc) parts.push(`<strong>${escapeHtml(st.label)}：</strong>${escapeHtml(st.desc)}`);
+  const dv = (config.categories.deliverable.items || []).find(i => i.id === appState.deliverable);
+  if (dv && dv.desc) parts.push(`<strong>媒体（${escapeHtml(dv.label)}）：</strong>${escapeHtml(dv.desc)}`);
   const lw = (config.categories.linework.items || []).find(i => i.id === appState.linework);
   if (lw && lw.desc) parts.push(`<strong>線（${escapeHtml(lw.label)}）：</strong>${escapeHtml(lw.desc)}`);
   const sb = (config.categories.shadingBoundary.items || []).find(i => i.id === appState.shadingBoundary);
@@ -2128,6 +2142,7 @@ function renderAll() {
   if (typeof updateBlockSummaries === 'function') updateBlockSummaries();
   if (typeof renderSearchSelectedTray === 'function') renderSearchSelectedTray();
   if (typeof updateStyleDnaUI === 'function') updateStyleDnaUI();
+  if (typeof renderNegativePacksUI === 'function') renderNegativePacksUI();
 }
 
 function renderPresetsModal() {
@@ -2439,7 +2454,9 @@ document.getElementById('chk-white-bg').addEventListener('change', e => {
 
 document.getElementById('chk-include-negative').addEventListener('change', e => {
   appState.includeNegative = e.target.checked;
+  appState.manualEdited = false;
   renderPromptOutput();
+  if (typeof renderNegativePacksUI === 'function') renderNegativePacksUI();
 });
 
 const btnStyleStd = document.getElementById('btn-apply-style-standard');
@@ -2528,6 +2545,9 @@ document.getElementById('output-prompt').addEventListener('input', e => {
 
 document.getElementById('output-negative').addEventListener('input', e => {
   appState.negativeText = e.target.value;
+  if (appState.includeNegative) appState.manualEdited = false;
+  renderPromptOutput();
+  if (typeof renderNegativePacksUI === 'function') renderNegativePacksUI();
 });
 
 document.getElementById('btn-recipe-to-memo').addEventListener('click', () => {
@@ -6056,3 +6076,166 @@ if (btnDnaSaveLib) {
     showToast(`「${name}」をマイスタイルに保存しました！`);
   });
 }
+
+// =====================================================================
+// ver2.52: Negative Preset Packs Module
+// =====================================================================
+function parseNegativeTokens(text) {
+  if (!text || typeof text !== 'string') return [];
+  const seen = new Set();
+  const out = [];
+  text.split(/[,、\n]+/).forEach(raw => {
+    const t = raw.trim();
+    if (!t) return;
+    const key = t.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(t);
+  });
+  return out;
+}
+
+function getActiveNegativePackIds(text = appState.negativeText) {
+  const tokenSet = new Set(parseNegativeTokens(text).map(t => t.toLowerCase()));
+  if (!tokenSet.size || !Array.isArray(NEGATIVE_PACKS)) return [];
+  return NEGATIVE_PACKS
+    .filter(pack => Array.isArray(pack.tokens) && pack.tokens.length > 0 && pack.tokens.every(t => tokenSet.has(t.toLowerCase())))
+    .map(pack => pack.id);
+}
+
+function toggleNegativePack(packId) {
+  const pack = (NEGATIVE_PACKS || []).find(p => p.id === packId);
+  if (!pack) return;
+  const curTokens = parseNegativeTokens(appState.negativeText);
+  const curLowerSet = new Set(curTokens.map(t => t.toLowerCase()));
+  const activeIds = getActiveNegativePackIds(appState.negativeText);
+  const isActive = activeIds.includes(packId);
+
+  const negTa = document.getElementById('output-negative');
+  const negChk = document.getElementById('chk-include-negative');
+
+  if (!isActive) {
+    const missing = pack.tokens.filter(t => !curLowerSet.has(t.toLowerCase()));
+    const nextTokens = [...missing, ...curTokens];
+    appState.negativeText = nextTokens.join(', ');
+    const autoEnabled = !appState.includeNegative;
+    appState.includeNegative = true;
+    if (negTa) negTa.value = appState.negativeText;
+    if (negChk) negChk.checked = true;
+    appState.manualEdited = false;
+    renderPromptOutput();
+    renderNegativePacksUI();
+    showToast(autoEnabled
+      ? `「${pack.label}」を追加し、ネガティブ出力をONにしました`
+      : `「${pack.label}」を追加しました`);
+    if (typeof setGuideMood === 'function') {
+      setGuideMood('wink', `「${pack.label}」を除外に追加したよ！`);
+    }
+  } else {
+    const otherPackSet = new Set();
+    NEGATIVE_PACKS.forEach(p => {
+      if (p.id !== packId && activeIds.includes(p.id)) {
+        p.tokens.forEach(t => otherPackSet.add(t.toLowerCase()));
+      }
+    });
+    const defTokens = parseNegativeTokens(config.defaultNegative || DEFAULT_CONFIG.defaultNegative);
+    const defSet = new Set(defTokens.map(t => t.toLowerCase()));
+    const hasDefaultBase = curLowerSet.has('lowres') && curLowerSet.has('worst quality');
+    const removeSet = new Set(
+      pack.tokens
+        .map(t => t.toLowerCase())
+        .filter(tl => !otherPackSet.has(tl) && !(hasDefaultBase && defSet.has(tl)))
+    );
+    const nextTokens = curTokens.filter(t => !removeSet.has(t.toLowerCase()));
+    appState.negativeText = nextTokens.join(', ');
+    if (negTa) negTa.value = appState.negativeText;
+    appState.manualEdited = false;
+    renderPromptOutput();
+    renderNegativePacksUI();
+    showToast(`「${pack.label}」を解除しました`);
+  }
+}
+
+function renderNegativePacksUI() {
+  const container = document.getElementById('negative-pack-chips');
+  const activeIds = getActiveNegativePackIds(appState.negativeText);
+  const activeSet = new Set(activeIds);
+
+  if (container && Array.isArray(NEGATIVE_PACKS)) {
+    container.innerHTML = '';
+    NEGATIVE_PACKS.forEach(pack => {
+      const isOn = activeSet.has(pack.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer select-none ${
+        isOn
+          ? 'bg-rose-600 border-rose-600 text-white shadow-sm'
+          : 'bg-white border-slate-200 text-slate-700 hover:bg-rose-50 hover:border-rose-300'
+      }`;
+      btn.title = `${pack.desc}\n[${pack.tokens.join(', ')}]`;
+      btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      btn.textContent = `${isOn ? '✓ ' : ''}${pack.icon} ${pack.label}`;
+      btn.addEventListener('click', () => toggleNegativePack(pack.id));
+      container.appendChild(btn);
+    });
+  }
+
+  const countBadge = document.getElementById('neg-pack-count-badge');
+  if (countBadge) {
+    if (activeIds.length > 0) {
+      countBadge.textContent = `パック${activeIds.length}件ON`;
+      countBadge.classList.remove('hidden');
+    } else {
+      countBadge.classList.add('hidden');
+    }
+  }
+
+  const advBadge = document.getElementById('advanced-neg-badge');
+  if (advBadge) {
+    if (appState.includeNegative) {
+      advBadge.textContent = activeIds.length > 0 ? `除外ON・パック${activeIds.length}件` : '除外ON';
+      advBadge.classList.remove('hidden');
+    } else {
+      advBadge.classList.add('hidden');
+    }
+  }
+
+  const hintEl = document.getElementById('negative-dialect-hint');
+  if (hintEl) {
+    const dialect = appState.modelDialect || 'gemini_flux';
+    const hintMap = {
+      gemini_flux: 'Gemini / FLUX：ON時は末尾へ「Avoid: ...」を自動付与します（短く効かせたい時は「空にする」→パック選択がおすすめ）',
+      gpt_image: 'ChatGPT (GPT Image)：ON時は末尾へ「Constraints: Do not add ...」を自動付与します',
+      midjourney: 'Midjourney：ON時は先頭最大10語を「--no ...」として自動付与します（追加パックを優先配置）',
+      sdxl_nai: 'NovelAI / SDXL：「コピー」で専用Negative欄へ貼付（チャット用コピー時は末尾へ自動添付）'
+    };
+    hintEl.textContent = hintMap[dialect] || hintMap.gemini_flux;
+  }
+}
+
+const btnResetNegative = document.getElementById('btn-reset-negative');
+if (btnResetNegative) {
+  btnResetNegative.addEventListener('click', () => {
+    appState.negativeText = config.defaultNegative || DEFAULT_CONFIG.defaultNegative;
+    const negTa = document.getElementById('output-negative');
+    if (negTa) negTa.value = appState.negativeText;
+    if (appState.includeNegative) appState.manualEdited = false;
+    renderPromptOutput();
+    renderNegativePacksUI();
+    showToast('ネガティブプロンプトを標準に戻しました');
+  });
+}
+
+const btnClearNegative = document.getElementById('btn-clear-negative');
+if (btnClearNegative) {
+  btnClearNegative.addEventListener('click', () => {
+    appState.negativeText = '';
+    const negTa = document.getElementById('output-negative');
+    if (negTa) negTa.value = '';
+    if (appState.includeNegative) appState.manualEdited = false;
+    renderPromptOutput();
+    renderNegativePacksUI();
+    showToast('ネガティブ欄を空にしました（必要なパックだけ選べます）');
+  });
+}
+
