@@ -1,22 +1,64 @@
 // Reverse English prompt import pure parsing module
+import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES } from './sdxlTagMap.js';
+
+const GPT_SECTION_HEADER_RE = /^(?:Style|Subject|Composition|Pose\s*&\s*Outfit|Scene\s*&\s*Lighting|Aspect\s*Ratio)\s*:\s*/i;
+const NEGATIVE_SECTION_RE = /^(?:Constraints\s*:\s*Do\s+not\s+add|Avoid\s*:|--no\b)/i;
 
 export function splitPromptSmart(raw) {
+  const input = String(raw || '').replace(/\r\n/g, '\n');
+  const lines = input.split('\n');
   const parts = [];
-  let cur = '';
-  let depth = 0;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '(' || ch === '[') depth += 1;
-    else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
-    if ((ch === ',' || ch === '\n') && depth === 0) {
-      const s = cur.trim();
-      if (s) parts.push(s);
-      cur = '';
-    } else {
-      cur += ch;
+
+  const pushChunk = (chunk) => {
+    const trimmed = chunk.trim();
+    if (!trimmed) return;
+    // Strip GPT Image section header prefix on this line/segment
+    const withoutHeader = trimmed.replace(GPT_SECTION_HEADER_RE, '').trim();
+    if (!withoutHeader) return;
+    // Skip negative/constraint clauses entirely
+    if (NEGATIVE_SECTION_RE.test(withoutHeader)) return;
+
+    // Extract trailing/inline Midjourney flags separated by spaces (e.g. "anime --ar 16:9 --stylize 250")
+    const flagSplit = withoutHeader.split(/(?=\s--[a-zA-Z]+)/g);
+    const body = flagSplit[0] ? flagSplit[0].trim() : '';
+    const flags = flagSplit.slice(1).map(f => f.trim()).filter(Boolean);
+
+    if (body) {
+      let cur = '';
+      let depth = 0;
+      for (let i = 0; i < body.length; i++) {
+        const ch = body[i];
+        if (ch === '(' || ch === '[') depth += 1;
+        else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
+        const isComma = ch === ',' && depth === 0;
+        const isSentenceDot = ch === '.' && depth === 0 && (i + 1 === body.length || /\s/.test(body[i + 1]));
+        if (isComma || isSentenceDot) {
+          const s = cur.trim();
+          if (s && !NEGATIVE_SECTION_RE.test(s)) parts.push(s);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      const tail = cur.trim();
+      if (tail && !NEGATIVE_SECTION_RE.test(tail)) parts.push(tail);
     }
+
+    flags.forEach(f => {
+      if (/^--no\b/i.test(f)) return;
+      parts.push(f);
+    });
+  };
+
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t) continue;
+    // If the entire line is Constraints: or Avoid:, skip the whole line
+    if (/^(?:Constraints\s*:\s*Do\s+not\s+add|Avoid\s*:)/i.test(t)) continue;
+    // Split multi-sentence lines containing "Avoid: ..." or "Constraints: ..."
+    const cutNeg = t.split(/(?:\.\s+|\s*,\s*)(?=(?:Constraints\s*:\s*Do\s+not\s+add|Avoid\s*:))/i)[0];
+    pushChunk(cutNeg);
   }
-  if (cur.trim()) parts.push(cur.trim());
   return parts;
 }
 
@@ -56,10 +98,18 @@ export function parseReversePrompt(raw, { categories = {}, catToStateKey = {}, e
     if (!stateKey || !cat || !Array.isArray(cat.items)) return;
     cat.items.forEach(item => {
       if (!extendedMode && item.extendedOnly) return;
-      [item.tag, item.tagSdxl].forEach(t => {
+      const sdxlOverride = SDXL_TAG_OVERRIDES[item.id];
+      const compactOverride = COMPACT_TAG_OVERRIDES[item.id];
+      const tagVariants = [item.tag, item.tagSdxl, sdxlOverride, compactOverride];
+      tagVariants.forEach(t => {
         if (!t || !t.trim()) return;
         const norm = t.toLowerCase().trim();
         candidates.push({ catKey, stateKey, isRadio: !cat.multi, item, norm });
+        // Also register first clause for compact-mode matching
+        const firstClause = norm.split(',')[0].trim();
+        if (firstClause && firstClause !== norm && firstClause.length >= 6) {
+          candidates.push({ catKey, stateKey, isRadio: !cat.multi, item, norm: firstClause });
+        }
       });
     });
   });
@@ -74,24 +124,31 @@ export function parseReversePrompt(raw, { categories = {}, catToStateKey = {}, e
   let weightCount = 0;
 
   const arRules = [
-    [/^--ar\s+9:16$/i, 'ar_portrait', '縦長(9:16)'],
-    [/^--ar\s+1:1$/i, 'ar_square', '正方形(1:1)'],
-    [/^--ar\s+16:9$/i, 'ar_landscape', '横長(16:9)'],
-    [/^--ar\s+4:5$/i, 'ar_4_5', 'SNS縦(4:5)'],
-    [/^--ar\s+2:3$/i, 'ar_2_3', 'ポートレート(2:3)'],
-    [/^--ar\s+3:4$/i, 'ar_3_4', 'イラスト縦(3:4)'],
-    [/^--ar\s+21:9$/i, 'ar_21_9', 'シネマ横(21:9)']
+    [/^(?:--ar\s+9:16|vertical 9:16 aspect ratio)$/i, 'ar_portrait', '縦長(9:16)'],
+    [/^(?:--ar\s+1:1|square 1:1 aspect ratio)$/i, 'ar_square', '正方形(1:1)'],
+    [/^(?:--ar\s+16:9|horizontal 16:9 aspect ratio)$/i, 'ar_landscape', '横長(16:9)'],
+    [/^(?:--ar\s+4:5|vertical 4:5 aspect ratio)$/i, 'ar_4_5', 'SNS縦(4:5)'],
+    [/^(?:--ar\s+2:3|portrait 2:3 aspect ratio)$/i, 'ar_2_3', 'ポートレート(2:3)'],
+    [/^(?:--ar\s+3:4|portrait 3:4 aspect ratio)$/i, 'ar_3_4', 'イラスト縦(3:4)'],
+    [/^(?:--ar\s+21:9|ultrawide 21:9 cinematic aspect ratio)$/i, 'ar_21_9', 'シネマ横(21:9)']
   ];
 
   tokens.forEach(tok => {
     const parsed = parseWeightedToken(tok);
-    const normTok = parsed.text.toLowerCase().replace(/\s+/g, ' ').trim();
+    let normTok = parsed.text.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!normTok) return;
+
+    // Strip natural-language lead-in prefixes emitted by promptBuilder
+    normTok = normTok
+      .replace(/^against a backdrop of\s+/i, '')
+      .replace(/^wearing\s+/i, '')
+      .trim();
     if (!normTok) return;
 
     const arHit = arRules.find(([re]) => re.test(normTok));
     if (arHit) {
       radioUpdates.aspectRatio = arHit[1];
-      matchedLabels.push(arHit[2]);
+      if (!matchedLabels.includes(arHit[2])) matchedLabels.push(arHit[2]);
       return;
     }
 

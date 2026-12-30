@@ -1,0 +1,226 @@
+// Concise Danbooru/NovelAI/SDXL tag overrides and fallback normalizer (zero DOM dependencies)
+
+export const SDXL_TAG_OVERRIDES = {
+  // composition (18)
+  cp1: 'full body',
+  cp2: 'cowboy shot',
+  cp3: 'upper body',
+  cp4: 'portrait, close-up',
+  cp5: 'three-quarter view',
+  cp6: 'from below, low angle',
+  cp7: 'from above, high angle',
+  cp8: 'dutch angle',
+  cp9: 'looking back, over shoulder',
+  cp10: 'framing, window frame',
+  cp11: 'extreme close-up, eyes focus',
+  cp12: 'wide shot, scenic',
+  cp13: 'over-the-shoulder, pov',
+  cp14: 'silhouette, backlighting',
+  cp15: 'front view, straight-on',
+  cp16: 'profile, side view',
+  cp17: "bird's-eye view, top-down",
+  cp18: "worm's-eye view, extreme low angle",
+
+  // expression (20)
+  ex1: 'gentle smile, calm',
+  ex2: 'soft smile, closed mouth',
+  ex3: 'grin, open mouth, happy',
+  ex4: 'smug, smirk',
+  ex5: 'determined, glare, furrowed brow',
+  ex6: 'angry, shouting, open mouth',
+  ex7: 'shy, blush, looking away',
+  ex8: 'surprised, wide eyes, open mouth',
+  ex9: 'melancholic, wistful smile',
+  ex10: 'expressionless, stoic',
+  ex11: 'wink, one eye closed, smile',
+  ex12: 'tearing up, crying',
+  ex13: 'jitome, half-closed eyes, flat mouth',
+  ex14: 'sleepy, drowsy, half-closed eyes',
+  ex15: 'tsundere, blush, pout',
+  ex16: ':3, cat mouth, fang',
+  ex17: 'pout, puffed cheeks',
+  ex18: 'yandere, manic grin, wide eyes',
+  ex_ext1: 'alluring smile, half-closed eyes',
+  ex_ext2: 'shy, blush, parted lips',
+
+  // lighting (12)
+  lt1: 'backlighting, rim light',
+  lt2: 'sunset, golden hour, long shadows',
+  lt3: 'dappled sunlight, sunbeam',
+  lt4: 'neon lights, cyan and magenta rim light',
+  lt5: 'cinematic lighting, depth of field',
+  lt6: 'soft window light, overcast',
+  lt7: 'campfire light, warm rim light',
+  lt8: 'late afternoon sunbeam, diagonal light',
+  lt9: 'streetlamp light, harsh shadows',
+  lt10: 'morning light, diffused, mist',
+  lt11: 'painterly background, cel-shaded character',
+  lt_ext1: 'warm moody lighting',
+
+  // lens (12)
+  ln1: 'wide-angle, 24mm',
+  ln2: '35mm lens, natural perspective',
+  ln3: 'depth of field, bokeh, 85mm',
+  ln4: 'full body, feet visible',
+  ln5: 'ultra-wide angle, foreshortening',
+  ln6: '50mm lens, balanced framing',
+  ln7: 'telephoto lens, compressed background, bokeh',
+  ln8: 'macro, sharp focus',
+  ln9: 'fisheye lens',
+  ln10: 'tilt-shift, miniature effect',
+  ln11: 'aerial view, top-down',
+  ln12: 'reflection, through glass',
+
+  // negativeSpace (8)
+  left_space: 'character right, empty space left',
+  right_space: 'character left, empty space right',
+  top_space: 'low subject, empty sky above',
+  wide_env: 'wide shot, vast landscape',
+  bottom_space: 'high subject, empty space below',
+  golden_offcenter: 'off-center, breathing space',
+  headroom_sky: 'low subject, open sky',
+  symmetric_margin: 'symmetrical, centered, open margin',
+
+  // ageGroup (6)
+  ag1: 'child',
+  ag2: 'young teen',
+  ag3: 'teenager, student',
+  ag4: 'young adult',
+  ag5: 'middle-aged, mature',
+  ag6: 'elderly, wrinkles',
+
+  // bodyType (8)
+  bt1: 'petite, small stature',
+  bt2: 'slender, narrow shoulders',
+  bt3: 'average build',
+  bt4: 'tall, graceful build',
+  bt5: 'muscular, broad shoulders',
+  bt11: 'plump, soft build',
+  bt12: 'tall, lean, long limbs',
+  bt_ext1: 'curvy',
+
+  // gaze (6)
+  gz1: 'looking at viewer, eye contact',
+  gz2: 'looking afar, distant gaze',
+  gz3: 'looking down, hands',
+  gz4: 'looking to the side',
+  gz5: 'downcast eyes',
+  gz_ext1: 'upturned eyes, alluring gaze',
+
+  // effect (12)
+  ef1: 'glowing particles',
+  ef2: 'cherry blossoms, falling petals',
+  ef3: 'rain, mist',
+  ef4: 'snowing',
+  ef5: 'wind, floating hair',
+  ef6: 'dust motes',
+  ef7: 'water ripples',
+  ef8: 'travel bag, folded cloak',
+  ef9: 'speed lines',
+  ef10: 'halftone, screentone',
+  ef11: 'lightning, aura, shockwave',
+  ef12: 'broken glass, flying shards',
+
+  // outfit (29)
+  of1: 'knight armor, breastplate, cape, gauntlets',
+  of2: 'mage dress, white and navy, gold trim, boots',
+  of3: 'leather tunic, hooded cloak, utility belt, boots',
+  of4: 'gothic lolita, frills, lace, ribbons, corset',
+  of5: 'cyberpunk, techwear jacket, neon accents, visor',
+  of6: 'bodysuit, mechanical armor, glowing core',
+  of7: 'crimson and black kimono, hakama, katana, tabi',
+  of8: 'miko, white kosode, red hakama',
+  of9: 'ninja, scarf, kunai',
+  of10: 'military uniform, epaulettes, medals, cape',
+  of11: 'school uniform, navy blazer, plaid skirt, ribbon',
+  of12: 'sailor uniform, pleated skirt, ribbon',
+  of13: 'hooded cloak, linen tunic, satchel, boots',
+  of14: 'lab coat, turtleneck, sci-fi badge',
+  of15: 'yukata, obi sash',
+  of16: 'business suit, dress shirt, necktie',
+  of17: 'oversized hoodie, jeans, sneakers',
+  of18: 'trench coat, sweater, scarf, ankle boots',
+  of19: 'maid outfit, frilled apron',
+  of20: 'idol costume, ribbons, skirt, thigh-high boots',
+  of21: 'qipao, cheongsam, side slit',
+  of22: 'nun habit, clerical robe',
+  of23: 'steampunk, leather corset, goggles, blouse',
+  of24: 'gakuran, black school uniform',
+  of25: 'denim overalls, t-shirt',
+  of_ext1: 'bikini, swimwear',
+  of_ext2: 'one-piece swimsuit',
+  of_ext3: 'evening dress, off-shoulder, high slit',
+  of_ext4: 'camisole, silk loungewear',
+
+  // background (50)
+  bg1: 'ancient ruins, stone pillars, overgrown',
+  bg2: 'cathedral, stained glass, rose window',
+  bg3: 'magical library, floating books, bookshelves',
+  bg4: 'cyberpunk city, neon signs, rain alley',
+  bg5: 'spaceship deck, giant window, starfield',
+  bg6: 'edo street, machiya, japanese castle',
+  bg7: 'shinto shrine, torii, stone lantern',
+  bg8: 'classroom, sunset, desks, chalkboard',
+  bg9: 'cafe, window seat, wooden table',
+  bg10: 'medieval town, cobblestone, lanterns',
+  bg11: 'sci-fi lab, stasis pods, hologram',
+  bg12: 'tatami dojo, shoji, engawa',
+  bg13: 'school rooftop, chain-link fence, blue sky',
+  bg14: 'railroad crossing, train platform, utility pole',
+  bg15: 'misty lake, distant mountains, horizon',
+  bg16: 'blue sky, cumulonimbus, meadow',
+  bg17: 'snowy landscape, pine trees',
+  bg18: 'magic circle, glowing runes, altar',
+  bg19: 'floating islands, sky temple, crystal',
+  bg20: 'command center, giant monitor, corridor',
+  bg21: 'bamboo forest, moonlight',
+  bg22: 'susuki field, mist, full moon',
+  bg23: 'night festival, lanterns, yatai',
+  bg24: 'battlefield, sword graveyard, banners',
+  bg25: 'ruined city, collapsed skyscrapers',
+  bg26: 'cracked asphalt, impact crater, debris',
+  bg27: 'energy barrier, hexagon shield',
+  bg28: 'night rooftop, helipad',
+  bg29: 'deep space, ringed planet, nebula',
+  bg30: 'space station, orbital ring',
+  bg31: 'astral plane, dimension rift, shattered glass',
+  bg32: 'skyscraper district, elevated highway',
+  bg33: 'rice paddies, farm road, mountains',
+  bg34: 'abandoned subway station',
+  bg35: 'susuki field, full moon',
+  bg36: 'pedestrian bridge, busy road',
+  bg37: 'countryside train station, single track',
+  bg38: 'sword graveyard, barren plain',
+  bg39: 'modern bedroom, bed, study desk, window',
+  bg40: 'living room, sofa, coffee table, sunlight',
+  bg41: 'dim room, night, desk lamp, bookshelf',
+  bg42: 'apartment window, white curtains, daylight',
+  bg43: 'modern library, reading table, bookshelves',
+  bg44: 'shopping street, storefronts, daytime',
+  bg45: 'city intersection, crosswalk, traffic light',
+  bg46: 'convenience store, night, storefront',
+  bg47: 'residential street, hillside, utility pole',
+  bg48: 'city park, bench, leafy trees',
+  bg49: 'shopping district, boutiques, promenade',
+  bg50: 'back alley, after rain, vending machine'
+};
+
+export const COMPACT_TAG_OVERRIDES = {
+  left_space: 'subject in far right quarter, open empty left space',
+  right_space: 'subject in far left quarter, open empty right space',
+  top_space: 'subject in lower quarter, open empty sky above'
+};
+
+export function toSdxlTagFallback(rawTag) {
+  let s = String(rawTag || '').trim();
+  if (!s) return '';
+  s = s
+    .replace(/^against a backdrop of\s+/i, '')
+    .replace(/^wearing\s+(?:a|an|the)?\s*/i, '')
+    .replace(/^subject\s+(?:standing|positioned)\s+in\s+(?:the\s+)?/i, '')
+    .replace(/^single\s+/i, '')
+    .replace(/\s*;\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}

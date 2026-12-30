@@ -7,7 +7,9 @@ import { COLOR_HEX_MAP } from '../src/modules/colorHarmony.js';
 import { STANDARD_STYLE_MAP, getActiveConflictsForState } from '../src/modules/compatibility.js';
 import { INTERMEDIATE_CATEGORY_META, GUIDE_MOOD_LABELS } from '../src/modules/guideCompanion.js';
 import { HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, HANDS_FREE_PROPS } from '../src/modules/gacha.js';
-import { createBlankAppState, sanitizeSvgMarkup } from '../src/modules/storage.js';
+import { createBlankAppState, buildPresetAppState, sanitizeSvgMarkup } from '../src/modules/storage.js';
+import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES } from '../src/modules/sdxlTagMap.js';
+import { buildPromptBlocksCore, formatPromptBlocksCore, evaluatePromptLintCore } from '../src/modules/promptBuilder.js';
 import { LUCIDE_ICON_PATHS } from '../src/ui/icons.js';
 
 const LINT_NG = /\b(masterpiece|best quality|highly detailed|epic|beautiful|without|no shadow|no text|no watermark|no clutter|8k|4k|transparent background|checkerboard|rule of thirds)\b/i;
@@ -53,15 +55,20 @@ test('STANDARD_STYLE_MAP covers all 21 styles and COLOR_HEX_MAP covers all 11 pa
   }
 });
 
-test('all 16 presets have clean top-level schema and zero compatibility conflicts', () => {
+test('all 16 presets have clean top-level schema, zero conflicts, and zero lint warnings in compact mode', () => {
   const allowedKeys = new Set(['step', 'title', 'desc', 'state']);
   assert.equal(DEFAULT_CONFIG.presets.length, 16);
   DEFAULT_CONFIG.presets.forEach((p, idx) => {
     const extraKeys = Object.keys(p).filter(k => !allowedKeys.has(k));
     assert.deepEqual(extraKeys, [], `preset[${idx}] has misplaced top-level keys: ${extraKeys.join(', ')}`);
-    const st = { ...createBlankAppState(), step: p.step, ...(p.state || {}) };
+    const st = buildPresetAppState(createBlankAppState(), p, DEFAULT_CONFIG.defaultNegative);
     const conflicts = getActiveConflictsForState(st);
     assert.deepEqual(conflicts, [], `preset[${idx}] (${p.title}) has conflicts: ${JSON.stringify(conflicts)}`);
+    const text = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), st.modelDialect);
+    const wc = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const lint = evaluatePromptLintCore(st, DEFAULT_CONFIG, text, wc);
+    assert.equal(lint.status, 'ok', `preset[${idx}] (${p.title}) lint status=${lint.status}: ${lint.warnings.join('; ')}`);
+    assert.deepEqual(lint.warnings, [], `preset[${idx}] (${p.title}) lint warnings (${wc}w): ${lint.warnings.join('; ')}`);
   });
 });
 
@@ -227,13 +234,14 @@ test('all 23 intermediate categories have valid moods, 100% desc coverage, and l
   }
 });
 
-test('index.html contains all top-docked guide bar IDs and undo/redo IDs', () => {
+test('index.html contains all top-docked guide bar IDs, undo/redo IDs, and ver2.59 UX IDs', () => {
   const html = fs.readFileSync('index.html', 'utf8');
   const required = [
     'guide-widget',
     'guide-bubble',
     'guide-text',
     'guide-mood-label',
+    'guide-history-list',
     'btn-guide-avatar',
     'btn-guide-next-tip',
     'btn-guide-close',
@@ -242,14 +250,26 @@ test('index.html contains all top-docked guide bar IDs and undo/redo IDs', () =>
     'guide-reopen-dot',
     'btn-global-undo',
     'btn-global-redo',
-    'base-quality-dialect-hint'
+    'base-quality-dialect-hint',
+    'ui-mode-toggle',
+    'btn-ui-mode-simple',
+    'btn-ui-mode-pro',
+    'btn-switch-to-pro-hint',
+    'quickstart-bar',
+    'btn-density-compact',
+    'btn-density-detailed',
+    'extract-mode-badge',
+    'chk-sync-extract-step',
+    'chk-emit-nsfw',
+    'emit-nsfw-row',
+    'sdxl-aspect-note'
   ];
   for (const id of required) {
     assert.ok(html.includes(`id="${id}"`), `missing required ID #${id}`);
   }
 });
 
-test('all 12 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
+test('all 13 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
   const expectedModules = [
     'colorHarmony.js',
     'compatibility.js',
@@ -259,6 +279,7 @@ test('all 12 domain modules exist under src/modules/ and all 12 UI modules exist
     'negativePacks.js',
     'promptBuilder.js',
     'reverseImport.js',
+    'sdxlTagMap.js',
     'searchHelper.js',
     'specCardExporter.js',
     'storage.js',
@@ -283,6 +304,21 @@ test('all 12 domain modules exist under src/modules/ and all 12 UI modules exist
   ].sort();
   const actualUi = fs.readdirSync('src/ui').filter(f => f.endsWith('.js')).sort();
   assert.deepEqual(actualUi, expectedUi);
+});
+
+test('SDXL_TAG_OVERRIDES and COMPACT_TAG_OVERRIDES reference valid catalog IDs and pass LINT_NG', () => {
+  const validIds = new Set(
+    Object.values(DEFAULT_CONFIG.categories).flatMap(c => (c.items || []).map(i => i.id))
+  );
+  for (const [id, tag] of Object.entries(SDXL_TAG_OVERRIDES)) {
+    assert.ok(validIds.has(id), `SDXL_TAG_OVERRIDES has unknown id: ${id}`);
+    assert.ok(!LINT_NG.test(tag), `SDXL_TAG_OVERRIDES lint NG on ${id}: ${tag}`);
+  }
+  for (const [id, tag] of Object.entries(COMPACT_TAG_OVERRIDES)) {
+    assert.ok(validIds.has(id), `COMPACT_TAG_OVERRIDES has unknown id: ${id}`);
+    assert.ok(!LINT_NG.test(tag), `COMPACT_TAG_OVERRIDES lint NG on ${id}: ${tag}`);
+  }
+  assert.ok(Object.keys(SDXL_TAG_OVERRIDES).length >= 180);
 });
 
 test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS reference valid item IDs', () => {

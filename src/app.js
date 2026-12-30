@@ -1,4 +1,4 @@
-// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.58)
+// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.59)
 import {
   CHAR_STATE_KEYS,
   ACTION_STATE_KEYS,
@@ -149,6 +149,7 @@ const ctx = {
   updateStepProgressUI: () => stepNav.updateStepProgressUI(),
   updateModelDialectOptions: () => stepNav.updateModelDialectOptions(),
   setExtendedMode: (enabled) => stepNav.setExtendedMode(enabled),
+  autoExpandPrimaryBlockForStep: (step) => stepNav.autoExpandPrimaryBlockForStep(step),
   syncStartScreenUI: () => startScreen.syncStartScreenUI(),
   applyCategorySelection: (catKey, stateKey, item, isRadio) => chipsView.applyCategorySelection(catKey, stateKey, item, isRadio),
   buildJapaneseRecipe: () => previewPanel.buildJapaneseRecipe(),
@@ -162,6 +163,7 @@ const ctx = {
 
 function renderAll({ forceChips = false } = {}) {
   stepNav.updateStepUI();
+  stepNav.syncUiModeButtons();
   chipsView.renderChangedCategories({ forceAll: forceChips });
   chipsView.updateOutfitComboPreview();
   chipsView.updateStyleEffectGuide();
@@ -171,6 +173,7 @@ function renderAll({ forceChips = false } = {}) {
   stepNav.syncExtendedModeCheckboxes();
   stepNav.updateModelDialectOptions();
   previewPanel.syncFormControls();
+  previewPanel.updateDensityUI();
 
   chipsView.renderAllSnippets();
   chipsView.updateStep1OutfitUI();
@@ -180,6 +183,7 @@ function renderAll({ forceChips = false } = {}) {
   toolsPanel.renderGachaLockChips();
   toolsPanel.renderAtmosphereChips();
   previewPanel.updateExtractPartialWarning();
+  previewPanel.updateExtractControlsUI();
   toolsPanel.renderColorBalanceBar();
   toolsPanel.renderEmphasisTray();
   chipsView.updateDetailCountBadges();
@@ -312,6 +316,12 @@ styleDnaAndSpecCard.bindEvents();
 bindQuickActionsAndUndo();
 
 window.addEventListener('DOMContentLoaded', () => {
+  let savedUiMode = 'simple';
+  try {
+    const raw = localStorage.getItem('ai_char_ui_mode');
+    if (raw === 'pro' || raw === 'simple') savedUiMode = raw;
+  } catch (e) {}
+  stepNav.applyUiMode(savedUiMode, { persist: false, silent: true });
   renderAll({ forceChips: true });
   recordsModal.updateRecordsBadge();
   startScreen.syncStartScreenUI();

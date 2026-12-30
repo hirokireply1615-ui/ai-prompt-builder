@@ -235,3 +235,17 @@ body {
 body.start-active .guide-bar {
   display: none !important;
 }
+
+/* Simple / Pro UI Mode (ver2.59) */
+body.ui-simple .pro-only {
+  display: none !important;
+}
+body:not(.ui-simple) .simple-only {
+  display: none !important;
+}
+.guide-bar.guide-expanded .guide-history-list {
+  display: block !important;
+}
+.guide-history-list:empty {
+  display: none !important;
+}

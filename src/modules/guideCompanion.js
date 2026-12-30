@@ -249,6 +249,30 @@ export const FEATURE_TOGGLE_GUIDES = {
       label: '白背景固定',
       text: '白背景固定OFF：背景・ライティング・季節フィルターの空気がしっかり反映されます。'
     }
+  },
+  syncExtractWithStep: {
+    on: {
+      mood: 'wink',
+      label: '抽出連動',
+      text: '抽出範囲をステップに連動ON：Step切替に合わせて出力対象も自動で切り替わります。'
+    },
+    off: {
+      mood: 'neutral',
+      label: '抽出連動',
+      text: '抽出範囲をステップに連動OFF：Stepを移動しても手動の抽出範囲を維持します。'
+    }
+  },
+  emitNsfwTag: {
+    on: {
+      mood: 'worried',
+      label: 'NSFW出力',
+      text: 'NSFWタグ出力ON：成人年齢かつ拡張モード時のみ先頭に「nsfw」タグを付与します。'
+    },
+    off: {
+      mood: 'neutral',
+      label: 'NSFW出力',
+      text: 'NSFWタグ出力OFF：大人向け衣装や雰囲気を選んでも「nsfw」タグは出力しません。'
+    }
   }
 };
 
@@ -272,6 +296,32 @@ export const DIALECT_GUIDES = {
     mood: 'happy',
     label: 'AI最適化',
     text: 'ChatGPT (GPT Image)形式：情景文と「Constraints:」の制約枠を分けて誤解を防ぎます。'
+  }
+};
+
+export const DENSITY_GUIDES = {
+  compact: {
+    mood: 'wink',
+    label: '語数モード',
+    text: '簡潔モード：各要素の要点を1〜2句に絞り、AIに伝わりやすい80語前後を目指します。'
+  },
+  detailed: {
+    mood: 'smug',
+    label: '語数モード',
+    text: '詳細モード：全修飾句と補助描写をそのまま出力します。細部を作り込みたいときに。'
+  }
+};
+
+export const UI_MODE_GUIDES = {
+  simple: {
+    mood: 'happy',
+    label: 'UIモード',
+    text: 'かんたん表示：まずは必須のブロックだけを表示してスッキリ作れます。'
+  },
+  pro: {
+    mood: 'smug',
+    label: 'UIモード',
+    text: 'こだわり表示：線・塗り3層や質感・HEX・詳細アコーディオンをすべて表示します。'
   }
 };
 
@@ -323,6 +373,18 @@ export function buildToggleGuideMessage(toggleKey, enabled) {
 
 export function buildDialectGuideMessage(dialect) {
   const picked = DIALECT_GUIDES[dialect];
+  if (!picked) return null;
+  return { mood: picked.mood, label: picked.label, text: picked.text };
+}
+
+export function buildDensityGuideMessage(density) {
+  const picked = DENSITY_GUIDES[density];
+  if (!picked) return null;
+  return { mood: picked.mood, label: picked.label, text: picked.text };
+}
+
+export function buildUiModeGuideMessage(uiMode) {
+  const picked = UI_MODE_GUIDES[uiMode];
   if (!picked) return null;
   return { mood: picked.mood, label: picked.label, text: picked.text };
 }

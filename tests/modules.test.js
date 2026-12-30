@@ -38,7 +38,9 @@ import {
   formatConciseGuideText,
   buildSelectionGuideMessage,
   buildToggleGuideMessage,
-  buildDialectGuideMessage
+  buildDialectGuideMessage,
+  buildDensityGuideMessage,
+  buildUiModeGuideMessage
 } from '../src/modules/guideCompanion.js';
 import { createHistoryManager } from '../src/modules/history.js';
 import { computeChipGroupSignature } from '../src/ui/chipsView.js';
@@ -407,4 +409,75 @@ test('chipsView: computeChipGroupSignature changes only on relevant state, confl
     configRevision: 1
   });
   assert.notEqual(sigBase, sigConfigBump);
+});
+
+// --- ver2.59 reverseImport & guideCompanion tests ---
+test('reverseImport: parses all 4 dialect formats and skips negative/constraint clauses', () => {
+  const catToStateKey = {
+    style: 'style',
+    composition: 'composition',
+    hairColor: 'hairColor',
+    outfit: 'outfit',
+    background: 'background',
+    aspectRatio: 'aspectRatio'
+  };
+  const opts = { categories: DEFAULT_CONFIG.categories, catToStateKey, extendedMode: false };
+
+  // GPT Image with section headers + Constraints ignored
+  const gptRaw = [
+    'Style: Japanese light novel cover illustration',
+    'Subject: silver hair',
+    'Pose & Outfit: wearing ornate knight armor',
+    'Scene & Lighting: against a backdrop of ancient ruins',
+    'Aspect Ratio: vertical 9:16 aspect ratio',
+    'Constraints: Do not add crimson hair, blurry.'
+  ].join('\n');
+  const gptParsed = parseReversePrompt(gptRaw, opts);
+  assert.equal(gptParsed.radioUpdates.style, 'st2');
+  assert.equal(gptParsed.radioUpdates.hairColor, 'hc1');
+  assert.equal(gptParsed.radioUpdates.outfit, 'of1');
+  assert.equal(gptParsed.radioUpdates.background, 'bg1');
+  assert.equal(gptParsed.radioUpdates.aspectRatio, 'ar_portrait');
+  assert.ok(!gptParsed.unmatched.some(u => /constraints|blurry/i.test(u)));
+
+  // Gemini period-separated sentences + Avoid ignored
+  const gemRaw = 'silver hair. against a backdrop of ancient ruins. Avoid: blurry, extra fingers. vertical 9:16 aspect ratio';
+  const gemParsed = parseReversePrompt(gemRaw, opts);
+  assert.equal(gemParsed.radioUpdates.hairColor, 'hc1');
+  assert.equal(gemParsed.radioUpdates.background, 'bg1');
+  assert.ok(!gemParsed.unmatched.some(u => /avoid|blurry|fingers/i.test(u)));
+
+  // Midjourney space-separated flags (--no skipped, --ar parsed)
+  const mjRaw = 'silver hair, ancient ruins --no bad hands, blurry --ar 16:9';
+  const mjParsed = parseReversePrompt(mjRaw, opts);
+  assert.equal(mjParsed.radioUpdates.hairColor, 'hc1');
+  assert.equal(mjParsed.radioUpdates.background, 'bg1');
+  assert.equal(mjParsed.radioUpdates.aspectRatio, 'ar_landscape');
+  assert.ok(!mjParsed.unmatched.some(u => /--no|blurry/i.test(u)));
+
+  // SDXL override tags reverse-matched
+  const sdxlRaw = 'cowboy shot, ancient ruins, knight armor';
+  const sdxlParsed = parseReversePrompt(sdxlRaw, opts);
+  assert.ok((sdxlParsed.arrayAdds.composition || []).includes('cp2'));
+  assert.equal(sdxlParsed.radioUpdates.background, 'bg1');
+  assert.equal(sdxlParsed.radioUpdates.outfit, 'of1');
+});
+
+test('guideCompanion: density, UI mode, and new toggle guides return valid moods and text', () => {
+  for (const d of ['compact', 'detailed']) {
+    const msg = buildDensityGuideMessage(d);
+    assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label && msg.text);
+  }
+  assert.equal(buildDensityGuideMessage('unknown'), null);
+
+  for (const m of ['simple', 'pro']) {
+    const msg = buildUiModeGuideMessage(m);
+    assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label && msg.text);
+  }
+  assert.equal(buildUiModeGuideMessage('unknown'), null);
+
+  for (const key of ['syncExtractWithStep', 'emitNsfwTag']) {
+    assert.ok(buildToggleGuideMessage(key, true));
+    assert.ok(buildToggleGuideMessage(key, false));
+  }
 });

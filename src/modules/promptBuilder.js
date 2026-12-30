@@ -6,6 +6,24 @@ import {
 } from './styleDna.js';
 import { getActiveNegativePackIds } from './negativePacks.js';
 import { getActiveConflictsForState } from './compatibility.js';
+import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES, toSdxlTagFallback } from './sdxlTagMap.js';
+export { COMPACT_TAG_OVERRIDES };
+
+const COMPACT_KEEP_ALL_CATS = new Set([
+  'sheetMode', 'gender', 'hairColor', 'eyeColor', 'outfitColor', 'aspectRatio'
+]);
+const COMPACT_KEEP_TWO_CATS = new Set([
+  'style', 'outfit', 'heldItem'
+]);
+
+export function compactTagPhrase(rawTag, catKey, _dialect = 'gemini_flux') {
+  const s = String(rawTag || '').trim();
+  if (!s || COMPACT_KEEP_ALL_CATS.has(catKey)) return s;
+  const parts = s.split(',').map(p => p.trim()).filter(Boolean);
+  if (parts.length <= 1) return s;
+  const maxClauses = COMPACT_KEEP_TWO_CATS.has(catKey) ? 2 : 1;
+  return parts.slice(0, maxClauses).join(', ');
+}
 
 export const ATMOSPHERE_FILTERS = {
   spring_morning: {
@@ -90,7 +108,9 @@ export function findRawTagFromConfig(config, catKey, id, modelDialect = 'gemini_
   if (!cat || !id) return '';
   const item = (cat.items || []).find(i => i.id === id);
   if (!item) return '';
-  if (modelDialect === 'sdxl_nai' && item.tagSdxl) return item.tagSdxl;
+  if (modelDialect === 'sdxl_nai') {
+    return item.tagSdxl || SDXL_TAG_OVERRIDES[item.id] || toSdxlTagFallback(item.tag);
+  }
   return item.tag;
 }
 
@@ -106,8 +126,15 @@ export function applyWeightFormat(rawTag, weight, dialect) {
 
 export function findTagFromConfig(config, state, catKey, id) {
   const dialect = (state && state.modelDialect) || 'gemini_flux';
-  const raw = findRawTagFromConfig(config, catKey, id, dialect);
+  let raw = findRawTagFromConfig(config, catKey, id, dialect);
   if (!raw) return '';
+  if (state && state.promptDensity === 'compact') {
+    if (dialect !== 'sdxl_nai' && COMPACT_TAG_OVERRIDES[id]) {
+      raw = COMPACT_TAG_OVERRIDES[id];
+    } else {
+      raw = compactTagPhrase(raw, catKey, dialect);
+    }
+  }
   const w = (state && state.tagWeights && state.tagWeights[`${catKey}:${id}`]) || 1;
   return applyWeightFormat(raw, w, dialect);
 }
@@ -208,6 +235,7 @@ export function buildJapaneseRecipeCore(state, config) {
 
 export function getStep1PartsCore(state, config) {
   const dialect = state.modelDialect || 'gemini_flux';
+  const isCompact = state.promptDensity === 'compact';
   const useQualityTags = (dialect === 'sdxl_nai');
   const ex = state.extractSteps || { 1: true, 2: true, 3: true };
   const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
@@ -222,7 +250,7 @@ export function getStep1PartsCore(state, config) {
       b1Parts.push(tag('deliverable', state.deliverable));
     }
   }
-  if (state.extendedMode && !['ag1', 'ag2'].includes(state.ageGroup)) {
+  if (state.extendedMode && state.emitNsfwTag && !['ag1', 'ag2'].includes(state.ageGroup)) {
     b1Parts.push('nsfw');
   }
   if (useQualityTags && state.baseQuality && config.baseQuality) {
@@ -234,9 +262,12 @@ export function getStep1PartsCore(state, config) {
   if (dnaStyleLocked && dnaCompiled.styleText) {
     b1Parts.push(dnaCompiled.styleText);
   } else {
+    const rawStyleTag = state.style ? findRawTagFromConfig(config, 'style', state.style, dialect) : '';
     if (state.style) b1Parts.push(tag('style', state.style));
-    if (state.linework) b1Parts.push(tag('linework', state.linework));
-    if (state.shadingBoundary) b1Parts.push(tag('shadingBoundary', state.shadingBoundary));
+    const skipLinework = isCompact && rawStyleTag && /\b(lineart|line art|ink lines?|outlines?|clean lines?|pencil-and-ink)\b/i.test(rawStyleTag);
+    if (state.linework && !skipLinework) b1Parts.push(tag('linework', state.linework));
+    const skipShading = isCompact && rawStyleTag && /\b(cel[- ]shad|two-tone cel|watercolor|impasto|thick paint|soft shad|painterly)/i.test(rawStyleTag);
+    if (state.shadingBoundary && !skipShading) b1Parts.push(tag('shadingBoundary', state.shadingBoundary));
     (state.finishing || []).forEach(id => {
       const t = tag('finishing', id);
       if (t) b1Parts.push(t);
@@ -287,15 +318,22 @@ export function getStep1PartsCore(state, config) {
 }
 
 export function getOutfitPartsArrayCore(state, config) {
+  const dialect = (state && state.modelDialect) || 'gemini_flux';
+  const isSdxl = dialect === 'sdxl_nai';
   const tag = (catKey, id) => findTagFromConfig(config, state, catKey, id);
   const parts = [];
   const oColor = state.outfitColor ? tag('outfitColor', state.outfitColor) : '';
   const oMain = state.outfit ? tag('outfit', state.outfit) : '';
   if (oColor && oMain) {
-    parts.push(`${oColor} ${oMain}`);
+    const wearMatch = oMain.match(/^wearing\s+(.+)$/i);
+    if (wearMatch) {
+      parts.push(isSdxl ? `${oColor} ${wearMatch[1]}` : `wearing ${oColor} ${wearMatch[1]}`);
+    } else {
+      parts.push(`${oColor} ${oMain}`);
+    }
   } else {
-    if (oMain) parts.push(oMain);
-    if (oColor) parts.push(`${oColor} attire`);
+    if (oMain) parts.push(isSdxl ? oMain.replace(/^wearing\s+/i, '') : oMain);
+    if (oColor) parts.push(`${oColor} ${isSdxl ? 'clothes' : 'attire'}`);
   }
   if (state.outfitColorPattern) parts.push(tag('outfitColorPattern', state.outfitColorPattern));
   (state.outfitParts || []).forEach(id => { const t = tag('outfitParts', id); if (t) parts.push(t); });
@@ -325,6 +363,8 @@ export function getEffectiveNegativeTextCore(state) {
 
 export function buildPromptBlocksCore(state, config) {
   const dialect = state.modelDialect || 'gemini_flux';
+  const isSdxl = dialect === 'sdxl_nai';
+  const isCompact = state.promptDensity === 'compact';
   const ex = state.extractSteps || { 1: true, 2: true, 3: true };
   const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
   const tag = (catKey, id) => findTagFromConfig(config, state, catKey, id);
@@ -371,24 +411,30 @@ export function buildPromptBlocksCore(state, config) {
   if (!dnaColorLocked && state.colorPalette) b4Parts.push(tag('colorPalette', state.colorPalette));
   if (state.autoEnrich) {
     if ((state.heldItem || []).some(id => ['hi1', 'hi2', 'hi3', 'hi5', 'hi8'].includes(id)) && !(state.pose || []).some(p => ['ps6', 'ps7'].includes(p))) {
-      b4Parts.push('natural grip with fingers wrapped around the handle');
+      b4Parts.push(isSdxl ? 'holding handle' : (isCompact ? 'natural grip on handle' : 'natural grip with fingers wrapped around the handle'));
     }
     if ((state.pose || []).includes('ps6') || (state.pose || []).includes('ps7')) {
-      b4Parts.push('both hands gripping the hilt firmly with realistic weight');
+      b4Parts.push(isSdxl ? 'two-handed grip' : (isCompact ? 'firm two-handed grip' : 'both hands gripping the hilt firmly with realistic weight'));
     } else if ((state.pose || []).includes('ps12')) {
-      b4Parts.push('hands naturally holding open the pages');
+      b4Parts.push(isSdxl ? 'holding open book' : (isCompact ? 'hands holding pages' : 'hands naturally holding open the pages'));
     }
   }
   if (state.candidGaze) {
-    b4Parts.push('gaze averted away from camera, absorbed in action, candid unposed moment');
+    b4Parts.push(isSdxl
+      ? 'looking away, candid'
+      : (isCompact
+          ? 'gaze averted, candid unposed moment'
+          : 'gaze averted away from camera, absorbed in action, candid unposed moment'));
   }
   if (state.actionExtra && state.actionExtra.trim()) b4Parts.push(state.actionExtra.trim());
 
   // Block 5: Background, Lighting, Texture, HEX, Effects
   const b5Parts = [];
-  const whiteBgTag = (dialect === 'sdxl_nai')
-    ? 'simple white background, studio lighting, flat color background, clear silhouette, no shadow on background'
-    : 'clean seamless pure white studio backdrop, even studio lighting, clear silhouette';
+  const whiteBgTag = isSdxl
+    ? 'simple white background, studio lighting, flat background, clear silhouette'
+    : (isCompact
+        ? 'pure white studio backdrop, even lighting, clear silhouette'
+        : 'clean seamless pure white studio backdrop, even studio lighting, clear silhouette');
 
   if (state.whiteBg) {
     b5Parts.push(whiteBgTag);
@@ -396,7 +442,8 @@ export function buildPromptBlocksCore(state, config) {
     if (state.background) {
       const bgTag = tag('background', state.background);
       if (bgTag) {
-        b5Parts.push(dialect !== 'sdxl_nai' ? `against a backdrop of ${bgTag}` : bgTag);
+        const useLeadIn = dialect !== 'sdxl_nai' && dialect !== 'midjourney';
+        b5Parts.push(useLeadIn ? `against a backdrop of ${bgTag}` : bgTag);
       }
     }
     if (dnaLightLocked && dnaCompiled.lightingText) {
@@ -430,41 +477,45 @@ export function buildPromptBlocksCore(state, config) {
     if (t) b5Parts.push(t);
   });
   if (state.subtractionMode) {
-    b5Parts.push('minimalist smooth fabric, seamless clean surfaces, featureless calm background');
+    b5Parts.push(isSdxl
+      ? 'clean surfaces, simple background'
+      : (isCompact
+          ? 'smooth fabric, calm simple background'
+          : 'minimalist smooth fabric, seamless clean surfaces, featureless calm background'));
   }
   if (!state.whiteBg && state.foreground) {
     b5Parts.push(tag('foreground', state.foreground));
   }
-  if (state.autoEnrich && !state.whiteBg && state.background) {
-    if ((state.lighting || []).length > 0) {
+  if (state.autoEnrich && !state.whiteBg && state.background && !isSdxl) {
+    if (!isCompact && (state.lighting || []).length > 0) {
       b5Parts.push('light interacting naturally across the character hair, clothes, and surrounding surfaces');
     }
     const celStyles = new Set(['st1', 'st2', 'st6', 'st11', 'st12', 'st15', 'st18', 'st19']);
-    if (celStyles.has(state.style)) {
+    if (!isCompact && celStyles.has(state.style)) {
       b5Parts.push('cel-shaded crisp character sharply layered over a soft matte painted environment');
     }
   }
   if (!dnaLightLocked && !state.whiteBg && state.atmosphereFilter && ATMOSPHERE_FILTERS[state.atmosphereFilter]) {
     const af = ATMOSPHERE_FILTERS[state.atmosphereFilter];
-    b5Parts.push(dialect === 'sdxl_nai' ? af.sdxl : af.natural);
+    b5Parts.push(isSdxl ? af.sdxl : af.natural);
   }
   if (state.bgExtra && state.bgExtra.trim()) b5Parts.push(state.bgExtra.trim());
 
   const resultBlocks = [];
   if (state.customPrefix && state.customPrefix.trim()) {
-    resultBlocks.push({ label: '先頭追記', text: state.customPrefix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
+    resultBlocks.push({ role: 'prefix', label: '先頭追記', text: state.customPrefix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
   }
   if (ex[1]) {
-    resultBlocks.push({ label: '① 品質・塗り', text: b1Parts.filter(Boolean).join(', '), color: 'bg-violet-100 text-violet-800 border-violet-200' });
+    resultBlocks.push({ role: 'style', label: '① 品質・塗り', text: b1Parts.filter(Boolean).join(', '), color: 'bg-violet-100 text-violet-800 border-violet-200' });
   }
   if (ex[2]) {
-    resultBlocks.push({ label: '② 構図', text: b2Parts.filter(Boolean).join(', '), color: 'bg-blue-100 text-blue-800 border-blue-200' });
+    resultBlocks.push({ role: 'composition', label: '② 構図', text: b2Parts.filter(Boolean).join(', '), color: 'bg-blue-100 text-blue-800 border-blue-200' });
   }
   if (ex[1]) {
-    resultBlocks.push({ label: '③ キャラ固定', text: b3Parts.filter(Boolean).join(', '), color: 'bg-amber-100 text-amber-800 border-amber-200' });
+    resultBlocks.push({ role: 'subject', label: '③ キャラ固定', text: b3Parts.filter(Boolean).join(', '), color: 'bg-amber-100 text-amber-800 border-amber-200' });
   }
   if (ex[2]) {
-    resultBlocks.push({ label: '④ 演技・衣装', text: b4Parts.filter(Boolean).join(', '), color: 'bg-rose-100 text-rose-800 border-rose-200' });
+    resultBlocks.push({ role: 'action', label: '④ 演技・衣装', text: b4Parts.filter(Boolean).join(', '), color: 'bg-rose-100 text-rose-800 border-rose-200' });
   }
 
   if (isOnlyStep1) {
@@ -486,19 +537,21 @@ export function buildPromptBlocksCore(state, config) {
     const customOutfitTag = customOutfitArr.join(', ');
     const step1OutfitText = customOutfitTag || defaultStep1Outfit;
     resultBlocks.push({
+      role: 'step1',
       label: customOutfitTag ? '① 基本衣装・姿勢' : '① 標準衣装・姿勢',
       text: `${defaultStep1Pose}, ${step1OutfitText}`,
       color: 'bg-slate-100 text-slate-700 border-slate-300'
     });
     resultBlocks.push({
+      role: 'step1',
       label: '① 白背景',
       text: whiteBgTag,
       color: 'bg-slate-100 text-slate-700 border-slate-300'
     });
   } else if (ex[3]) {
-    resultBlocks.push({ label: '⑤ 背景・光', text: b5Parts.filter(Boolean).join(', '), color: 'bg-emerald-100 text-emerald-800 border-emerald-200' });
+    resultBlocks.push({ role: 'scene', label: '⑤ 背景・光', text: b5Parts.filter(Boolean).join(', '), color: 'bg-emerald-100 text-emerald-800 border-emerald-200' });
   } else if (ex[1] && ex[2] && state.whiteBg) {
-    resultBlocks.push({ label: '白背景', text: whiteBgTag, color: 'bg-slate-100 text-slate-700 border-slate-300' });
+    resultBlocks.push({ role: 'scene', label: '白背景', text: whiteBgTag, color: 'bg-slate-100 text-slate-700 border-slate-300' });
   }
 
   const negClean = getEffectiveNegativeTextCore(state);
@@ -508,19 +561,21 @@ export function buildPromptBlocksCore(state, config) {
       const limit = (dnaAvoidLocked || hasPacks) ? 10 : 5;
       const mjNeg = negClean.split(',').map(s => s.trim()).filter(Boolean).slice(0, limit).join(', ');
       if (mjNeg) {
-        resultBlocks.push({ label: '抑制(--no)', text: `--no ${mjNeg}`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
+        resultBlocks.push({ role: 'negative', label: '抑制(--no)', text: `--no ${mjNeg}`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
       }
     } else if (dialect === 'gpt_image') {
-      resultBlocks.push({ label: '制約(GPT)', text: `Constraints: Do not add ${negClean}.`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
+      resultBlocks.push({ role: 'negative', label: '制約(GPT)', text: `Constraints: Do not add ${negClean}.`, color: 'bg-slate-200 text-slate-700 border-slate-300' });
     } else if (dialect === 'gemini_flux') {
       if (state.includeNegative) {
         resultBlocks.push({
+          role: 'negative',
           label: dnaAvoidLocked ? '除外・DNA(NG)' : '除外(Avoid)',
           text: `Avoid: ${negClean}.`,
           color: dnaAvoidLocked ? 'bg-violet-100 text-violet-900 border-violet-200' : 'bg-slate-200 text-slate-700 border-slate-300'
         });
       } else if (dnaAvoidLocked) {
         resultBlocks.push({
+          role: 'negative',
           label: 'スタイルDNA(NG)',
           text: `Avoid: ${dnaCompiled.avoidTokens.join(', ')}.`,
           color: 'bg-violet-100 text-violet-900 border-violet-200'
@@ -529,9 +584,10 @@ export function buildPromptBlocksCore(state, config) {
     }
   }
 
-  if (state.emitAspectRatio !== false) {
+  if (state.emitAspectRatio !== false && !isSdxl) {
     if (dnaCompLocked && dnaCompiled.aspectRatioRaw) {
       resultBlocks.push({
+        role: 'aspect',
         label: dialect === 'midjourney' ? '比率(--ar)' : '比率(JSON)',
         text: dialect === 'midjourney' ? `--ar ${dnaCompiled.aspectRatioRaw}` : `${dnaCompiled.aspectRatioRaw} aspect ratio`,
         color: 'bg-violet-100 text-violet-800 border-violet-200'
@@ -540,6 +596,7 @@ export function buildPromptBlocksCore(state, config) {
       const arInfo = ASPECT_RATIO_OUTPUT_MAP[state.aspectRatio];
       if (arInfo) {
         resultBlocks.push({
+          role: 'aspect',
           label: dialect === 'midjourney' ? '比率(--ar)' : '比率',
           text: dialect === 'midjourney' ? arInfo.mj : arInfo.text,
           color: 'bg-sky-100 text-sky-800 border-sky-200'
@@ -548,21 +605,86 @@ export function buildPromptBlocksCore(state, config) {
     }
   }
   if (state.customSuffix && state.customSuffix.trim()) {
-    resultBlocks.push({ label: '末尾追記', text: state.customSuffix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
+    resultBlocks.push({ role: 'suffix', label: '末尾追記', text: state.customSuffix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
   }
   return resultBlocks.filter(b => b.text);
 }
 
-export function formatPromptBlocksCore(blocks = [], _dialect = 'gemini_flux') {
-  const texts = (Array.isArray(blocks) ? blocks : [])
-    .map(b => (b && typeof b.text === 'string' ? b.text.trim() : ''))
-    .filter(Boolean);
-  if (texts.length === 0) return '';
-  let out = texts[0];
-  for (let i = 1; i < texts.length; i++) {
-    const next = texts[i];
-    const sep = (out.endsWith('.') || next.startsWith('--')) ? ' ' : ', ';
-    out += `${sep}${next}`;
+const GPT_ROLE_LABELS = {
+  style: 'Style',
+  subject: 'Subject',
+  composition: 'Composition',
+  action: 'Pose & Outfit',
+  scene: 'Scene & Lighting',
+  aspect: 'Aspect Ratio'
+};
+
+export function formatPromptBlocksCore(blocks = [], dialect = 'gemini_flux') {
+  const valid = (Array.isArray(blocks) ? blocks : [])
+    .filter(b => b && typeof b.text === 'string' && b.text.trim())
+    .map(b => ({ role: b.role || '', text: b.text.trim() }));
+  if (valid.length === 0) return '';
+
+  if (dialect === 'gpt_image') {
+    const lines = [];
+    const groupedStep1 = [];
+    valid.forEach(b => {
+      if (b.role === 'step1') {
+        groupedStep1.push(b.text);
+        return;
+      }
+      if (groupedStep1.length) {
+        lines.push(`Pose & Outfit: ${groupedStep1.join(', ')}`);
+        groupedStep1.length = 0;
+      }
+      if (GPT_ROLE_LABELS[b.role]) {
+        lines.push(`${GPT_ROLE_LABELS[b.role]}: ${b.text}`);
+      } else {
+        lines.push(b.text);
+      }
+    });
+    if (groupedStep1.length) {
+      lines.push(`Pose & Outfit: ${groupedStep1.join(', ')}`);
+    }
+    return lines.join('\n');
+  }
+
+  if (dialect === 'midjourney') {
+    const normal = [];
+    const flags = [];
+    valid.forEach(b => {
+      if (b.text.startsWith('--')) flags.push(b.text);
+      else normal.push(b.text);
+    });
+    const head = normal.join(', ');
+    if (!flags.length) return head;
+    if (!head) return flags.join(' ');
+    return `${head} ${flags.join(' ')}`;
+  }
+
+  if (dialect === 'sdxl_nai') {
+    let out = valid[0].text;
+    for (let i = 1; i < valid.length; i++) {
+      const next = valid[i].text;
+      const sep = next.startsWith('--') ? ' ' : ', ';
+      out += `${sep}${next}`;
+    }
+    return out;
+  }
+
+  // gemini_flux: clean period-and-space sentences (never "., "; space before "--")
+  let out = '';
+  for (let i = 0; i < valid.length; i++) {
+    const next = valid[i].text;
+    if (i === 0) {
+      out = next;
+    } else if (next.startsWith('--')) {
+      out += ` ${next}`;
+    } else if (/[.!?]$/.test(out)) {
+      out += ` ${next}`;
+    } else {
+      out += `. ${next}`;
+    }
   }
   return out;
 }
@@ -660,6 +782,10 @@ export function buildPatchPromptDataCore(state, config, targets = [], note = '')
 export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) {
   const safeText = String(text || '');
   const dialect = state.modelDialect || 'gemini_flux';
+  const isCompact = state.promptDensity !== 'detailed';
+  const fluxMax = isCompact ? 110 : 180;
+  const generalMax = isCompact ? 100 : 160;
+  const slimThreshold = isCompact ? 80 : 160;
   const warnings = [];
 
   if (/\b(masterpiece|best quality|highly detailed|epic|beautiful)\b/i.test(safeText)) {
@@ -674,11 +800,21 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
   if (/\b\d+%|rule of thirds/i.test(safeText)) {
     warnings.push('抽象比率(%/rule of thirds)は誤認されやすいため、領域対比（far right quarter 等）を推奨します');
   }
+  if (dialect === 'sdxl_nai' || dialect === 'midjourney') {
+    const jpRe = /[\u3040-\u30ff\u3400-\u9fff]/;
+    const freeFields = [
+      state.styleExtra, state.compExtra, state.charExtra,
+      state.actionExtra, state.bgExtra, state.customPrefix, state.customSuffix
+    ];
+    if (freeFields.some(v => v && jpRe.test(String(v)))) {
+      warnings.push('自由入力に日本語が含まれています。NovelAI / SDXL / Midjourney では英語タグで書くと反映精度が上がります');
+    }
+  }
   if ((state.lighting || []).length >= 3) {
     warnings.push('光源が3つ以上選択されています。単一主光源＋リムライト程度に絞ると立体感が安定します');
   }
-  if (dialect === 'gemini_flux' && wordCount > 110) {
-    warnings.push(`現在${wordCount}語です（FLUX/T5系は30〜80語前後が最も安定します）`);
+  if (dialect === 'gemini_flux' && wordCount > fluxMax) {
+    warnings.push(`現在${wordCount}語です（FLUX/T5系は${isCompact ? '30〜80語' : '180語以下'}前後が最も安定します）`);
   }
   if (state.step === 3 && !state.subtractionMode && (state.effect || []).length >= 3) {
     warnings.push('エフェクトが3個以上選択されています。引き算モードで情報を絞ると主役が際立ちます');
@@ -728,7 +864,7 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
     warnings.push('「モノクロ漫画」に「色トレス線」が指定されています。Gペン主線(lw3)との組み合わせがおすすめです');
   }
 
-  if (wordCount > 80 && warnings.length === 0) {
+  if (wordCount > generalMax && warnings.length === 0) {
     warnings.push(`現在${wordCount}語です。装飾を減らしてスッキリさせるとAIの再現度が上がります`);
   }
 
@@ -790,7 +926,7 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
     activeConflicts,
     status,
     message,
-    showSlimBtn: wordCount > 80,
+    showSlimBtn: wordCount > slimThreshold,
     showFixBtn: activeConflicts.length > 0,
     budget: {
       stylePct,

@@ -85,18 +85,32 @@ test('promptBuilder: applyWeightFormat across sdxl_nai and gemini_flux', () => {
   assert.equal(applyWeightFormat('', 1.2, 'sdxl_nai'), '');
 });
 
-test('promptBuilder: getOutfitPartsArrayCore combines outfitColor with outfit or attire fallback', () => {
+test('promptBuilder: getOutfitPartsArrayCore combines outfitColor with natural wearing grammar and SDXL fallback', () => {
   const s1 = createBlankAppState();
   s1.outfitColor = 'oc_red';
   s1.outfit = 'of1';
   const combo = getOutfitPartsArrayCore(s1, DEFAULT_CONFIG);
   assert.equal(combo.length, 1);
-  assert.ok(combo[0].startsWith('red '));
+  assert.ok(combo[0].startsWith('wearing red '), `expected "wearing red ...", got "${combo[0]}"`);
+  assert.ok(!combo[0].includes('red wearing'));
+
+  const s1Sdxl = createBlankAppState();
+  s1Sdxl.modelDialect = 'sdxl_nai';
+  s1Sdxl.outfitColor = 'oc_red';
+  s1Sdxl.outfit = 'of1';
+  const sdxlCombo = getOutfitPartsArrayCore(s1Sdxl, DEFAULT_CONFIG);
+  assert.equal(sdxlCombo.length, 1);
+  assert.ok(sdxlCombo[0].startsWith('red '), `expected "red ...", got "${sdxlCombo[0]}"`);
+  assert.ok(!sdxlCombo[0].includes('wearing'));
 
   const s2 = createBlankAppState();
   s2.outfitColor = 'oc_red';
-  const solo = getOutfitPartsArrayCore(s2, DEFAULT_CONFIG);
-  assert.deepEqual(solo, ['red attire']);
+  assert.deepEqual(getOutfitPartsArrayCore(s2, DEFAULT_CONFIG), ['red attire']);
+
+  const s2Sdxl = createBlankAppState();
+  s2Sdxl.modelDialect = 'sdxl_nai';
+  s2Sdxl.outfitColor = 'oc_red';
+  assert.deepEqual(getOutfitPartsArrayCore(s2Sdxl, DEFAULT_CONFIG), ['red clothes']);
 });
 
 test('promptBuilder: buildPromptBlocksCore handles all 4 AI dialects and negative caps', () => {
@@ -189,9 +203,13 @@ test('promptBuilder: Step 1 only, whiteBg/atmosphere, subtractionMode, and Style
   sub.includeNegative = true;
   sub.negativeText = 'blurry';
   const subText = joinedText(buildPromptBlocksCore(sub, DEFAULT_CONFIG));
-  assert.ok(subText.includes('minimalist smooth fabric'));
+  assert.ok(subText.includes('smooth fabric, calm simple background'));
   assert.ok(!subText.includes('floating glowing spirit particles'));
   assert.ok(subText.includes('intricate patterns'));
+
+  sub.promptDensity = 'detailed';
+  const subDetText = joinedText(buildPromptBlocksCore(sub, DEFAULT_CONFIG));
+  assert.ok(subDetText.includes('minimalist smooth fabric'));
 
   // Style DNA lock overrides style & color & avoid
   const dna = createBlankAppState();
@@ -578,22 +596,45 @@ test('storage: buildPresetAppState clears stale fields while preserving dialect 
   assert.equal(next.style, 'st2');
 });
 
-test('promptBuilder: formatPromptBlocksCore avoids Midjourney comma glitches and period-comma sequences', () => {
+test('promptBuilder: formatPromptBlocksCore formats all 4 AI dialects natively', () => {
   const mjText = formatPromptBlocksCore([
-    { label: '①', text: 'anime illustration' },
-    { label: '抑制(--no)', text: '--no bad hands, blurry' },
-    { label: '比率(--ar)', text: '--ar 9:16' },
-    { label: '末尾追記', text: '--stylize 250' }
+    { role: 'style', label: '①', text: 'anime illustration' },
+    { role: 'negative', label: '抑制(--no)', text: '--no bad hands, blurry' },
+    { role: 'aspect', label: '比率(--ar)', text: '--ar 9:16' },
+    { role: 'suffix', label: '末尾追記', text: '--stylize 250' }
   ], 'midjourney');
   assert.equal(mjText, 'anime illustration --no bad hands, blurry --ar 9:16 --stylize 250');
 
   const geminiText = formatPromptBlocksCore([
-    { label: '①', text: 'silver hair' },
-    { label: '除外', text: 'Avoid: blurry, bad hands.' },
-    { label: '比率', text: 'vertical 9:16 aspect ratio' }
+    { role: 'subject', label: '①', text: 'silver hair' },
+    { role: 'negative', label: '除外', text: 'Avoid: blurry, bad hands.' },
+    { role: 'aspect', label: '比率', text: 'vertical 9:16 aspect ratio' }
   ], 'gemini_flux');
-  assert.equal(geminiText, 'silver hair, Avoid: blurry, bad hands. vertical 9:16 aspect ratio');
+  assert.equal(geminiText, 'silver hair. Avoid: blurry, bad hands. vertical 9:16 aspect ratio');
   assert.ok(!geminiText.includes('., '));
+
+  const sdxlText = formatPromptBlocksCore([
+    { role: 'style', label: '①', text: 'anime style' },
+    { role: 'subject', label: '③', text: 'silver hair' },
+    { role: 'suffix', label: '末尾追記', text: '--seed 1' }
+  ], 'sdxl_nai');
+  assert.equal(sdxlText, 'anime style, silver hair --seed 1');
+
+  const gptState = createBlankAppState();
+  gptState.modelDialect = 'gpt_image';
+  gptState.style = 'st2';
+  gptState.hairColor = 'hc1';
+  gptState.outfit = 'of1';
+  gptState.background = 'bg1';
+  gptState.aspectRatio = 'ar_portrait';
+  gptState.includeNegative = true;
+  gptState.negativeText = 'blurry';
+  const gptText = formatPromptBlocksCore(buildPromptBlocksCore(gptState, DEFAULT_CONFIG), 'gpt_image');
+  assert.ok(gptText.includes('\nSubject: '));
+  assert.ok(gptText.includes('\nPose & Outfit: '));
+  assert.ok(gptText.includes('\nScene & Lighting: '));
+  assert.ok(gptText.includes('\nConstraints: Do not add blurry.'));
+  assert.ok(gptText.includes('\nAspect Ratio: vertical 9:16 aspect ratio'));
 });
 
 test('promptBuilder: buildJapaneseRecipeCore handles Step1-only outfitColor-only selection', () => {
@@ -617,4 +658,77 @@ test('storage: sanitizeSvgMarkup enforces whitelist tags and rejects dangerous S
   assert.equal(sanitizeSvgMarkup('<svg viewBox="0 0 20 20" onload="alert(1)"><circle/></svg>'), undefined);
   assert.equal(sanitizeSvgMarkup('<svg viewBox="0 0 20 20"><path style="fill:url(x)" d="M0 0"/></svg>'), undefined);
   assert.equal(sanitizeSvgMarkup('<div>not svg</div>'), undefined);
+});
+
+// --- ver2.59 prompt engine & gacha tests ---
+test('promptBuilder: compact vs detailed density, SDXL aspect omission, and Midjourney lead-in omission', () => {
+  const preset = DEFAULT_CONFIG.presets[12];
+  const compactState = buildPresetAppState({ ...createBlankAppState(), promptDensity: 'compact' }, preset, DEFAULT_CONFIG.defaultNegative);
+  const detailedState = buildPresetAppState({ ...createBlankAppState(), promptDensity: 'detailed' }, preset, DEFAULT_CONFIG.defaultNegative);
+
+  const compactText = formatPromptBlocksCore(buildPromptBlocksCore(compactState, DEFAULT_CONFIG), 'gemini_flux');
+  const detailedText = formatPromptBlocksCore(buildPromptBlocksCore(detailedState, DEFAULT_CONFIG), 'gemini_flux');
+  const wc = s => s.trim().split(/\s+/).length;
+  assert.ok(wc(compactText) < wc(detailedText), `expected compact (${wc(compactText)}w) < detailed (${wc(detailedText)}w)`);
+
+  // SDXL omits natural-language aspect ratio block
+  const sdxlAr = createBlankAppState();
+  sdxlAr.modelDialect = 'sdxl_nai';
+  sdxlAr.aspectRatio = 'ar_portrait';
+  sdxlAr.emitAspectRatio = true;
+  assert.ok(!buildPromptBlocksCore(sdxlAr, DEFAULT_CONFIG).some(b => b.role === 'aspect'));
+
+  // Midjourney omits "against a backdrop of"
+  const mjBg = createBlankAppState();
+  mjBg.modelDialect = 'midjourney';
+  mjBg.background = 'bg1';
+  const mjText = formatPromptBlocksCore(buildPromptBlocksCore(mjBg, DEFAULT_CONFIG), 'midjourney');
+  assert.ok(!mjText.includes('against a backdrop of'));
+  assert.ok(mjText.includes('ancient ruins'));
+});
+
+test('promptBuilder: emitNsfwTag gates nsfw output and minor ageGroups stay blocked', () => {
+  const s = createBlankAppState();
+  s.modelDialect = 'sdxl_nai';
+  s.extendedMode = true;
+  s.ageGroup = 'ag4';
+  s.emitNsfwTag = false;
+  assert.ok(!joinedText(buildPromptBlocksCore(s, DEFAULT_CONFIG)).split(/,\s*/).includes('nsfw'));
+
+  s.emitNsfwTag = true;
+  assert.ok(joinedText(buildPromptBlocksCore(s, DEFAULT_CONFIG)).split(/,\s*/).includes('nsfw'));
+
+  s.ageGroup = 'ag1';
+  assert.ok(!joinedText(buildPromptBlocksCore(s, DEFAULT_CONFIG)).split(/,\s*/).includes('nsfw'));
+  s.ageGroup = 'ag2';
+  assert.ok(!joinedText(buildPromptBlocksCore(s, DEFAULT_CONFIG)).split(/,\s*/).includes('nsfw'));
+});
+
+test('promptBuilder: JP free-input lint hint triggers only on sdxl_nai and midjourney', () => {
+  const jpState = createBlankAppState();
+  jpState.charExtra = '銀の髪飾り';
+
+  jpState.modelDialect = 'gemini_flux';
+  assert.ok(!evaluatePromptLintCore(jpState, DEFAULT_CONFIG, 'silver hair', 2).warnings.some(w => w.includes('日本語')));
+
+  jpState.modelDialect = 'sdxl_nai';
+  assert.ok(evaluatePromptLintCore(jpState, DEFAULT_CONFIG, 'silver hair', 2).warnings.some(w => w.includes('日本語')));
+
+  jpState.modelDialect = 'midjourney';
+  assert.ok(evaluatePromptLintCore(jpState, DEFAULT_CONFIG, 'silver hair', 2).warnings.some(w => w.includes('日本語')));
+});
+
+test('gacha: 50-run fuzz produces zero conflicts and zero lint warnings in compact gemini_flux mode', () => {
+  const rng = createSeededRng(20261230);
+  for (let i = 0; i < 50; i++) {
+    const { nextState } = runLockedCompatibleGachaCore(createBlankAppState(), DEFAULT_CONFIG, { rng });
+    const text = formatPromptBlocksCore(buildPromptBlocksCore(nextState, DEFAULT_CONFIG), nextState.modelDialect);
+    const wc = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const lint = evaluatePromptLintCore(nextState, DEFAULT_CONFIG, text, wc);
+    assert.deepEqual(lint.activeConflicts, [], `gacha run ${i} conflict: ${JSON.stringify(lint.activeConflicts)}`);
+    assert.deepEqual(lint.warnings, [], `gacha run ${i} warning (${wc}w): ${lint.warnings.join('; ')}`);
+    if (nextState.style === 'st20' || nextState.style === 'st21') {
+      assert.equal(nextState.whiteBg, true, `pixel art style ${nextState.style} should default to whiteBg=true`);
+    }
+  }
 });

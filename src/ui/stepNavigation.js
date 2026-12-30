@@ -1,4 +1,5 @@
 // Step navigation, block expand/collapse, focus mode, extended mode, and model dialect options
+import { buildUiModeGuideMessage } from '../modules/guideCompanion.js';
 
 export function createStepNavigation(ctx) {
   const getState = () => ctx.getState();
@@ -58,16 +59,56 @@ export function createStepNavigation(ctx) {
   }
 
   function syncExtendedModeCheckboxes() {
-    const isExt = Boolean(getState().extendedMode);
+    const appState = getState();
+    const isExt = Boolean(appState.extendedMode);
     ['chk-extended-mode', 'chk-editor-extended-mode', 'start-extended-toggle'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.checked = isExt;
     });
+    const emitRow = document.getElementById('emit-nsfw-row');
+    const emitChk = document.getElementById('chk-emit-nsfw');
+    if (emitRow) emitRow.classList.toggle('hidden', !isExt);
+    if (emitChk) emitChk.checked = Boolean(appState.emitNsfwTag);
     const pill = document.getElementById('editor-extended-pill');
     if (pill) {
       pill.className = isExt
         ? 'inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-800 cursor-pointer select-none shrink-0 transition-colors'
         : 'inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 cursor-pointer select-none shrink-0 transition-colors';
+    }
+  }
+
+  function syncUiModeButtons() {
+    const mode = getState().uiMode === 'pro' ? 'pro' : 'simple';
+    const isSimple = mode === 'simple';
+    document.body.classList.toggle('ui-simple', isSimple);
+    const btnSimple = document.getElementById('btn-ui-mode-simple');
+    const btnPro = document.getElementById('btn-ui-mode-pro');
+    if (btnSimple) {
+      btnSimple.setAttribute('aria-pressed', isSimple ? 'true' : 'false');
+      btnSimple.className = isSimple
+        ? 'px-2 py-1 rounded-lg bg-white text-indigo-700 shadow-sm transition-all'
+        : 'px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+    }
+    if (btnPro) {
+      btnPro.setAttribute('aria-pressed', !isSimple ? 'true' : 'false');
+      btnPro.className = !isSimple
+        ? 'px-2 py-1 rounded-lg bg-white text-indigo-700 shadow-sm transition-all'
+        : 'px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+    }
+  }
+
+  function applyUiMode(mode, { persist = true, silent = false } = {}) {
+    const safeMode = mode === 'pro' ? 'pro' : 'simple';
+    getState().uiMode = safeMode;
+    syncUiModeButtons();
+    if (persist) {
+      try { localStorage.setItem('ai_char_ui_mode', safeMode); } catch (e) {}
+    }
+    if (!silent) {
+      const guideMsg = buildUiModeGuideMessage(safeMode);
+      if (guideMsg) ctx.setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
+      ctx.showToast(safeMode === 'simple' ? 'かんたん表示に切り替えました' : 'こだわり表示に切り替えました');
+      ctx.scheduleDraftSave();
     }
   }
 
@@ -92,6 +133,7 @@ export function createStepNavigation(ctx) {
         ctx.showToast('大人向け拡張モードをONにしました');
       }
     } else {
+      appState.emitNsfwTag = false;
       clearExtendedSelections();
       ctx.showToast('大人向け拡張モードをOFFにしました');
     }
@@ -187,19 +229,19 @@ export function createStepNavigation(ctx) {
       if (appState.step === 1) {
         banner.className = 'rounded-xl p-3.5 border flex items-start gap-3 text-sm bg-indigo-50/70 border-indigo-200 text-indigo-900';
         bTitle.textContent = 'ステップ①：キャラの顔・髪・画風を決める（基準画像づくり）';
-        bDesc.textContent = 'やり方：①画風と③キャラの特徴を選ぶ → ②右の「①のみ」を押して「指示文ごとコピー」→ ③チャットに貼って画像を生成！画像が出たら「ステップ②」へ進みます。';
+        bDesc.textContent = '①画風と③キャラを選んで、右のコピーボタンで基準画像を作ります。';
         sheetSection.classList.remove('hidden');
         sheetHint.classList.remove('hidden');
       } else if (appState.step === 2) {
         banner.className = 'rounded-xl p-3.5 border flex items-start gap-3 text-sm bg-amber-50/80 border-amber-200 text-amber-900';
         bTitle.textContent = 'ステップ②：さっきのキャラのままポーズや服を変える';
-        bDesc.textContent = 'やり方：②構図と④ポーズ・表情・服を選ぶ → 右の「②のみ」または「②+③」でコピー → チャットに貼ると、前のキャラの顔や髪を保ったまま変化させられます。';
+        bDesc.textContent = '②構図と④表情・ポーズ・服を選んで、キャラを動かします。';
         sheetSection.classList.add('hidden');
         sheetHint.classList.add('hidden');
       } else {
         banner.className = 'rounded-xl p-3.5 border flex items-start gap-3 text-sm bg-emerald-50/80 border-emerald-200 text-emerald-900';
         bTitle.textContent = 'ステップ③：背景と光を加えて完成イラストにする';
-        bDesc.textContent = 'やり方：「白背景」のチェックを外し、⑤背景や光を選ぶ → 右の「③のみ」または「②+③」でコピー → チャットに貼ると、背景に馴染んだ一枚絵になります。';
+        bDesc.textContent = '白背景を外して⑤背景・光を選び、完成イラストに仕上げます。';
         sheetSection.classList.add('hidden');
         sheetHint.classList.add('hidden');
       }
@@ -293,6 +335,21 @@ export function createStepNavigation(ctx) {
     syncToggleAllButtonLabel();
   }
 
+  function autoExpandPrimaryBlockForStep(step) {
+    const safeStep = Math.min(3, Math.max(1, Number(step) || 1));
+    const visibleMap = { 1: [1, 2, 3], 2: [2, 4], 3: [5] };
+    const primaryMap = { 1: [1, 3], 2: [4], 3: [5] };
+    const stepBlocks = visibleMap[safeStep] || [1, 3];
+    const anyOpen = stepBlocks.some(n => {
+      const body = document.getElementById(`block-body-${n}`);
+      return body && !body.classList.contains('hidden');
+    });
+    if (!anyOpen) {
+      (primaryMap[safeStep] || []).forEach(n => setBlockExpanded(n, true));
+      syncToggleAllButtonLabel();
+    }
+  }
+
   function switchStep(nextStep, { scrollTop = false, recordHistory = false } = {}) {
     const safeStep = Math.min(3, Math.max(1, Number(nextStep) || 1));
     const appState = getState();
@@ -300,6 +357,11 @@ export function createStepNavigation(ctx) {
       ctx.pushHistory();
     }
     appState.step = safeStep;
+    if (appState.syncExtractWithStep) {
+      if (safeStep === 1) appState.extractSteps = { 1: true, 2: false, 3: false };
+      else if (safeStep === 2) appState.extractSteps = { 1: false, 2: true, 3: false };
+      else appState.extractSteps = { 1: true, 2: true, 3: true };
+    }
     if (!ctx.getWhiteBgManualOverride()) {
       appState.whiteBg = (safeStep !== 3);
     } else if (safeStep === 3) {
@@ -307,6 +369,7 @@ export function createStepNavigation(ctx) {
     }
     appState.manualEdited = false;
     ctx.renderAll();
+    autoExpandPrimaryBlockForStep(safeStep);
     ctx.scheduleDraftSave();
     if (scrollTop) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -314,6 +377,13 @@ export function createStepNavigation(ctx) {
   }
 
   function bindEvents() {
+    const btnUiSimple = document.getElementById('btn-ui-mode-simple');
+    const btnUiPro = document.getElementById('btn-ui-mode-pro');
+    const btnSwitchProHint = document.getElementById('btn-switch-to-pro-hint');
+    if (btnUiSimple) btnUiSimple.addEventListener('click', () => applyUiMode('simple'));
+    if (btnUiPro) btnUiPro.addEventListener('click', () => applyUiMode('pro'));
+    if (btnSwitchProHint) btnSwitchProHint.addEventListener('click', () => applyUiMode('pro'));
+
     const focusChk = document.getElementById('chk-focus-mode');
     if (focusChk) {
       focusChk.addEventListener('change', e => {
@@ -405,8 +475,11 @@ export function createStepNavigation(ctx) {
     updateStepUI,
     updateStepProgressUI,
     setBlockExpanded,
+    autoExpandPrimaryBlockForStep,
     syncToggleAllButtonLabel,
     syncExtendedModeCheckboxes,
+    syncUiModeButtons,
+    applyUiMode,
     setExtendedMode,
     updateModelDialectOptions,
     bindEvents

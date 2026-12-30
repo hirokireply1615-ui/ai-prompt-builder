@@ -1,18 +1,18 @@
-# AIキャラ制作プロンプトビルダー（ver2.58）
+# AIキャラ制作プロンプトビルダー（ver2.59）
 
 画像生成AI（Google Gemini / FLUX / Ideogram / NovelAI / SDXL / Midjourney / ChatGPT GPT Image）向けのキャラクター制作プロンプトビルダーです。  
 **Vite + ローカルバンドル Tailwind CSS + 内蔵SVGアイコン** による完全クライアント完結のオフラインPWA構成です。
 
 ## ディレクトリ構成
 
-- `index.html` … 画面レイアウト（2問スタート画面・上部1行ガイドバー・A11y対応モーダル・モバイルボトムシート）
+- `index.html` … 画面レイアウト（2問スタート画面・かんたん/こだわり表示切替・上部1行ガイドバー・履歴展開・A11y対応モーダル・モバイルボトムシート）
 - `src/styles.css` … Tailwind ディレクティブ＆カスタムスタイル（外部フォントCDN非依存）
 - `src/app.js` … 薄いオーケストレーター（状態管理・共通 Undo/Redo・UIモジュール配線）
 - `src/data/` … 辞書データ（56カテゴリ・699項目）・プリセット（16件）・ミニSVG生成ヘルパー
-- `src/modules/` … 純粋ドメインロジック（12モジュール・DOM依存ゼロ）
-  - `promptBuilder.js` / `storage.js` / `gacha.js` / `history.js` / `compatibility.js` / `colorHarmony.js` / `styleDna.js` / `negativePacks.js` / `reverseImport.js` / `searchHelper.js` / `guideCompanion.js` / `specCardExporter.js`
+- `src/modules/` … 純粋ドメインロジック（13モジュール・DOM依存ゼロ）
+  - `promptBuilder.js` / `sdxlTagMap.js` / `storage.js` / `gacha.js` / `history.js` / `compatibility.js` / `colorHarmony.js` / `styleDna.js` / `negativePacks.js` / `reverseImport.js` / `searchHelper.js` / `guideCompanion.js` / `specCardExporter.js`
 - `src/ui/` … 責務分離されたUIビュー（12モジュール）
-  - `icons.js`（内蔵SVGアイコン）/ `domUtils.js` / `modalManager.js`（フォーカストラップ・Escape・popstate統合）/ `guideBar.js` / `chipsView.js`（差分レンダリング）/ `stepNavigation.js` / `previewPanel.js` / `toolsPanel.js` / `startScreen.js` / `recordsModal.js` / `presetsAndDictModal.js` / `styleDnaAndSpecCard.js`
+  - `icons.js`（内蔵SVGアイコン）/ `domUtils.js` / `modalManager.js`（フォーカストラップ・Escape・popstate統合）/ `guideBar.js`（直近5件履歴）/ `chipsView.js`（差分レンダリング）/ `stepNavigation.js`（かんたん/こだわり切替・自動展開）/ `previewPanel.js`（簡潔/詳細切替・抽出状態表示）/ `toolsPanel.js` / `startScreen.js` / `recordsModal.js` / `presetsAndDictModal.js` / `styleDnaAndSpecCard.js`
 - `public/` … PWA資産（`manifest.webmanifest`, `sw.js`, アイコン画像, ガイドキャラ画像）
 - `tests/` … Node.js 標準 `node --test` による自動テスト（単体＋整合性検証）
 
@@ -34,6 +34,23 @@ npm run build
 # 単一HTMLビルド（ファイル1個で持ち運び用） -> dist-single/index.html
 npm run build:single
 ```
+
+## 主な変更点（ver2.58 → ver2.59）
+
+- **プロンプト生成エンジン刷新（案B）**
+  - `sdxlTagMap.js` を新設し、11カテゴリ・181項目の SDXL / NovelAI 向け短タグオーバーライド＆`COMPACT_TAG_OVERRIDES`＋接頭辞ストリップフォールバックを実装
+  - 既定を `promptDensity: 'compact'`（簡潔モード）にし、`compactTagPhrase`・スタイル層重複スキップ・ガチャ最適化により16プリセット＆ガチャ50回すべてで警告0・衝突0を達成（ガチャ平均 180語前後 → 約74語）
+  - 衣装色×衣装の文法崩れ（`ivory wearing ...`）を修正（自然文は `wearing red ...` / `red attire`、SDXLは `red ...` / `red clothes`）
+  - `buildPromptBlocksCore` にブロック `role` を付与し、4モデル完全ネイティブ出力（Gemini/FLUX文区切り・SDXL/NAIカンマタグ・Midjourneyスペース区切りフラグ・GPT Imageセクション見出し改行）を実装
+  - `reverseImport.js` が GPT見出し・`Constraints:` / `Avoid:` 除外・Geminiピリオド文・Midjourney `--ar` / `--no`・SDXL短タグオーバーライド・簡潔オーバーライドに対応
+  - `extendedMode` の `nsfw` 出力を明示的オプトイン（`emitNsfwTag: false` 初期値、未成年区分では引き続きブロック）へ変更
+  - SDXL / Midjourney 選択時の自由入力日本語ヒント、SDXL時の本文比率テキスト自動省略、密度別の Lint しきい値（簡潔/詳細）を追加
+- **UX引き算リデザイン（案C・UX刷新）**
+  - **かんたん / こだわり（`ui-simple` / `pro`）表示切替**をステッパー横に追加（既定は「かんたん」、10個の高度 `<details>` を `pro-only` として隠蔽し、ワンタップで切替＆ `localStorage` 保存）
+  - 初心者向け説明カードをスリムな1行 `#quickstart-bar` へ圧縮し、ステップバナー説明文も1行化
+  - ステップ入場・切替時に主編集ブロックを自動展開（すべて閉じている場合のみ）
+  - 抽出範囲に現在モードバッジと「ステップ切替に連動」トグル（`syncExtractWithStep`）を追加
+  - ガイドバーに直近5件のメッセージ履歴リスト（`#guide-history-list`）を追加
 
 ## 主な変更点（ver2.57 → ver2.58）
 
