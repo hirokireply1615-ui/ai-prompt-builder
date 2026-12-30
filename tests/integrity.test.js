@@ -3,17 +3,46 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { APP_VERSION, NEGATIVE_PACKS, DEFAULT_CONFIG } from '../src/data/defaultConfig.js';
 import { getActiveNegativePackIds } from '../src/modules/negativePacks.js';
+import { COLOR_HEX_MAP } from '../src/modules/colorHarmony.js';
 
 const LINT_NG = /\b(masterpiece|best quality|highly detailed|epic|beautiful|without|no shadow|no text|no watermark|no clutter|8k|4k|transparent background|checkerboard)\b/i;
 
-test('DEFAULT_CONFIG has valid version, 56 categories, 677 items, and zero duplicate IDs', () => {
+test('DEFAULT_CONFIG has valid version, 56 categories, 699 items, and zero duplicate IDs', () => {
   assert.match(APP_VERSION, /^ver\d+\.\d+$/);
   const cats = Object.entries(DEFAULT_CONFIG.categories);
   assert.equal(cats.length, 56);
   const allIds = cats.flatMap(([, c]) => (c.items || []).map(i => i.id));
-  assert.equal(allIds.length, 677);
+  assert.equal(allIds.length, 699);
   const dupIds = allIds.filter((id, idx) => allIds.indexOf(id) !== idx);
   assert.deepEqual(dupIds, []);
+});
+
+test('outfitColor (22), heldItem (34 categorized), and background (50 incl. everyday modern) are valid', () => {
+  const oc = DEFAULT_CONFIG.categories.outfitColor.items;
+  assert.equal(oc.length, 22);
+  for (const item of oc) {
+    assert.ok(item.swatch && typeof item.swatch === 'string', `missing swatch on ${item.id}`);
+    assert.ok(COLOR_HEX_MAP[item.id], `missing COLOR_HEX_MAP entry for ${item.id}`);
+    assert.ok(!LINT_NG.test(item.tag), `lint NG in ${item.id}: ${item.tag}`);
+  }
+
+  const hi = DEFAULT_CONFIG.categories.heldItem.items;
+  assert.equal(hi.length, 34);
+  const validGenres = new Set(['weapon', 'daily', 'hobby', 'japanese', 'wearable']);
+  for (const item of hi) {
+    assert.ok(validGenres.has(item.genre), `invalid or missing genre on ${item.id}: ${item.genre}`);
+    assert.ok(!LINT_NG.test(item.tag), `lint NG in ${item.id}: ${item.tag}`);
+  }
+
+  const bgs = DEFAULT_CONFIG.categories.background.items;
+  assert.equal(bgs.length, 50);
+  for (let n = 39; n <= 50; n++) {
+    const bg = bgs.find(b => b.id === `bg${n}`);
+    assert.ok(bg, `missing bg${n}`);
+    assert.equal(bg.genre, 'modern', `bg${n} should have genre modern`);
+    assert.ok(bg.svg && bg.svg.startsWith('<svg') && bg.svg.endsWith('</svg>'), `bad svg on bg${n}`);
+    assert.ok(!LINT_NG.test(bg.tag), `lint NG in bg${n}: ${bg.tag}`);
+  }
 });
 
 test('deliverable (12) and 4 expanded style-layer categories (10 each) are complete and lint-clean', () => {

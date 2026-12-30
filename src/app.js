@@ -37,6 +37,7 @@ import {
 } from './modules/compatibility.js';
 import { parseReversePrompt } from './modules/reverseImport.js';
 import { generateSpecCardCanvas } from './modules/specCardExporter.js';
+import { searchCatalogItems } from './modules/searchHelper.js';
 
 // App State
 let config = loadConfig();
@@ -490,6 +491,7 @@ function findTag(catKey, id) {
 let activeOutfitGenre = 'all';
 let activeBgGenre = 'all';
 let activePoseGenre = 'all';
+let activeHeldItemGenre = 'all';
 const expandedChipGroups = new Set();
 
 // Compatibility rules & maps extracted to modules/compatibility.js
@@ -1660,9 +1662,13 @@ function updateStep1OutfitUI() {
   if (infoBox && labelEl) {
     infoBox.classList.toggle('hidden', mode !== 'selected');
     const found = (config.categories.outfit?.items || []).find(i => i.id === appState.outfit);
-    const hasCustom = Boolean(found || (appState.outfitParts && appState.outfitParts.length));
+    const colorItem = (config.categories.outfitColor?.items || []).find(i => i.id === appState.outfitColor);
+    const hasCustom = Boolean(found || colorItem || (appState.outfitParts && appState.outfitParts.length));
     if (hasCustom) {
-      const oLabel = found ? found.label : 'カスタム衣装パーツ';
+      let oLabel = 'カスタム衣装パーツ';
+      if (found && colorItem) oLabel = `${colorItem.label}の${found.label}`;
+      else if (colorItem) oLabel = `${colorItem.label}の服`;
+      else if (found) oLabel = found.label;
       labelEl.textContent = `現在の衣装: ${oLabel}`;
       infoBox.className = 'flex flex-wrap items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-xl border bg-indigo-50 border-indigo-200 text-indigo-900 transition-colors';
     } else {
@@ -1903,7 +1909,27 @@ function renderAll() {
   renderChips('chips-outfit-parts', 'outfitParts', 'outfitParts', 'bg-rose-600 border-rose-600 text-white');
   renderChips('chips-outfit-bottom', 'outfitBottom', 'outfitBottom', 'bg-rose-600 border-rose-600 text-white');
   renderChips('chips-outfit-gear', 'outfitGear', 'outfitGear', 'bg-rose-600 border-rose-600 text-white');
-  renderChips('chips-outfit-color', 'outfitColor', 'outfitColor', 'bg-rose-600 border-rose-600 text-white', { radio: true });
+  renderChips('chips-outfit-color', 'outfitColor', 'outfitColor', 'bg-rose-600 border-rose-600 text-white', {
+    radio: true,
+    subGroups: [
+      { label: '基本カラー（迷ったらここから）', ids: ['oc_red', 'oc_black', 'oc_white', 'oc_blue', 'oc_sky', 'oc_green', 'oc_yellow', 'oc_orange', 'oc_purple', 'oc_pink'] },
+      { label: 'ニュアンス・くすみ・パステル色', ids: ['oc_charcoal', 'oc_ivory', 'oc_espresso', 'oc_olive', 'oc_navy', 'oc_burgundy', 'oc_pastel_pink', 'oc_dusty_pink', 'oc_powder_blue', 'oc_lavender', 'oc_sage', 'oc_antique_gold'] }
+    ]
+  });
+  const comboPreviewEl = document.getElementById('outfit-combo-preview');
+  if (comboPreviewEl) {
+    const colorLbl = appState.outfitColor ? findLabel('outfitColor', appState.outfitColor) : '';
+    const outfitLbl = appState.outfit ? findLabel('outfit', appState.outfit) : '';
+    if (colorLbl && outfitLbl) {
+      comboPreviewEl.textContent = `現在：${colorLbl} ＋ ${outfitLbl}`;
+    } else if (colorLbl) {
+      comboPreviewEl.textContent = `現在：${colorLbl}の服（衣装なしでも反映OK）`;
+    } else if (outfitLbl) {
+      comboPreviewEl.textContent = `現在：${outfitLbl}（色はお好みで）`;
+    } else {
+      comboPreviewEl.textContent = '例：「赤」を選ぶだけで赤い服になります';
+    }
+  }
   renderChips('chips-outfit-color-pattern', 'outfitColorPattern', 'outfitColorPattern', 'bg-rose-600 border-rose-600 text-white', { radio: true });
   renderChips('chips-outfit-material', 'outfitMaterial', 'outfitMaterial', 'bg-rose-600 border-rose-600 text-white');
   const outfitCntEl = document.getElementById('outfit-custom-count');
@@ -1928,7 +1954,7 @@ function renderAll() {
       { label: 'メガネ・眼帯・顔の特徴', ids: ['ct8', 'ct9', 'ct10', 'ct11', 'ct12'] }
     ]
   });
-  renderChips('chips-held-item', 'heldItem', 'heldItem', 'bg-rose-600 border-rose-600 text-white');
+  renderHeldItemChips();
   renderChips('chips-color-palette', 'colorPalette', 'colorPalette', 'bg-rose-600 border-rose-600 text-white', { radio: true });
   renderChips('chips-gaze', 'gaze', 'gaze', 'bg-rose-600 border-rose-600 text-white', { radio: true, tile: true });
   renderChips('chips-motion-cue', 'motionCue', 'motionCue', 'bg-rose-600 border-rose-600 text-white');
@@ -3365,28 +3391,11 @@ function renderGlobalSearchResults() {
     return;
   }
 
-  // Split by half/full-width space, comma, Japanese comma, or middle dot
-  const terms = Array.from(new Set(
-    rawQ.split(/[\s　,、・]+/).map(t => t.trim()).filter(Boolean)
-  ));
-
-  const matches = [];
-  Object.entries(config.categories || {}).forEach(([catKey, cat]) => {
-    const stateKey = CAT_TO_STATE_KEY[catKey];
-    if (!stateKey || !cat || !Array.isArray(cat.items)) return;
-    cat.items.forEach(item => {
-      if (!appState.extendedMode && item.extendedOnly) return;
-      const hay = `${item.label || ''} ${item.tag || ''} ${cat.name || ''}`.toLowerCase();
-      const hitTerms = terms.filter(t => hay.includes(t));
-      if (hitTerms.length > 0) {
-        const labelLower = (item.label || '').toLowerCase();
-        const score = hitTerms.length * 10 + hitTerms.filter(t => labelLower.includes(t)).length * 5;
-        matches.push({ catKey, catName: cat.name || catKey, stateKey, isRadio: !cat.multi, item, score });
-      }
-    });
+  const { terms, matches } = searchCatalogItems(rawQ, {
+    categories: config.categories,
+    catToStateKey: CAT_TO_STATE_KEY,
+    extendedMode: Boolean(appState.extendedMode)
   });
-
-  matches.sort((a, b) => b.score - a.score);
 
   searchResultsEl.classList.remove('hidden');
   searchResultsEl.innerHTML = '';
@@ -3475,6 +3484,31 @@ document.querySelectorAll('.bg-genre-btn').forEach(btn => {
         : 'bg-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200';
     });
     renderChips('chips-background', 'background', 'background', 'bg-emerald-600 border-emerald-600 text-white', { radio: true, tile: true, limit: 8, genreFilter: activeBgGenre });
+  });
+});
+
+function renderHeldItemChips() {
+  renderChips('chips-held-item', 'heldItem', 'heldItem', 'bg-rose-600 border-rose-600 text-white', {
+    genreFilter: activeHeldItemGenre,
+    subGroups: [
+      { label: '⚔️ 武器・魔法', ids: ['hi1', 'hi2', 'hi3', 'hi4', 'hi12', 'hi13', 'hi14', 'hi15', 'hi16'] },
+      { label: '☕ 日常・飲食', ids: ['hi5', 'hi6', 'hi7', 'hi17', 'hi18', 'hi19', 'hi20', 'hi21'] },
+      { label: '🎸 趣味・小物', ids: ['hi8', 'hi9', 'hi22', 'hi23', 'hi24', 'hi25', 'hi30'] },
+      { label: '🏮 和風', ids: ['hi26', 'hi27', 'hi28', 'hi29'] },
+      { label: '🎒 装着・相棒（手ふさがりポーズでも併用OK）', ids: ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'] }
+    ]
+  });
+}
+
+document.querySelectorAll('.held-item-genre-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeHeldItemGenre = btn.dataset.heldGenre;
+    document.querySelectorAll('.held-item-genre-btn').forEach(b => {
+      b.className = b === btn
+        ? 'held-item-genre-btn px-2 py-0.5 rounded-md font-semibold bg-rose-600 text-white'
+        : 'held-item-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200';
+    });
+    renderHeldItemChips();
   });
 });
 

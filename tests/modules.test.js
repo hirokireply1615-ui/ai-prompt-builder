@@ -28,6 +28,7 @@ import {
   parseReversePrompt
 } from '../src/modules/reverseImport.js';
 import { drawRoundRect, wrapTextLines } from '../src/modules/specCardExporter.js';
+import { expandSearchTerms, searchCatalogItems } from '../src/modules/searchHelper.js';
 
 // --- colorHarmony.js ---
 test('colorHarmony: hexToHsl, diagnoseHarmony, and resolveColorBalancePalette priority', () => {
@@ -194,4 +195,49 @@ test('specCardExporter: drawRoundRect and wrapTextLines work with mock canvas co
   assert.equal(calls.filter(c => c === 'arcTo').length, 4);
   assert.deepEqual(wrapTextLines(mockCtx, 'hello world test', 110, false), ['hello world', 'test']);
   assert.deepEqual(wrapTextLines(mockCtx, 'あいうえおかきく', 40, true), ['あいうえ', 'おかきく']);
+});
+
+// --- searchHelper.js & basic outfit color ---
+test('colorHarmony: basic outfit color oc_red resolves cleanly', () => {
+  const pal = resolveColorBalancePalette({ outfitColor: 'oc_red' }, {
+    findLabel: (cat, id) => (DEFAULT_CONFIG.categories[cat]?.items || []).find(i => i.id === id)?.label || ''
+  });
+  assert.equal(pal.mainHex, '#DC2626');
+  assert.equal(pal.mainLabel, '赤');
+});
+
+test('searchHelper: Japanese natural phrases match colors, clothes, and everyday backgrounds', () => {
+  const catToStateKey = {
+    outfitColor: 'outfitColor',
+    outfit: 'outfit',
+    hairColor: 'hairColor',
+    background: 'background',
+    heldItem: 'heldItem'
+  };
+  const opts = { categories: DEFAULT_CONFIG.categories, catToStateKey, extendedMode: false };
+
+  const expRed = expandSearchTerms('赤い服');
+  assert.ok(expRed.expandedTerms.includes('赤'));
+  assert.ok(expRed.expandedTerms.includes('服'));
+
+  const redCloth = searchCatalogItems('赤い服', opts);
+  assert.ok(redCloth.matches.length > 0);
+  assert.equal(redCloth.matches[0].catKey, 'outfitColor');
+  assert.equal(redCloth.matches[0].item.id, 'oc_red');
+
+  const blueDress = searchCatalogItems('青いドレス', opts);
+  assert.ok(blueDress.matches.some(m => m.catKey === 'outfitColor' && m.item.id === 'oc_blue'));
+  assert.ok(blueDress.matches.some(m => m.catKey === 'outfit' && m.item.label.includes('ドレス')));
+
+  const privateRoom = searchCatalogItems('私室', opts);
+  assert.ok(privateRoom.matches.some(m => m.catKey === 'background' && m.item.id === 'bg39'));
+
+  const room = searchCatalogItems('部屋', opts);
+  assert.ok(room.matches.some(m => m.catKey === 'background' && m.item.id === 'bg39'));
+
+  const konbini = searchCatalogItems('コンビニ', opts);
+  assert.ok(konbini.matches.some(m => m.catKey === 'background' && m.item.id === 'bg46'));
+
+  const shotengai = searchCatalogItems('商店街', opts);
+  assert.ok(shotengai.matches.some(m => m.catKey === 'background' && m.item.id === 'bg44'));
 });
