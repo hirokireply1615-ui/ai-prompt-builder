@@ -1,9 +1,68 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.51';
+export const APP_VERSION = 'ver2.52';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
+
+export const NEGATIVE_PACKS = [
+  {
+    id: 'np_hands',
+    icon: '✋',
+    label: '手・指・骨格崩れ',
+    desc: '指の本数異常・関節のねじれ・不自然な手首を重点的に抑えます',
+    tokens: ['bad hands', 'missing fingers', 'fused fingers', 'malformed hands', 'extra limbs', 'twisted limbs']
+  },
+  {
+    id: 'np_face',
+    icon: '👀',
+    label: '顔・瞳の破綻',
+    desc: '左右非対称な目・濁った瞳・不自然な口元を抑えます',
+    tokens: ['asymmetric eyes', 'crossed eyes', 'deformed iris', 'uneven pupils', 'distorted face', 'uncanny mouth']
+  },
+  {
+    id: 'np_de_ai',
+    icon: '✨',
+    label: '脱AI臭・プラ肌除去',
+    desc: '過度なエアブラシ艶・CG感・不自然な光のテカリを抑えます',
+    tokens: ['plastic skin', '3d render', 'airbrushed skin', 'overly smooth shading', 'generic AI face', 'synthetic sheen']
+  },
+  {
+    id: 'np_no_text',
+    icon: '🚫',
+    label: '文字・ロゴ・枠線混入',
+    desc: '意図しない字幕・ロゴ・吹き出し・画像周りの枠線を防ぎます',
+    tokens: ['text', 'watermark', 'signature', 'logo', 'speech bubble', 'caption', 'frame border']
+  },
+  {
+    id: 'np_solo_crop',
+    icon: '👤',
+    label: '人数増え・体切れ',
+    desc: '勝手なモブ増え・双子分裂・頭頂や足先の見切れを防ぎます',
+    tokens: ['cropped', 'multiple people', 'duplicate character', 'crowd', 'out of frame', 'cut off head']
+  },
+  {
+    id: 'np_clean_bg',
+    icon: '🧹',
+    label: '背景ノイズ・色濁り',
+    desc: '情報過多な背景・不要なパーティクル・濁った暗色を抑えます',
+    tokens: ['muddy colors', 'cluttered background', 'visual noise', 'excessive particles', 'oversaturated colors', 'flat dull lighting']
+  },
+  {
+    id: 'np_outfit_fix',
+    icon: '👗',
+    label: '衣装・装飾の崩れ',
+    desc: '謎のベルト増殖・左右非対称の崩れ・服と肌の境界溶けを防ぎます',
+    tokens: ['melted clothing', 'fused accessories', 'asymmetrical collar', 'floating straps', 'garbled patterns', 'messy folds']
+  },
+  {
+    id: 'np_pixel_clean',
+    icon: '👾',
+    label: 'ドット絵・線滲み防止',
+    desc: 'ドット絵やパキッとしたセル塗りのアンチエイリアス滲み・ぼけを防ぎます',
+    tokens: ['anti-aliasing', 'blurry edges', 'soft airbrush gradient', 'painterly smudge', 'photorealistic texture']
+  }
+];
 
 export const DEFAULT_CONFIG = {
   version: APP_VERSION,
@@ -21,11 +80,18 @@ export const DEFAULT_CONFIG = {
       name: '成果物・媒体宣言',
       multi: false,
       items: [
-        { id: 'dv1', label: 'キャラ設定画', tag: 'character design sheet' },
-        { id: 'dv2', label: 'カードイラスト', tag: 'dark fantasy card illustration' },
-        { id: 'dv3', label: '90年代セル映画', tag: '1990s cel-animated film still' },
-        { id: 'dv4', label: 'モノクロ漫画', tag: 'pure black-and-white sumi ink manga illustration' },
-        { id: 'dv5', label: '書籍装画', tag: 'modern editorial book-cover illustration' }
+        { id: 'dv1', label: 'キャラ設定画', desc: 'キャラクターの衣装・特徴を資料として見やすく整理した設定画フォーマットです（Step③統合時は自動スキップされます）。', tag: 'character design sheet', svg: miniSvg('<rect x="3" y="3" width="14" height="14" rx="1.5"/><circle cx="7.5" cy="7.5" r="1.5"/><path d="M5.5 14c0-1.5 1-2.5 2-2.5s2 1 2 2.5M12 7.5h3M12 10.5h3M12 13.5h2"/>') },
+        { id: 'dv2', label: 'カードイラスト', desc: '重厚なファンタジーTCG・ゲームカード風の密度感ある一枚絵として構成します。', tag: 'dark fantasy card illustration', svg: miniSvg('<rect x="4" y="2.5" width="12" height="15" rx="1.5"/><rect x="6" y="4.5" width="8" height="7" rx="0.5"/><path d="M6.5 14h7M7.5 15.8h5"/>') },
+        { id: 'dv3', label: '90年代セル映画', desc: '劇場版セルアニメの1シーンを切り取ったような懐かしくシネマティックな画作りにします。', tag: '1990s cel-animated film still', svg: miniSvg('<rect x="2" y="4" width="16" height="12" rx="1.2"/><path d="M2 7h16M2 13h16M5.5 4v3M10 4v3M14.5 4v3M5.5 13v3M10 13v3M14.5 13v3"/>') },
+        { id: 'dv4', label: 'モノクロ漫画', desc: '黒インクと白のコントラストで魅せる本格的な白黒漫画イラスト仕様です。', tag: 'pure black-and-white sumi ink manga illustration', svg: miniSvg('<rect x="3" y="2.5" width="14" height="15" rx="1"/><path d="M3 9h14M10 9v8.5M5 4.8l10 2.2"/>') },
+        { id: 'dv5', label: '書籍装画', desc: '文芸書・エッセイ表紙のように洗練された余白と上品な構成を意識した装画調です。', tag: 'modern editorial book-cover illustration', svg: miniSvg('<path d="M4.5 3.5h9.5a1.5 1.5 0 0 1 1.5 1.5v11.5H6A1.5 1.5 0 0 1 4.5 15V3.5z"/><path d="M4.5 14.5h11M7.5 7h5M7.5 9.5h3.5"/>') },
+        { id: 'dv6', label: 'ラノベ表紙', desc: 'キャラクターの魅力と華やかな視線誘導を最優先した商業ライトノベル表紙風の仕上げです。', tag: 'Japanese light novel cover illustration, dynamic character centerpiece', svg: miniSvg('<rect x="4" y="2.5" width="12" height="15" rx="1.2"/><circle cx="10" cy="8.5" r="2"/><path d="M7.2 14.5c.6-2 1.7-3 2.8-3s2.2 1 2.8 3M6.5 4.8h7"/>') },
+        { id: 'dv7', label: 'アニメキービジュアル', desc: '放送・映画告知ポスターのようにドラマチックな構図と高い完成度を狙うキービジュアル仕様です。', tag: 'theatrical anime key visual poster illustration, cinematic focal framing', svg: miniSvg('<rect x="3" y="2.5" width="14" height="15" rx="1"/><path d="M10 5l1.2 2.4 2.6.4-1.9 1.8.5 2.6L10 11l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4L10 5zM6 15h8"/>') },
+        { id: 'dv8', label: 'ノベルゲームスチル', desc: 'アドベンチャーゲームの印象的なイベントCGのように、感情と情景が伝わる演出です。', tag: 'visual novel event CG still, storytelling scene framing', svg: miniSvg('<rect x="2" y="4" width="16" height="12" rx="1.5"/><path d="M4 11.5h12v2.5H4z"/><circle cx="10" cy="7.8" r="1.5"/><path d="M7.5 10.5c.5-.8 1.4-1.2 2.5-1.2s2 .4 2.5 1.2"/>') },
+        { id: 'dv9', label: '立ち絵素材・VTuber', desc: 'ゲーム会話立ち絵やLive2Dモデル原画のように、輪郭・衣装のパーツ境界が明瞭な立ち絵仕様です。', tag: 'clean character standing art for Live2D and game dialogue asset', svg: miniSvg('<rect x="4" y="2.5" width="12" height="15" rx="1.5" stroke-dasharray="2.2 1.8"/><circle cx="10" cy="6.8" r="1.8"/><path d="M7.5 15.5v-4.2c0-1 1.1-1.8 2.5-1.8s2.5.8 2.5 1.8v4.2"/>') },
+        { id: 'dv10', label: 'CD・配信ジャケット', desc: '音楽配信やボカロ曲のジャケット映えを意識したおしゃれなグラフィック表現です（比率はアスペクト比で指定）。', tag: 'music album and streaming cover art illustration, stylish graphic mood', svg: miniSvg('<rect x="3" y="3" width="14" height="14" rx="1.5"/><circle cx="10" cy="10" r="4"/><circle cx="10" cy="10" r="1"/>') },
+        { id: 'dv11', label: '絵本・児童書挿絵', desc: '物語の温もりと親しみやすさを大切にした、絵本・児童書の挿絵向けレイアウトです。', tag: 'warm picture book spread illustration, gentle narrative charm', svg: miniSvg('<path d="M2.5 5.5c1.8-1 4.8-1 7.5 0 2.7-1 5.7-1 7.5 0v10c-2.2-1-4.8-1-7.5 0-2.7-1-5.3-1-7.5 0v-10zM10 5.5v10"/>') },
+        { id: 'dv12', label: 'ゲームUI・ガチャバナー', desc: 'ソーシャルゲームのキャラ実装バナーのように、一目で主役が映える華やかなスプラッシュアート仕様です。', tag: 'polished mobile RPG character gacha splash art, vivid focal impact', svg: miniSvg('<rect x="2" y="4.5" width="16" height="11" rx="1.5"/><path d="M10 6.5l1.3 2.5 2.7.5-2 2 .5 2.7-2.5-1.3-2.5 1.3.5-2.7-2-2 2.7-.5L10 6.5z"/>') }
       ]
     },
     proportion: {
