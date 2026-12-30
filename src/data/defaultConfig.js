@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.55';
+export const APP_VERSION = 'ver2.56';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -158,45 +158,45 @@ export const DEFAULT_CONFIG = {
       name: 'レンズ・撮影距離',
       multi: false,
       items: [
-        { id: 'ln1', label: '24mm 広角パース', tag: '24mm wide-angle perspective', svg: miniSvg('<polygon points="2,4 18,2 18,18 2,16"/><circle cx="10" cy="8" r="2.2" fill="currentColor" stroke="none"/><path d="M7 15c0-2 1.3-3 3-3s3 1 3 3"/>') },
-        { id: 'ln2', label: '35-50mm 自然視野', tag: '35mm cinematic natural perspective', svg: miniSvg('<rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="10" cy="8.5" r="2.2" fill="currentColor" stroke="none"/><path d="M6.5 16c0-2 1.5-3.2 3.5-3.2s3.5 1.2 3.5 3.2"/>') },
-        { id: 'ln3', label: '85mm 中望遠ボケ', tag: '85mm portrait lens, shallow depth of field, f/1.8', svg: miniSvg('<circle cx="4.5" cy="5.5" r="1.5" opacity="0.35" fill="currentColor" stroke="none"/><circle cx="15.5" cy="5" r="1.8" opacity="0.35" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="2.8" fill="currentColor" stroke="none"/><path d="M5.5 17c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4"/>') },
-        { id: 'ln4', label: '全身両足まで収める', tag: 'full body visible, including both feet', svg: miniSvg('<rect x="4" y="2" width="12" height="16" rx="1.5" opacity="0.45"/><circle cx="10" cy="5.5" r="1.6" fill="currentColor" stroke="none"/><path d="M10 7.5v4.5m-2.5-3l2.5 1 2.5-1M10 12l-2 4.5M10 12l2 4.5"/>') },
-        { id: 'ln5', label: '16mm 超広角ダイナミック', tag: '16mm ultra-wide-angle lens, dramatic perspective' },
-        { id: 'ln6', label: '50mm 標準ポートレート', tag: '50mm standard portrait lens, balanced depth of field' },
-        { id: 'ln7', label: '135mm 望遠圧縮効果', tag: '135mm telephoto lens, compressed background perspective, creamy bokeh' },
-        { id: 'ln8', label: 'マクロ接写（瞳・小物）', tag: 'macro close-up shot, razor-sharp fine focus' },
-        { id: 'ln9', label: '魚眼パース', tag: 'fisheye lens distortion, playful curved perspective' },
-        { id: 'ln10', label: 'チルトシフト（ミニチュア風）', tag: 'tilt-shift lens effect, miniature depth of field' },
-        { id: 'ln11', label: '上空ドローン俯瞰', tag: 'aerial drone top-down perspective, sweeping scale' },
-        { id: 'ln12', label: '鏡・ガラス越しの撮影', tag: 'shot through glass or mirror reflection, cinematic framing' }
+        { id: 'ln1', label: '24mm 広角パース', tag: '24mm wide-angle perspective', svg: miniSvg('<polygon points="2,4 18,2 18,18 2,16"/><circle cx="10" cy="8" r="2.2" fill="currentColor" stroke="none"/><path d="M7 15c0-2 1.3-3 3-3s3 1 3 3"/>'), desc: '手前を大きく遠くを小さく描き、奥行きと臨場感を出します。' },
+        { id: 'ln2', label: '35-50mm 自然視野', tag: '35mm cinematic natural perspective', svg: miniSvg('<rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="10" cy="8.5" r="2.2" fill="currentColor" stroke="none"/><path d="M6.5 16c0-2 1.5-3.2 3.5-3.2s3.5 1.2 3.5 3.2"/>'), desc: '人の目に近い自然な遠近感で、日常シーンや会話絵に最適です。' },
+        { id: 'ln3', label: '85mm 中望遠ボケ', tag: '85mm portrait lens, shallow depth of field, f/1.8', svg: miniSvg('<circle cx="4.5" cy="5.5" r="1.5" opacity="0.35" fill="currentColor" stroke="none"/><circle cx="15.5" cy="5" r="1.8" opacity="0.35" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="2.8" fill="currentColor" stroke="none"/><path d="M5.5 17c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4"/>'), desc: '背景がふわっとボケて主役が際立つ、ポートレートの王道レンズです。' },
+        { id: 'ln4', label: '全身両足まで収める', tag: 'full body visible, including both feet', svg: miniSvg('<rect x="4" y="2" width="12" height="16" rx="1.5" opacity="0.45"/><circle cx="10" cy="5.5" r="1.6" fill="currentColor" stroke="none"/><path d="M10 7.5v4.5m-2.5-3l2.5 1 2.5-1M10 12l-2 4.5M10 12l2 4.5"/>'), desc: '頭から靴先まで見切れず収めたい立ち絵・全身構図向けの指定です。' },
+        { id: 'ln5', label: '16mm 超広角ダイナミック', tag: '16mm ultra-wide-angle lens, dramatic perspective', desc: '強いパースで空間の広さやアクションの迫力を強調します。' },
+        { id: 'ln6', label: '50mm 標準ポートレート', tag: '50mm standard portrait lens, balanced depth of field', desc: '歪みが少なく端正に写る標準距離。バストアップや上半身に万能です。' },
+        { id: 'ln7', label: '135mm 望遠圧縮効果', tag: '135mm telephoto lens, compressed background perspective, creamy bokeh', desc: '背景を近くに引き寄せて圧縮し、映画のように滑らかなボケを作ります。' },
+        { id: 'ln8', label: 'マクロ接写（瞳・小物）', tag: 'macro close-up shot, razor-sharp fine focus', desc: '瞳の輝きや手元の小物を極端に寄り、細部の質感を主役に見せます。' },
+        { id: 'ln9', label: '魚眼パース', tag: 'fisheye lens distortion, playful curved perspective', desc: '画面端が大きく湾曲する遊び心のある表現。MVやポップな1枚に。' },
+        { id: 'ln10', label: 'チルトシフト（ミニチュア風）', tag: 'tilt-shift lens effect, miniature depth of field', desc: '上下を大きくボカして模型・箱庭のような可愛らしい縮尺感を出します。' },
+        { id: 'ln11', label: '上空ドローン俯瞰', tag: 'aerial drone top-down perspective, sweeping scale', desc: '高い上空から見下ろす俯瞰で、街並みや自然のスケールを伝えます。' },
+        { id: 'ln12', label: '鏡・ガラス越しの撮影', tag: 'shot through glass or mirror reflection, cinematic framing', desc: 'ガラス反射や鏡越しに覗く演出で、物語性と切なさを添えます。' }
       ]
     },
     aspectRatio: {
       name: 'アスペクト比（目安）',
       multi: false,
       items: [
-        { id: 'ar_portrait', label: '縦長 (9:16 / 2:3)', tag: '' },
-        { id: 'ar_square', label: '正方形 (1:1)', tag: '' },
-        { id: 'ar_landscape', label: '横長 (16:9 / 3:2)', tag: '' },
-        { id: 'ar_4_5', label: 'SNS縦 (4:5)', tag: '' },
-        { id: 'ar_2_3', label: 'ポートレート (2:3)', tag: '' },
-        { id: 'ar_3_4', label: 'イラスト縦 (3:4)', tag: '' },
-        { id: 'ar_21_9', label: 'シネマ横 (21:9)', tag: '' }
+        { id: 'ar_portrait', label: '縦長 (9:16 / 2:3)', tag: '', desc: 'スマホ壁紙やSNS縦投稿に向く、人物が主役になりやすい縦長です。' },
+        { id: 'ar_square', label: '正方形 (1:1)', tag: '', desc: 'アイコン・ジャケット・中央配置の構図に収まりが良い比率です。' },
+        { id: 'ar_landscape', label: '横長 (16:9 / 3:2)', tag: '', desc: 'PC壁紙や背景美術を見せるシネマ風イラストに定番の横長です。' },
+        { id: 'ar_4_5', label: 'SNS縦 (4:5)', tag: '', desc: 'Instagram等のフィードで画面占有率が高く見やすい縦長比率です。' },
+        { id: 'ar_2_3', label: 'ポートレート (2:3)', tag: '', desc: '全身の立ち絵やポスター・書籍表紙と相性が良い王道ポートレート比です。' },
+        { id: 'ar_3_4', label: 'イラスト縦 (3:4)', tag: '', desc: '縦長すぎず背景も適度に映る、イラスト全般で扱いやすい比率です。' },
+        { id: 'ar_21_9', label: 'シネマ横 (21:9)', tag: '', desc: '劇場版アニメのワイド画面のような、壮大な横長シネマ比率です。' }
       ]
     },
     negativeSpace: {
       name: '画面の余白（抜け感）',
       multi: false,
       items: [
-        { id: 'left_space', label: '左に余白（キャラ右）', tag: 'subject standing in the far right quarter; the left two-thirds of the frame is completely empty flat open space', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="3.5" y="5" width="6.5" height="10" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="14" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M11.5 15.5c0-1.8 1.1-2.8 2.5-2.8s2.5 1 2.5 2.8"/>') },
-        { id: 'right_space', label: '右に余白（キャラ左）', tag: 'subject standing in the far left quarter; the right two-thirds of the frame is completely empty flat open space', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="10" y="5" width="6.5" height="10" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="6" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M3.5 15.5c0-1.8 1.1-2.8 2.5-2.8s2.5 1 2.5 2.8"/>') },
-        { id: 'top_space', label: '上部に広い余白（空）', tag: 'subject positioned in the lower quarter; the upper two-thirds of the frame is completely empty flat sky or open wall', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="3.5" y="5" width="13" height="5.5" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="10" cy="12.2" r="1.6" fill="currentColor" stroke="none"/><path d="M7.5 16.5c0-1.4 1.1-2.2 2.5-2.2s2.5.8 2.5 2.2"/>') },
-        { id: 'wide_env', label: '広大な風景＋小キャラ', tag: 'wide landscape shot, character shown small against a vast environment', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><path d="M2.5 13l4-4 3 2.5 3.5-3.5 4.5 5" opacity="0.45"/><circle cx="10" cy="13.5" r="1" fill="currentColor" stroke="none"/><path d="M10 14.5v2"/>') },
-        { id: 'bottom_space', label: '下部に広い余白', tag: 'subject positioned in the upper area with clean open negative space below' },
-        { id: 'golden_offcenter', label: '黄金比オフセンター', tag: 'rule of thirds off-center framing with generous breathing space' },
-        { id: 'headroom_sky', label: '頭上たっぷり空抜け', tag: 'low subject placement with expansive calm sky headroom' },
-        { id: 'symmetric_margin', label: '左右対称・静かな余白', tag: 'centered symmetrical composition with balanced calm negative space' }
+        { id: 'left_space', label: '左に余白（キャラ右）', tag: 'subject standing in the far right quarter; the left two-thirds of the frame is completely empty flat open space', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="3.5" y="5" width="6.5" height="10" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="14" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M11.5 15.5c0-1.8 1.1-2.8 2.5-2.8s2.5 1 2.5 2.8"/>'), desc: 'キャラを右に寄せ、左に空や壁の余白を作ります。文字入れにも便利です。' },
+        { id: 'right_space', label: '右に余白（キャラ左）', tag: 'subject standing in the far left quarter; the right two-thirds of the frame is completely empty flat open space', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="10" y="5" width="6.5" height="10" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="6" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M3.5 15.5c0-1.8 1.1-2.8 2.5-2.8s2.5 1 2.5 2.8"/>'), desc: 'キャラを左に寄せ、右に静かな余白を作ります。視線や動きの先に最適です。' },
+        { id: 'top_space', label: '上部に広い余白（空）', tag: 'subject positioned in the lower quarter; the upper two-thirds of the frame is completely empty flat sky or open wall', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><rect x="3.5" y="5" width="13" height="5.5" rx="0.5" fill="currentColor" opacity="0.12" stroke="none"/><circle cx="10" cy="12.2" r="1.6" fill="currentColor" stroke="none"/><path d="M7.5 16.5c0-1.4 1.1-2.2 2.5-2.2s2.5.8 2.5 2.2"/>'), desc: '下側にキャラを置き上を広く空け、空の広がりやタイトル枠を作ります。' },
+        { id: 'wide_env', label: '広大な風景＋小キャラ', tag: 'wide landscape shot, character shown small against a vast environment', svg: miniSvg('<rect x="2" y="3.5" width="16" height="13" rx="1.5"/><path d="M2.5 13l4-4 3 2.5 3.5-3.5 4.5 5" opacity="0.45"/><circle cx="10" cy="13.5" r="1" fill="currentColor" stroke="none"/><path d="M10 14.5v2"/>'), desc: '景色を主役にしキャラを小さく置いて、世界観や孤独感を引き立てます。' },
+        { id: 'bottom_space', label: '下部に広い余白', tag: 'subject positioned in the upper area with clean open negative space below', desc: '上側にキャラを配置し下をスッキリ空け、字幕やUI枠に活かせます。' },
+        { id: 'golden_offcenter', label: '黄金比オフセンター', tag: 'rule of thirds off-center framing with generous breathing space', desc: '中央から少しずらす三分割配置で、プロっぽい抜け感を出します。' },
+        { id: 'headroom_sky', label: '頭上たっぷり空抜け', tag: 'low subject placement with expansive calm sky headroom', desc: '頭上に広い空を取って開放感や静かな余韻を強調する構図です。' },
+        { id: 'symmetric_margin', label: '左右対称・静かな余白', tag: 'centered symmetrical composition with balanced calm negative space', desc: '左右均等の余白で中央のキャラを際立たせ、端正で静かな印象にします。' }
       ]
     },
     texture: {
@@ -246,13 +246,13 @@ export const DEFAULT_CONFIG = {
       name: 'シート形式(Step1)',
       multi: false,
       items: [
-        { id: 'sm1', label: '正面立ち絵（1体のみ）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="6" r="2.5"/><path d="M9 11h6l-1 6h-4l-1-6z"/><path d="M10 17v4m4-4v4"/></svg>', tag: 'single character, one full-body standing figure only, front view, facing the camera directly, straight posture, direct eye contact' },
-        { id: 'sm2', label: '三面図（前・横・後）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="7" r="1.8"/><path d="M3.5 11h3v8h-3z"/><circle cx="12" cy="7" r="1.8"/><path d="M10.5 11h3v8h-3z"/><circle cx="19" cy="7" r="1.8"/><path d="M17.5 11h3v8h-3z"/></svg>', tag: 'character turnaround reference sheet, strictly three full-body views only (front view, side view, back view), standing straight, facing the camera directly, direct eye contact' },
-        { id: 'sm3', label: '立ち絵＋表情3種', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="2"/><path d="M5 11h4v9H5z"/><rect x="14" y="4" width="6" height="4.5" rx="1"/><rect x="14" y="10" width="6" height="4.5" rx="1"/><rect x="14" y="16" width="6" height="4.5" rx="1"/></svg>', tag: 'character concept layout, one full-body standing figure on the left facing the camera directly, direct eye contact, three expression close-up portraits on the right (smiling, serious, surprised)' },
-        { id: 'sm4', label: '表情集のみ（6種）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4.5" width="5.5" height="6.5" rx="1"/><rect x="9.25" y="4.5" width="5.5" height="6.5" rx="1"/><rect x="16" y="4.5" width="5.5" height="6.5" rx="1"/><rect x="2.5" y="13" width="5.5" height="6.5" rx="1"/><rect x="9.25" y="13" width="5.5" height="6.5" rx="1"/><rect x="16" y="13" width="5.5" height="6.5" rx="1"/></svg>', tag: 'character expression sheet only, strictly 6 head-and-shoulders close-up portraits arranged in a clean 3x2 grid, consistent face and hair design, front view facing the camera, six distinct expressions (neutral, smiling, laughing, angry, sad, surprised)' },
-        { id: 'sm5', label: 'ゲーム立ち絵素材（切り抜き向け）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="2.5 2"/><circle cx="12" cy="7.5" r="2.2"/><path d="M9 12h6l-1 5h-4l-1-5z"/><path d="M10.5 17v3m3-3v3"/></svg>', tag: 'game character standing portrait asset, single full-body figure centered, isolated on a pure flat solid white background, crisp outer cutout edges, zero cast shadow on background, visual novel ready' },
-        { id: 'sm6', label: 'スプライトシート（待機・歩行）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="M7 5v14M12 5v14M17 5v14" opacity="0.45"/><circle cx="4.5" cy="9" r="1"/><circle cx="9.5" cy="9" r="1"/><circle cx="14.5" cy="9" r="1"/><circle cx="19.5" cy="9" r="1"/></svg>', tag: '2D game character sprite sheet, strictly 4 evenly spaced full-body animation frames in a single horizontal row (idle, walk step 1, walk neutral, walk step 2), consistent scale and flat ground baseline, isolated on a pure solid flat white background, zero overlapping parts' },
-        { id: 'sm7', label: 'ゲームUIアイコン（顔・胸像）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="10.5" r="3"/><path d="M7.5 18.5c1-2.5 8-2.5 9 0"/></svg>', tag: 'square game dialogue UI avatar icon, centered head-and-shoulders bust portrait, bold readable silhouette, isolated on a pure flat solid white background, zero cast shadow' }
+        { id: 'sm1', label: '正面立ち絵（1体のみ）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="6" r="2.5"/><path d="M9 11h6l-1 6h-4l-1-6z"/><path d="M10 17v4m4-4v4"/></svg>', tag: 'single character, one full-body standing figure only, front view, facing the camera directly, straight posture, direct eye contact', desc: '正面を向いた全身立ち絵1体。キャラの基本デザイン確認に最適です。' },
+        { id: 'sm2', label: '三面図（前・横・後）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="7" r="1.8"/><path d="M3.5 11h3v8h-3z"/><circle cx="12" cy="7" r="1.8"/><path d="M10.5 11h3v8h-3z"/><circle cx="19" cy="7" r="1.8"/><path d="M17.5 11h3v8h-3z"/></svg>', tag: 'character turnaround reference sheet, strictly three full-body views only (front view, side view, back view), standing straight, facing the camera directly, direct eye contact', desc: '前・横・後ろの3方向を並べ、衣装や背面の整合性を資料化します。' },
+        { id: 'sm3', label: '立ち絵＋表情3種', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="2"/><path d="M5 11h4v9H5z"/><rect x="14" y="4" width="6" height="4.5" rx="1"/><rect x="14" y="10" width="6" height="4.5" rx="1"/><rect x="14" y="16" width="6" height="4.5" rx="1"/></svg>', tag: 'character concept layout, one full-body standing figure on the left facing the camera directly, direct eye contact, three expression close-up portraits on the right (smiling, serious, surprised)', desc: '全身立ち絵の横に表情差分3つを並べる、設定資料の定番構成です。' },
+        { id: 'sm4', label: '表情集のみ（6種）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4.5" width="5.5" height="6.5" rx="1"/><rect x="9.25" y="4.5" width="5.5" height="6.5" rx="1"/><rect x="16" y="4.5" width="5.5" height="6.5" rx="1"/><rect x="2.5" y="13" width="5.5" height="6.5" rx="1"/><rect x="9.25" y="13" width="5.5" height="6.5" rx="1"/><rect x="16" y="13" width="5.5" height="6.5" rx="1"/></svg>', tag: 'character expression sheet only, strictly 6 head-and-shoulders close-up portraits arranged in a clean 3x2 grid, consistent face and hair design, front view facing the camera, six distinct expressions (neutral, smiling, laughing, angry, sad, surprised)', desc: '顔アップの表情6種類をグリッド表示。キャラの感情幅を一覧できます。' },
+        { id: 'sm5', label: 'ゲーム立ち絵素材（切り抜き向け）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="2.5 2"/><circle cx="12" cy="7.5" r="2.2"/><path d="M9 12h6l-1 5h-4l-1-5z"/><path d="M10.5 17v3m3-3v3"/></svg>', tag: 'game character standing portrait asset, single full-body figure centered, isolated on a pure flat solid white background, crisp outer cutout edges, zero cast shadow on background, visual novel ready', desc: '白背景で輪郭がくっきりした立ち絵。ノベルゲームや切り抜き素材向けです。' },
+        { id: 'sm6', label: 'スプライトシート（待機・歩行）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="M7 5v14M12 5v14M17 5v14" opacity="0.45"/><circle cx="4.5" cy="9" r="1"/><circle cx="9.5" cy="9" r="1"/><circle cx="14.5" cy="9" r="1"/><circle cx="19.5" cy="9" r="1"/></svg>', tag: '2D game character sprite sheet, strictly 4 evenly spaced full-body animation frames in a single horizontal row (idle, walk step 1, walk neutral, walk step 2), consistent scale and flat ground baseline, isolated on a pure solid flat white background, zero overlapping parts', desc: '待機・歩行の4コマを横並びにした2Dゲーム用アニメーション資料です。' },
+        { id: 'sm7', label: 'ゲームUIアイコン（顔・胸像）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="10.5" r="3"/><path d="M7.5 18.5c1-2.5 8-2.5 9 0"/></svg>', tag: 'square game dialogue UI avatar icon, centered head-and-shoulders bust portrait, bold readable silhouette, isolated on a pure flat solid white background, zero cast shadow', desc: '会話ウィンドウ用の顔〜胸像アイコン。小サイズでも見分けやすい構図です。' }
       ]
     },
     composition: {
@@ -264,24 +264,24 @@ export const DEFAULT_CONFIG = {
         ['cp6', 'cp7', 'cp17', 'cp18']
       ],
       items: [
-        { id: 'cp1', label: '全身（足先まで）', svg: bgSvg('<circle cx="12" cy="7.2" r="1.6" fill="currentColor" stroke="none"/><path d="M12 9v5m-2.5-3.5l2.5 1 2.5-1M12 14l-2 4.5M12 14l2 4.5"/>'), tag: 'full body' },
-        { id: 'cp2', label: '膝上（ガンマン構図）', svg: bgSvg('<circle cx="12" cy="8" r="2" fill="currentColor" stroke="none"/><path d="M9 12h6l-.8 7.5H9.8L9 12z"/>'), tag: 'cowboy shot, knees up' },
-        { id: 'cp3', label: '腰上（バストアップ）', svg: bgSvg('<circle cx="12" cy="9.5" r="2.4" fill="currentColor" stroke="none"/><path d="M8 14.5h8v5.5H8z"/>'), tag: 'upper body' },
-        { id: 'cp4', label: '顔アップ（アイコン向け）', svg: bgSvg('<circle cx="12" cy="11.5" r="3.8"/><path d="M7.5 20c1.2-2.2 7.8-2.2 9 0"/>'), tag: 'portrait, face close-up' },
-        { id: 'cp5', label: '斜め前（自然な立体感）', svg: bgSvg('<path d="M5 17l7-10 7 10" opacity="0.4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>'), tag: 'three-quarter view' },
-        { id: 'cp6', label: 'あおり・見上げ（威厳）', svg: bgSvg('<path d="M4 18h16" opacity="0.35"/><path d="M12 17V7m0 0l-3.5 3.5M12 7l3.5 3.5"/>'), tag: 'low-angle shot, from below, dramatic upward perspective' },
-        { id: 'cp7', label: '俯瞰・見下ろし（全体）', svg: bgSvg('<path d="M4 7h16" opacity="0.35"/><path d="M12 7v10m0 0l-3.5-3.5M12 17l3.5-3.5"/>'), tag: 'high-angle shot, from above, bird-eye perspective' },
-        { id: 'cp8', label: 'ダッチアングル（傾き）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="14" height="14" rx="2" transform="rotate(-15 12 12)"/><line x1="6" y1="15" x2="18" y2="11" opacity="0.5"/></svg>', tag: 'dutch angle, tilted frame, dynamic tension' },
-        { id: 'cp9', label: '見返り（振り向き）', svg: bgSvg('<circle cx="10" cy="10" r="2" fill="currentColor" stroke="none"/><path d="M8 17a5 5 0 0 1 6-8h2m0 0l-2-2m2 2l-2 2"/>'), tag: 'looking back, over the shoulder' },
-        { id: 'cp10', label: '窓枠・額縁フレーミング', svg: bgSvg('<rect x="6.5" y="6.5" width="11" height="11" rx="1" stroke-dasharray="2 1.5"/><circle cx="12" cy="11" r="1.8" fill="currentColor" stroke="none"/><path d="M9.5 16.5c0-1.5 1.1-2.3 2.5-2.3s2.5.8 2.5 2.3"/>'), tag: 'frame-within-a-frame composition, framed by window or doorway' },
-        { id: 'cp11', label: '超接写（目元・口元）', svg: bgSvg('<path d="M5 12s3-3.5 7-3.5 7 3.5 7 3.5-3 3.5-7 3.5-7-3.5-7-3.5z"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>'), tag: 'extreme close-up, intense focus on eyes and expression' },
-        { id: 'cp12', label: '広大情景＋小キャラ', svg: bgSvg('<path d="M3 15l5-4 4 3 5-5 4 6" opacity="0.45"/><circle cx="12" cy="15.5" r="1.1" fill="currentColor" stroke="none"/><path d="M12 16.6v2.2"/>'), tag: 'wide shot, scenic view, character shown small in vast landscape' },
-        { id: 'cp13', label: '肩越し・主観視点(POV)', svg: bgSvg('<path d="M3 19c1-3 3.5-4.5 6-4.5" stroke-width="2.4" opacity="0.5"/><circle cx="15" cy="9.5" r="2" fill="currentColor" stroke="none"/><path d="M12.5 16c0-1.6 1.1-2.6 2.5-2.6s2.5 1 2.5 2.6"/>'), tag: 'over-the-shoulder shot, immersive pov perspective' },
-        { id: 'cp14', label: '逆光シルエット構図', svg: bgSvg('<circle cx="12" cy="9" r="5" fill="currentColor" opacity="0.18" stroke="none"/><circle cx="12" cy="10" r="2" fill="currentColor" stroke="none"/><path d="M8.5 19c0-2.2 1.5-3.5 3.5-3.5s3.5 1.3 3.5 3.5"/>'), tag: 'dramatic silhouette framing, strong backlighting' },
-        { id: 'cp15', label: '真正面（フロントビュー）', svg: bgSvg('<circle cx="12" cy="9.5" r="2.6" fill="currentColor" stroke="none"/><path d="M8 19c0-2.6 1.8-4.2 4-4.2s4 1.6 4 4.2"/><line x1="12" y1="4" x2="12" y2="20" opacity="0.25" stroke-dasharray="1.5 1.5"/>'), tag: 'front view, straight-on shot, facing directly toward camera, symmetrical front framing' },
-        { id: 'cp16', label: '横顔（サイドプロファイル）', svg: bgSvg('<path d="M9.5 6.5c2.2 0 4 1.6 4 3.8 0 .8-.3 1.4-.7 1.8l1.2 1.2-1.4.4c-.1 1.3-.9 2.3-2.3 2.5" /><path d="M8.5 19.5c.4-2 1.5-3.3 3.2-3.6"/>'), tag: 'side profile view, character facing sideways' },
-        { id: 'cp17', label: '真上俯瞰（バードアイ）', tag: "bird's-eye view, top-down" },
-        { id: 'cp18', label: '真下煽り（ワームアイ）', tag: "worm's-eye view, extreme low angle" }
+        { id: 'cp1', label: '全身（足先まで）', svg: bgSvg('<circle cx="12" cy="7.2" r="1.6" fill="currentColor" stroke="none"/><path d="M12 9v5m-2.5-3.5l2.5 1 2.5-1M12 14l-2 4.5M12 14l2 4.5"/>'), tag: 'full body', desc: '頭からつま先まで映し、衣装や靴・全体のシルエットをしっかり見せます。' },
+        { id: 'cp2', label: '膝上（ガンマン構図）', svg: bgSvg('<circle cx="12" cy="8" r="2" fill="currentColor" stroke="none"/><path d="M9 12h6l-.8 7.5H9.8L9 12z"/>'), tag: 'cowboy shot, knees up', desc: '膝から上を切り取る定番構図。動きや腰の装備と表情を両立できます。' },
+        { id: 'cp3', label: '腰上（バストアップ）', svg: bgSvg('<circle cx="12" cy="9.5" r="2.4" fill="currentColor" stroke="none"/><path d="M8 14.5h8v5.5H8z"/>'), tag: 'upper body', desc: '腰から上のバストアップ。表情と手元の仕草をバランス良く伝えられます。' },
+        { id: 'cp4', label: '顔アップ（アイコン向け）', svg: bgSvg('<circle cx="12" cy="11.5" r="3.8"/><path d="M7.5 20c1.2-2.2 7.8-2.2 9 0"/>'), tag: 'portrait, face close-up', desc: '顔を大きく映し、アイコンや瞳・感情の繊細な表現を主役にします。' },
+        { id: 'cp5', label: '斜め前（自然な立体感）', svg: bgSvg('<path d="M5 17l7-10 7 10" opacity="0.4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>'), tag: 'three-quarter view', desc: '少し斜めから見て顔や体に立体感を出す、最も自然で映えやすい向きです。' },
+        { id: 'cp6', label: 'あおり・見上げ（威厳）', svg: bgSvg('<path d="M4 18h16" opacity="0.35"/><path d="M12 17V7m0 0l-3.5 3.5M12 7l3.5 3.5"/>'), tag: 'low-angle shot, from below, dramatic upward perspective', desc: '下から見上げる角度で、威厳・頼もしさ・背の高さや迫力を強調します。' },
+        { id: 'cp7', label: '俯瞰・見下ろし（全体）', svg: bgSvg('<path d="M4 7h16" opacity="0.35"/><path d="M12 7v10m0 0l-3.5-3.5M12 17l3.5-3.5"/>'), tag: 'high-angle shot, from above, bird-eye perspective', desc: '上から見下ろす角度で、可愛らしさや周囲の配置・状況を見やすくします。' },
+        { id: 'cp8', label: 'ダッチアングル（傾き）', svg: '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="14" height="14" rx="2" transform="rotate(-15 12 12)"/><line x1="6" y1="15" x2="18" y2="11" opacity="0.5"/></svg>', tag: 'dutch angle, tilted frame, dynamic tension', desc: 'カメラを少し傾けて緊張感や勢いを生む、アクションや不穏な場面向きです。' },
+        { id: 'cp9', label: '見返り（振り向き）', svg: bgSvg('<circle cx="10" cy="10" r="2" fill="currentColor" stroke="none"/><path d="M8 17a5 5 0 0 1 6-8h2m0 0l-2-2m2 2l-2 2"/>'), tag: 'looking back, over the shoulder', desc: '背中側から振り向くポーズで、視線の強さや物語の余韻を感じさせます。' },
+        { id: 'cp10', label: '窓枠・額縁フレーミング', svg: bgSvg('<rect x="6.5" y="6.5" width="11" height="11" rx="1" stroke-dasharray="2 1.5"/><circle cx="12" cy="11" r="1.8" fill="currentColor" stroke="none"/><path d="M9.5 16.5c0-1.5 1.1-2.3 2.5-2.3s2.5.8 2.5 2.3"/>'), tag: 'frame-within-a-frame composition, framed by window or doorway', desc: '窓や扉で画面内に額縁を作り、視線を自然とキャラへ誘導します。' },
+        { id: 'cp11', label: '超接写（目元・口元）', svg: bgSvg('<path d="M5 12s3-3.5 7-3.5 7 3.5 7 3.5-3 3.5-7 3.5-7-3.5-7-3.5z"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>'), tag: 'extreme close-up, intense focus on eyes and expression', desc: '目元や口元に極端に迫り、感情の高まりや緊迫感を強く印象付けます。' },
+        { id: 'cp12', label: '広大情景＋小キャラ', svg: bgSvg('<path d="M3 15l5-4 4 3 5-5 4 6" opacity="0.45"/><circle cx="12" cy="15.5" r="1.1" fill="currentColor" stroke="none"/><path d="M12 16.6v2.2"/>'), tag: 'wide shot, scenic view, character shown small in vast landscape', desc: '風景を大きく見せてキャラを小さく置く、旅や壮大な世界観向けの引き絵です。' },
+        { id: 'cp13', label: '肩越し・主観視点(POV)', svg: bgSvg('<path d="M3 19c1-3 3.5-4.5 6-4.5" stroke-width="2.4" opacity="0.5"/><circle cx="15" cy="9.5" r="2" fill="currentColor" stroke="none"/><path d="M12.5 16c0-1.6 1.1-2.6 2.5-2.6s2.5 1 2.5 2.6"/>'), tag: 'over-the-shoulder shot, immersive pov perspective', desc: '肩越しや一人称の視点で、その場に居合わせる没入感を演出します。' },
+        { id: 'cp14', label: '逆光シルエット構図', svg: bgSvg('<circle cx="12" cy="9" r="5" fill="currentColor" opacity="0.18" stroke="none"/><circle cx="12" cy="10" r="2" fill="currentColor" stroke="none"/><path d="M8.5 19c0-2.2 1.5-3.5 3.5-3.5s3.5 1.3 3.5 3.5"/>'), tag: 'dramatic silhouette framing, strong backlighting', desc: '強い逆光で輪郭を浮かび上がらせ、ドラマチックで印象的な絵にします。' },
+        { id: 'cp15', label: '真正面（フロントビュー）', svg: bgSvg('<circle cx="12" cy="9.5" r="2.6" fill="currentColor" stroke="none"/><path d="M8 19c0-2.6 1.8-4.2 4-4.2s4 1.6 4 4.2"/><line x1="12" y1="4" x2="12" y2="20" opacity="0.25" stroke-dasharray="1.5 1.5"/>'), tag: 'front view, straight-on shot, facing directly toward camera, symmetrical front framing', desc: '真正面から真っ直ぐ捉え、対称性や真っ直ぐな存在感を強調します。' },
+        { id: 'cp16', label: '横顔（サイドプロファイル）', svg: bgSvg('<path d="M9.5 6.5c2.2 0 4 1.6 4 3.8 0 .8-.3 1.4-.7 1.8l1.2 1.2-1.4.4c-.1 1.3-.9 2.3-2.3 2.5" /><path d="M8.5 19.5c.4-2 1.5-3.3 3.2-3.6"/>'), tag: 'side profile view, character facing sideways', desc: '横顔を美しく見せる角度で、静けさや物思いにふける雰囲気が出ます。' },
+        { id: 'cp17', label: '真上俯瞰（バードアイ）', tag: "bird's-eye view, top-down", desc: '真上から見下ろす大胆な角度。寝転びシーンや地面の模様を活かします。' },
+        { id: 'cp18', label: '真下煽り（ワームアイ）', tag: "worm's-eye view, extreme low angle", desc: '地面スレスレから見上げ、圧倒的な迫力や高さを誇張する角度です。' }
       ]
     },
     gender: {
@@ -316,21 +316,21 @@ export const DEFAULT_CONFIG = {
       name: '髪色の塗り分け（3軸目②）',
       multi: false,
       items: [
-        { id: 'hcp_inner', label: 'インナーカラー', tag: 'inner color' },
-        { id: 'hcp_ombre', label: '毛先グラデ', tag: 'ombre hair' },
-        { id: 'hcp_streaks', label: 'メッシュ', tag: 'hair streaks' },
-        { id: 'hcp_split', label: '左右ツートン', tag: 'split-color hair' },
-        { id: 'hcp_peekaboo', label: '耳掛け差し色', tag: 'peekaboo highlights' }
+        { id: 'hcp_inner', label: 'インナーカラー', tag: 'inner color', desc: '髪の内側や襟足だけに差し色を入れ、さりげないお洒落さを出します。' },
+        { id: 'hcp_ombre', label: '毛先グラデ', tag: 'ombre hair', desc: '毛先にかけて別の色へ変化させ、幻想的で華やかな印象を作ります。' },
+        { id: 'hcp_streaks', label: 'メッシュ', tag: 'hair streaks', desc: '部分的な筋状の差し色で、個性やスポーティ・クールさを加えます。' },
+        { id: 'hcp_split', label: '左右ツートン', tag: 'split-color hair', desc: '左右で髪色を分ける大胆なツートン。キャラの二面性や一発識別向きです。' },
+        { id: 'hcp_peekaboo', label: '耳掛け差し色', tag: 'peekaboo highlights', desc: '耳にかけた時だけ覗く差し色で、上品なアクセントを添えます。' }
       ]
     },
     hairSheen: {
       name: '髪の反射・質感（3軸目③）',
       multi: false,
       items: [
-        { id: 'hsh_glossy', label: '艶（グロス）', tag: 'glossy hair' },
-        { id: 'hsh_matte', label: 'マット（落ち着いた）', tag: 'matte hair' },
-        { id: 'hsh_translucent', label: '透け感', tag: 'translucent hair' },
-        { id: 'hsh_iridescent', label: '偏光ツヤ', tag: 'iridescent sheen' }
+        { id: 'hsh_glossy', label: '艶（グロス）', tag: 'glossy hair', desc: '天使の輪がくっきり映る艶やかな髪で、華やかさと清潔感を出します。' },
+        { id: 'hsh_matte', label: 'マット（落ち着いた）', tag: 'matte hair', desc: '過度なテカリを抑えた落ち着いた質感で、水彩や日常絵に馴染みます。' },
+        { id: 'hsh_translucent', label: '透け感', tag: 'translucent hair', desc: '逆光で毛先が透けて見える繊細な描写で、透明感を高めます。' },
+        { id: 'hsh_iridescent', label: '偏光ツヤ', tag: 'iridescent sheen', desc: '角度で虹色っぽく光る偏光ツヤ。ファンタジーや宝石風の髪向きです。' }
       ]
     },
     hairSide: {
@@ -705,12 +705,12 @@ export const DEFAULT_CONFIG = {
       name: '服装の配色パターン',
       multi: false,
       items: [
-        { id: 'ocp_mono', label: '単色濃淡', tag: 'monochromatic color scheme' },
-        { id: 'ocp_twotone', label: '2色構成', tag: 'two-tone color scheme' },
-        { id: 'ocp_block', label: '面分割', tag: 'color-block design' },
-        { id: 'ocp_trim', label: '縁取り差し色', tag: 'contrast piping trim' },
-        { id: 'ocp_lining', label: '裏地差し色（深紅）', tag: 'with crimson inner lining' },
-        { id: 'ocp_ombre', label: '裾グラデ', tag: 'ombre faded hem' }
+        { id: 'ocp_mono', label: '単色濃淡', tag: 'monochromatic color scheme', desc: '同系色の明暗だけでまとめ、大人っぽく洗練された統一感を出します。' },
+        { id: 'ocp_twotone', label: '2色構成', tag: 'two-tone color scheme', desc: '主色と副色の2色で構成し、すっきり見やすくキャラ立ちを良くします。' },
+        { id: 'ocp_block', label: '面分割', tag: 'color-block design', desc: 'パーツごとに色をはっきり切り替え、ポップでモダンな衣装にします。' },
+        { id: 'ocp_trim', label: '縁取り差し色', tag: 'contrast piping trim', desc: '襟や袖の縁にだけ差し色を効かせ、服のシルエットを引き締めます。' },
+        { id: 'ocp_lining', label: '裏地差し色（深紅）', tag: 'with crimson inner lining', desc: 'マントや袖口の裏に深紅を仕込み、動きや裏地が見えた時に映えさせます。' },
+        { id: 'ocp_ombre', label: '裾グラデ', tag: 'ombre faded hem', desc: '裾に向かって淡く色変化させ、ドレスや和装に優雅な流れを足します。' }
       ]
     },
     outfitParts: {
@@ -778,22 +778,22 @@ export const DEFAULT_CONFIG = {
       name: '衣装：素材・質感・着崩し',
       multi: true,
       items: [
-        { id: 'om1', label: '使い込まれた革', tag: 'distressed worn leather' },
-        { id: 'om2', label: '光沢サテン・シルク', tag: 'glossy satin, silk texture' },
-        { id: 'om3', label: '透けるシフォン・レース', tag: 'sheer translucent chiffon, lace' },
-        { id: 'om4', label: '厚手ニット・ウール', tag: 'chunky knitted wool' },
-        { id: 'om5', label: '傷・凹み（歴戦の鎧）', tag: 'scratched dented metal armor' },
-        { id: 'om6', label: 'ほつれ・ボロボロ・泥跳ね', tag: 'frayed tattered hem, mud-splattered' },
-        { id: 'om7', label: '襟元外し・前開き', tag: 'unbuttoned collar, open jacket' },
-        { id: 'om8', label: 'ジャケット肩掛け', tag: 'draped coat over shoulders' },
-        { id: 'om9', label: 'オーバーサイズ・ダボッと', tag: 'oversized relaxed fit' },
-        { id: 'om10', label: '体にぴったりフィット', tag: 'form-fitting tailored fit' },
-        { id: 'om11', label: '金襴・ブロケード', tag: 'brocade fabric with woven gold pattern' },
-        { id: 'om12', label: 'リップストップナイロン', tag: 'matte ripstop nylon' },
-        { id: 'om13', label: 'ヘリンボーンツイード', tag: 'herringbone tweed' },
-        { id: 'om14', label: 'エナメル（光沢革）', tag: 'glossy patent leather' },
-        { id: 'om15', label: 'ヘビーベルベット', tag: 'heavy velvet' },
-        { id: 'om16', label: 'シアーオーガンザ', tag: 'sheer organza' }
+        { id: 'om1', label: '使い込まれた革', tag: 'distressed worn leather', desc: '擦れやシワのある革の質感で、旅慣れた実在感や重厚感を加えます。' },
+        { id: 'om2', label: '光沢サテン・シルク', tag: 'glossy satin, silk texture', desc: 'なめらかな光沢とドレープが上品な高級布地。礼装やドレスに最適です。' },
+        { id: 'om3', label: '透けるシフォン・レース', tag: 'sheer translucent chiffon, lace', desc: '向こうが透ける軽やかな布地やレースで、可憐さや涼やかさを出します。' },
+        { id: 'om4', label: '厚手ニット・ウール', tag: 'chunky knitted wool', desc: '網目がふっくらした編み物で、秋冬の温もりと柔らかな生活感を足します。' },
+        { id: 'om5', label: '傷・凹み（歴戦の鎧）', tag: 'scratched dented metal armor', desc: '細かい傷や凹みのある金属鎧で、歴戦のリアリティと説得力を出します。' },
+        { id: 'om6', label: 'ほつれ・ボロボロ・泥跳ね', tag: 'frayed tattered hem, mud-splattered', desc: '裾のほつれや汚れで、過酷な旅路や戦闘直後の空気感を伝えます。' },
+        { id: 'om7', label: '襟元外し・前開き', tag: 'unbuttoned collar, open jacket', desc: 'ボタンを外したラフな着こなしで、抜け感やリラックス感を演出します。' },
+        { id: 'om8', label: 'ジャケット肩掛け', tag: 'draped coat over shoulders', desc: '上着を肩に羽織るスタイルで、貫禄やこなれた格好良さを出します。' },
+        { id: 'om9', label: 'オーバーサイズ・ダボッと', tag: 'oversized relaxed fit', desc: 'ダボッとした余裕のあるサイズ感で、親しみやすさや華奢さを強調します。' },
+        { id: 'om10', label: '体にぴったりフィット', tag: 'form-fitting tailored fit', desc: '体のラインに沿ったタイトな仕立てで、シャープさや動きやすさを出します。' },
+        { id: 'om11', label: '金襴・ブロケード', tag: 'brocade fabric with woven gold pattern', desc: '金糸の織り模様が入る豪華な織物。和装・宮廷衣装・神官服に映えます。' },
+        { id: 'om12', label: 'リップストップナイロン', tag: 'matte ripstop nylon', desc: '格子柄でマットな軽量機能素材。現代ストリートやタクティカル服向きです。' },
+        { id: 'om13', label: 'ヘリンボーンツイード', tag: 'herringbone tweed', desc: '細かな山形模様の英国調ウール地。知的でクラシカルな雰囲気になります。' },
+        { id: 'om14', label: 'エナメル（光沢革）', tag: 'glossy patent leather', desc: '鏡のように鋭く反射する光沢革で、クールで都会的な強さを足します。' },
+        { id: 'om15', label: 'ヘビーベルベット', tag: 'heavy velvet', desc: '光を吸い込む深い光沢の厚手布地。ゴシックや重厚な礼装にぴったりです。' },
+        { id: 'om16', label: 'シアーオーガンザ', tag: 'sheer organza', desc: 'ハリと透明感を両立した薄い生地で、ふわりと広がる装飾に最適です。' }
       ]
     },
     background: {
@@ -940,17 +940,17 @@ export const DEFAULT_CONFIG = {
       name: 'テーマ別・配色パレット',
       multi: false,
       items: [
-        { id: 'cpal1', label: '清楚・ロイヤル（白×紺×金）', swatches: ['#FFFFFF', '#1E3A8A', '#F59E0B'], tag: 'harmonized white, deep navy blue, and gold accent color palette' },
-        { id: 'cpal2', label: 'クール・モノトーン（黒×銀×蒼）', swatches: ['#0F172A', '#CBD5E1', '#38BDF8'], tag: 'sleek black, silver, and ice blue accent color palette' },
-        { id: 'cpal3', label: '情熱・暖色（赤×茶×クリーム）', swatches: ['#B91C1C', '#78350F', '#FEF3C7'], tag: 'warm crimson, earthy brown, and cream color palette' },
-        { id: 'cpal4', label: '森林・ナチュラル（深緑×ベージュ×金）', swatches: ['#14532D', '#D6D3D1', '#D97706'], tag: 'forest green, warm beige, and antique gold color palette' },
-        { id: 'cpal5', label: 'パステル・ゆめかわ（桃×水色×白）', swatches: ['#F472B6', '#7DD3FC', '#FFFFFF'], tag: 'soft pastel pink, sky blue, and white color palette' },
-        { id: 'cpal6', label: 'ダークゴシック（黒×深紅×紫）', swatches: ['#18181B', '#881337', '#6B21A8'], tag: 'dark gothic black, deep burgundy, and violet color palette' },
-        { id: 'cpal7', label: 'サイバーネオン（黒×シアン×桃）', swatches: ['#1E293B', '#22D3EE', '#EC4899'], tag: 'dark charcoal with glowing cyan and magenta neon accents' },
-        { id: 'cpal8', label: 'くすみパステル（淡桃×灰青×生成り）', swatches: ['#C9939B', '#B6D5E8', '#F5F0E1'], tag: 'muted dusty pink, powder blue, and ivory palette' },
-        { id: 'cpal9', label: 'ラベンダー春装（薄紫×セージ×白）', swatches: ['#C8B6E2', '#A3B899', '#FFFFFF'], tag: 'soft lavender, sage green, and pure white palette' },
-        { id: 'cpal10', label: 'アース旅装（茶×カーキ×真鍮）', swatches: ['#4A3222', '#556B2F', '#B8943E'], tag: 'espresso brown, olive drab, and burnished brass palette' },
-        { id: 'cpal11', label: '儀礼・貴族（黒×深紅×古金）', swatches: ['#1E293B', '#6D1A2C', '#B8943E'], tag: 'charcoal grey, burgundy, and antique gold palette' }
+        { id: 'cpal1', label: '清楚・ロイヤル（白×紺×金）', swatches: ['#FFFFFF', '#1E3A8A', '#F59E0B'], tag: 'harmonized white, deep navy blue, and gold accent color palette', desc: '白ベースに紺と金を効かせた王道で上品な配色。清楚・騎士・学園向きです。' },
+        { id: 'cpal2', label: 'クール・モノトーン（黒×銀×蒼）', swatches: ['#0F172A', '#CBD5E1', '#38BDF8'], tag: 'sleek black, silver, and ice blue accent color palette', desc: '黒×銀に氷青を差した都会的でシャープな配色。クール系に鉄板です。' },
+        { id: 'cpal3', label: '情熱・暖色（赤×茶×クリーム）', swatches: ['#B91C1C', '#78350F', '#FEF3C7'], tag: 'warm crimson, earthy brown, and cream color palette', desc: '赤・茶・クリームの暖かな組み合わせ。情熱的・冒険・秋装に映えます。' },
+        { id: 'cpal4', label: '森林・ナチュラル（深緑×ベージュ×金）', swatches: ['#14532D', '#D6D3D1', '#D97706'], tag: 'forest green, warm beige, and antique gold color palette', desc: '深緑とベージュに古金を添えた落ち着いた自然配色。旅人やエルフ向きです。' },
+        { id: 'cpal5', label: 'パステル・ゆめかわ（桃×水色×白）', swatches: ['#F472B6', '#7DD3FC', '#FFFFFF'], tag: 'soft pastel pink, sky blue, and white color palette', desc: '淡い桃×水色×白の軽やかな配色。ポップ・可愛い系や春テーマに最適です。' },
+        { id: 'cpal6', label: 'ダークゴシック（黒×深紅×紫）', swatches: ['#18181B', '#881337', '#6B21A8'], tag: 'dark gothic black, deep burgundy, and violet color palette', desc: '黒に深紅と紫を重ねた重厚な配色。ダークファンタジーや夜シーン向きです。' },
+        { id: 'cpal7', label: 'サイバーネオン（黒×シアン×桃）', swatches: ['#1E293B', '#22D3EE', '#EC4899'], tag: 'dark charcoal with glowing cyan and magenta neon accents', desc: '黒系にシアンとネオンピンクを効かせた未来都市の鮮烈な配色です。' },
+        { id: 'cpal8', label: 'くすみパステル（淡桃×灰青×生成り）', swatches: ['#C9939B', '#B6D5E8', '#F5F0E1'], tag: 'muted dusty pink, powder blue, and ivory palette', desc: '彩度を落とした桃・灰青・生成りで、優しくトレンド感のある配色にします。' },
+        { id: 'cpal9', label: 'ラベンダー春装（薄紫×セージ×白）', swatches: ['#C8B6E2', '#A3B899', '#FFFFFF'], tag: 'soft lavender, sage green, and pure white palette', desc: '薄紫とセージグリーンに白を合わせた、穏やかで透明感のある春配色です。' },
+        { id: 'cpal10', label: 'アース旅装（茶×カーキ×真鍮）', swatches: ['#4A3222', '#556B2F', '#B8943E'], tag: 'espresso brown, olive drab, and burnished brass palette', desc: '焦茶・カーキ・真鍮の実用的なアースカラー。スチームパンクや旅装向きです。' },
+        { id: 'cpal11', label: '儀礼・貴族（黒×深紅×古金）', swatches: ['#1E293B', '#6D1A2C', '#B8943E'], tag: 'charcoal grey, burgundy, and antique gold palette', desc: 'チャコール×深紅×古金の格調高い配色。貴族・軍服・重厚な礼装に映えます。' }
       ]
     },
     skinTone: {
@@ -973,26 +973,26 @@ export const DEFAULT_CONFIG = {
       name: '肌の質感（素体3軸②）',
       multi: false,
       items: [
-        { id: 'skx_matte', label: 'マット（セル向け）', tag: 'smooth matte skin' },
-        { id: 'skx_porcelain', label: '陶器肌（高貴・厚塗り）', tag: 'porcelain skin' },
-        { id: 'skx_sweat', label: '汗・ツヤ（運動後）', tag: 'slightly glistening skin' },
-        { id: 'skx_damp', label: '水滴・濡れ肌', tag: 'damp skin with water droplets' },
-        { id: 'skx_soft', label: 'ふんわりソフト肌', tag: 'soft silky skin shading' },
-        { id: 'skx_freckles', label: 'そばかす混じり', tag: 'natural light freckles dusted across the skin' },
-        { id: 'skx_dewy', label: 'ツヤ肌・ハイライト', tag: 'dewy luminous skin highlights' },
-        { id: 'skx_weathered', label: '歴戦・少しほこり', tag: 'subtle dust specks and light battle scuffs on skin' }
+        { id: 'skx_matte', label: 'マット（セル向け）', tag: 'smooth matte skin', desc: 'ツヤを抑えた滑らかな肌表現。アニメやセル塗りと相性抜群です。' },
+        { id: 'skx_porcelain', label: '陶器肌（高貴・厚塗り）', tag: 'porcelain skin', desc: '白くキメの細かい磁器のような肌。高貴・人形・厚塗り調に映えます。' },
+        { id: 'skx_sweat', label: '汗・ツヤ（運動後）', tag: 'slightly glistening skin', desc: '運動後や緊張でうっすら光る肌。スポーツや戦闘の熱量を伝えます。' },
+        { id: 'skx_damp', label: '水滴・濡れ肌', tag: 'damp skin with water droplets', desc: '雨や水辺で濡れて水滴が付いた肌。夏や雨シーンの臨場感を高めます。' },
+        { id: 'skx_soft', label: 'ふんわりソフト肌', tag: 'soft silky skin shading', desc: '境界がふんわり柔らかなシルク肌。優しさや透明感を際立たせます。' },
+        { id: 'skx_freckles', label: 'そばかす混じり', tag: 'natural light freckles dusted across the skin', desc: '頬や鼻まわりに自然なそばかすを添え、親しみやすい個性を出します。' },
+        { id: 'skx_dewy', label: 'ツヤ肌・ハイライト', tag: 'dewy luminous skin highlights', desc: '頬や肩にみずみずしい光を集めるツヤ肌。現代イラストの瑞々しさに。' },
+        { id: 'skx_weathered', label: '歴戦・少しほこり', tag: 'subtle dust specks and light battle scuffs on skin', desc: 'わずかな埃や擦れ傷を残した肌で、冒険や戦場の実在感を出します。' }
       ]
     },
     skinBlush: {
       name: '肌の血色・痕跡（素体3軸③）',
       multi: false,
       items: [
-        { id: 'skb_blush', label: 'ほんのり赤み（頬・肩）', tag: 'soft blush on cheeks and shoulders' },
-        { id: 'skb_tanlines', label: '日焼け跡', tag: 'subtle tan lines' },
-        { id: 'skb_nose_ear', label: '鼻先・耳たぶ赤み', tag: 'delicate rosy tint on nose tip and ears' },
-        { id: 'skb_cold', label: '寒さで赤らむ', tag: 'chilly winter flush across cheeks and nose' },
-        { id: 'skb_flushed', label: 'ほてり・上気', tag: 'warm flushed skin glow' },
-        { id: 'skb_cool_pale', label: 'クール・青白い頬', tag: 'cool pale complexion with minimal blush' }
+        { id: 'skb_blush', label: 'ほんのり赤み（頬・肩）', tag: 'soft blush on cheeks and shoulders', desc: '頬や肩に淡い血色を足し、表情に温度感と生き生きした魅力を与えます。' },
+        { id: 'skb_tanlines', label: '日焼け跡', tag: 'subtle tan lines', desc: '夏や海辺を連想させる日焼け跡で、季節感と健康的な印象を添えます。' },
+        { id: 'skb_nose_ear', label: '鼻先・耳たぶ赤み', tag: 'delicate rosy tint on nose tip and ears', desc: '鼻先と耳たぶにだけ赤みを差す、現代イラスト定番の繊細な血色表現です。' },
+        { id: 'skb_cold', label: '寒さで赤らむ', tag: 'chilly winter flush across cheeks and nose', desc: '冬の冷たい空気で赤らんだ頬と鼻先。季節感や可愛らしさを強調します。' },
+        { id: 'skb_flushed', label: 'ほてり・上気', tag: 'warm flushed skin glow', desc: 'ほてりや照れで上気したような温かな赤みを加え、感情を際立たせます。' },
+        { id: 'skb_cool_pale', label: 'クール・青白い頬', tag: 'cool pale complexion with minimal blush', desc: '赤みを抑えた涼やかで青白い肌トーン。クール系やミステリアス向きです。' }
       ]
     },
     bodyParts: {
@@ -1058,47 +1058,47 @@ export const DEFAULT_CONFIG = {
       name: '視線の向き',
       multi: false,
       items: [
-        { id: 'gz1', label: 'カメラを見る（正面固定）', tag: 'facing straight forward, head facing camera, looking directly at viewer, direct eye contact', svg: miniSvg('<path d="M2.5 10s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5S2.5 10 2.5 10z"/><circle cx="10" cy="10" r="2" fill="currentColor" stroke="none"/>') },
-        { id: 'gz2', label: '遠く・空を見る', tag: 'gazing into the distance', svg: miniSvg('<path d="M2.5 11s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5S2.5 11 2.5 11z"/><circle cx="12" cy="9.2" r="1.7" fill="currentColor" stroke="none"/><path d="M14 5l3-2.5M14.5 2.5H17V5"/>') },
-        { id: 'gz3', label: '手元・持ち物を見る', tag: 'looking down at hands or held item', svg: miniSvg('<path d="M2.5 9s3-4 7.5-4 7.5 4 7.5 4-3 4-7.5 4S2.5 9 2.5 9z"/><circle cx="10" cy="10.8" r="1.7" fill="currentColor" stroke="none"/><path d="M10 14v3.5m-1.8-1.5l1.8 1.5 1.8-1.5"/>') },
-        { id: 'gz4', label: '横・斜めを見る', tag: 'looking to the side, off-camera', svg: miniSvg('<path d="M2.5 10s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5S2.5 10 2.5 10z"/><circle cx="13.2" cy="10" r="1.8" fill="currentColor" stroke="none"/><path d="M16 10h2.5m-1.5-1.5l1.5 1.5-1.5 1.5"/>') },
-        { id: 'gz5', label: '伏し目（控えめ）', tag: 'downcast eyes, gentle gaze', svg: miniSvg('<path d="M3 10c2 2.8 4.5 3.5 7 3.5s5-.7 7-3.5"/><path d="M5 12.2l-.8 1.6M10 13.5v1.8M15 12.2l.8 1.6"/>') },
-        { id: 'gz_ext1', label: '上目遣い（色気）', tag: 'upturned alluring gaze', extendedOnly: true, svg: miniSvg('<path d="M2.5 10.5s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5-7.5-4.5-7.5-4.5z"/><circle cx="10" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M10 4.5V2m-1.5 1.5L10 2l1.5 1.5"/>') }
+        { id: 'gz1', label: 'カメラを見る（正面固定）', tag: 'facing straight forward, head facing camera, looking directly at viewer, direct eye contact', svg: miniSvg('<path d="M2.5 10s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5S2.5 10 2.5 10z"/><circle cx="10" cy="10" r="2" fill="currentColor" stroke="none"/>'), desc: 'カメラを真っ直ぐ見つめる基本視線。立ち絵やアイコンで強い印象を残します。' },
+        { id: 'gz2', label: '遠く・空を見る', tag: 'gazing into the distance', svg: miniSvg('<path d="M2.5 11s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5S2.5 11 2.5 11z"/><circle cx="12" cy="9.2" r="1.7" fill="currentColor" stroke="none"/><path d="M14 5l3-2.5M14.5 2.5H17V5"/>'), desc: '遠くや空へ目を向けることで、希望・物思い・物語の広がりを感じさせます。' },
+        { id: 'gz3', label: '手元・持ち物を見る', tag: 'looking down at hands or held item', svg: miniSvg('<path d="M2.5 9s3-4 7.5-4 7.5 4 7.5 4-3 4-7.5 4S2.5 9 2.5 9z"/><circle cx="10" cy="10.8" r="1.7" fill="currentColor" stroke="none"/><path d="M10 14v3.5m-1.8-1.5l1.8 1.5 1.8-1.5"/>'), desc: '手元や持ち物へ落とす視線で、作業中や愛着の伝わる自然な一瞬にします。' },
+        { id: 'gz4', label: '横・斜めを見る', tag: 'looking to the side, off-camera', svg: miniSvg('<path d="M2.5 10s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5S2.5 10 2.5 10z"/><circle cx="13.2" cy="10" r="1.8" fill="currentColor" stroke="none"/><path d="M16 10h2.5m-1.5-1.5l1.5 1.5-1.5 1.5"/>'), desc: '画面の外へ視線を外し、誰かを意識するスナップ写真風の自然さが出ます。' },
+        { id: 'gz5', label: '伏し目（控えめ）', tag: 'downcast eyes, gentle gaze', svg: miniSvg('<path d="M3 10c2 2.8 4.5 3.5 7 3.5s5-.7 7-3.5"/><path d="M5 12.2l-.8 1.6M10 13.5v1.8M15 12.2l.8 1.6"/>'), desc: '少し伏せた優しい視線で、控えめさ・静けさ・切ない雰囲気を演出します。' },
+        { id: 'gz_ext1', label: '上目遣い（色気）', tag: 'upturned alluring gaze', extendedOnly: true, svg: miniSvg('<path d="M2.5 10.5s3-4.5 7.5-4.5 7.5 4.5 7.5 4.5-3 4.5-7.5 4.5-7.5-4.5-7.5-4.5z"/><circle cx="10" cy="8.5" r="1.8" fill="currentColor" stroke="none"/><path d="M10 4.5V2m-1.5 1.5L10 2l1.5 1.5"/>'), desc: 'やや下から見上げる視線。甘さや強いアピール感を出したい場面向けです。' }
       ]
     },
     motionCue: {
       name: '動きの気配',
       multi: true,
       items: [
-        { id: 'mc1', label: '風で髪や服がなびく', tag: 'hair and clothes gently swaying in the breeze' },
-        { id: 'mc2', label: '動き出す直前の溜め', tag: 'poised split-second before motion' },
-        { id: 'mc3', label: '戦いの後・息を整える', tag: 'catching breath right after action' },
-        { id: 'mc4', label: '髪が大きく靡く', tag: 'hair swept dynamically across the frame by strong wind' },
-        { id: 'mc5', label: '服の裾・マントが翻る', tag: 'flowing skirt and cloak billowing mid-turn' },
-        { id: 'mc6', label: '飛び跳ねる瞬間', tag: 'caught mid-air in an energetic leaping moment' },
-        { id: 'mc7', label: '花びら・砂埃が舞う', tag: 'swirling dust and petals kicked up by movement' },
-        { id: 'mc8', label: '振り返りの残像', tag: 'subtle motion blur conveying a quick turn' },
-        { id: 'mc9', label: 'スピード線・躍動', tag: 'dynamic anime speed lines and kinetic energy' },
-        { id: 'mc10', label: '水しぶきが弾ける', tag: 'sparkling water droplets splashing mid-motion' },
-        { id: 'mc11', label: '息を呑む静寂', tag: 'hushed still atmosphere, frozen calm moment' }
+        { id: 'mc1', label: '風で髪や服がなびく', tag: 'hair and clothes gently swaying in the breeze', desc: '髪や裾に緩やかな風を通し、静止画に自然な空気の流れを加えます。' },
+        { id: 'mc2', label: '動き出す直前の溜め', tag: 'poised split-second before motion', desc: '一歩踏み出す・抜刀する直前の静止感で、高い緊張感と期待感を作ります。' },
+        { id: 'mc3', label: '戦いの後・息を整える', tag: 'catching breath right after action', desc: '戦いの余韻や息を整える気配を添え、物語のあるワンシーンに仕上げます。' },
+        { id: 'mc4', label: '髪が大きく靡く', tag: 'hair swept dynamically across the frame by strong wind', desc: '強い風で髪を大きく流し、画面全体に勢いとダイナミックな線を作ります。' },
+        { id: 'mc5', label: '服の裾・マントが翻る', tag: 'flowing skirt and cloak billowing mid-turn', desc: '振り返りや旋回に合わせて裾・マントを翻らせ、立体的な躍動感を出します。' },
+        { id: 'mc6', label: '飛び跳ねる瞬間', tag: 'caught mid-air in an energetic leaping moment', desc: '空中で一瞬止まったような跳躍感で、明るくエネルギー溢れる絵にします。' },
+        { id: 'mc7', label: '花びら・砂埃が舞う', tag: 'swirling dust and petals kicked up by movement', desc: '動きに巻き上がる花びらや砂埃を足し、勢いの強さと臨場感を強調します。' },
+        { id: 'mc8', label: '振り返りの残像', tag: 'subtle motion blur conveying a quick turn', desc: 'わずかなブレで素早い振り返りを表現し、アニメの1カット感を出します。' },
+        { id: 'mc9', label: 'スピード線・躍動', tag: 'dynamic anime speed lines and kinetic energy', desc: '漫画・アニメ調のスピード線で勢いを誇張し、アクション映えさせます。' },
+        { id: 'mc10', label: '水しぶきが弾ける', tag: 'sparkling water droplets splashing mid-motion', desc: '弾ける水滴で動きを可視化し、夏・雨・水辺の清涼感と躍動感を高めます。' },
+        { id: 'mc11', label: '息を呑む静寂', tag: 'hushed still atmosphere, frozen calm moment', desc: '周囲の動きを止めた静寂の空気で、神秘性や緊迫した瞬間を引き立てます。' }
       ]
     },
     foreground: {
       name: '手前のボケ演出',
       multi: false,
       items: [
-        { id: 'fg1', label: '手前にボケた木の枝・葉', tag: 'softly blurred foreground tree branches framing the edge' },
-        { id: 'fg2', label: '手前に舞う光のボケ玉', tag: 'out-of-focus glowing bokeh particles in the immediate foreground' },
-        { id: 'fg3', label: '手前に舞う花びら・火の粉', tag: 'blurred petals or embers drifting across the foreground' },
-        { id: 'fg4', label: '窓枠・柱越しに覗く', tag: 'framed through a blurred window edge or stone pillar in the foreground' },
-        { id: 'fg5', label: '桜の花びら前ボケ', tag: 'softly blurred cherry blossom petals floating close to the lens' },
-        { id: 'fg6', label: '雨粒のガラス越し', tag: 'viewed through a rain-streaked glass window with foreground droplets' },
-        { id: 'fg7', label: '紅葉の枝越し', tag: 'autumn maple leaves blurred softly in the immediate foreground' },
-        { id: 'fg8', label: '木漏れ日の葉越し', tag: 'sun-dappled green foliage softly framing the foreground' },
-        { id: 'fg9', label: 'ネオンの玉ボケ', tag: 'vibrant out-of-focus neon bokeh orbs in the foreground' },
-        { id: 'fg10', label: '雪の結晶前ボケ', tag: 'soft blurred snowflakes drifting right in front of the camera' },
-        { id: 'fg11', label: 'カーテン・レース越し', tag: 'sheer translucent curtain gently blurred at the foreground edge' },
-        { id: 'fg12', label: '光のフレア・ゴースト', tag: 'delicate cinematic lens flare and light leak across the edge' }
+        { id: 'fg1', label: '手前にボケた木の枝・葉', tag: 'softly blurred foreground tree branches framing the edge', desc: '端からボケた枝葉を覗かせ、屋外の奥行きと木陰の立体感を演出します。' },
+        { id: 'fg2', label: '手前に舞う光のボケ玉', tag: 'out-of-focus glowing bokeh particles in the immediate foreground', desc: '手前に浮かぶ光の玉ボケで、幻想的な華やかさと浅いピント感を出します。' },
+        { id: 'fg3', label: '手前に舞う花びら・火の粉', tag: 'blurred petals or embers drifting across the foreground', desc: 'レンズ近くを横切る花びらや火の粉で、季節や戦場の臨場感を高めます。' },
+        { id: 'fg4', label: '窓枠・柱越しに覗く', tag: 'framed through a blurred window edge or stone pillar in the foreground', desc: '窓枠や柱の隙間から覗く構図になり、映画的な奥行きと秘密感が生まれます。' },
+        { id: 'fg5', label: '桜の花びら前ボケ', tag: 'softly blurred cherry blossom petals floating close to the lens', desc: '手前で大きくボケた桜で春の柔らかさを包み込み、主役を引き立てます。' },
+        { id: 'fg6', label: '雨粒のガラス越し', tag: 'viewed through a rain-streaked glass window with foreground droplets', desc: '水滴付きのガラス越しに描くことで、雨の日の静けさと切なさを添えます。' },
+        { id: 'fg7', label: '紅葉の枝越し', tag: 'autumn maple leaves blurred softly in the immediate foreground', desc: '色付いた紅葉を前ボケにして、秋の彩りと深みのある空間を作ります。' },
+        { id: 'fg8', label: '木漏れ日の葉越し', tag: 'sun-dappled green foliage softly framing the foreground', desc: '明るい光を通した緑の葉越しに撮り、爽やかで優しい木漏れ日感を出します。' },
+        { id: 'fg9', label: 'ネオンの玉ボケ', tag: 'vibrant out-of-focus neon bokeh orbs in the foreground', desc: '夜景のネオンを玉ボケとして散らし、都会的でエモーショナルな光を加えます。' },
+        { id: 'fg10', label: '雪の結晶前ボケ', tag: 'soft blurred snowflakes drifting right in front of the camera', desc: 'レンズ前の雪片をふんわりボカし、冬の空気の冷たさと奥行きを伝えます。' },
+        { id: 'fg11', label: 'カーテン・レース越し', tag: 'sheer translucent curtain gently blurred at the foreground edge', desc: '揺れるレースカーテンを手前に挟み、朝の光や私室の柔らかな気配を出します。' },
+        { id: 'fg12', label: '光のフレア・ゴースト', tag: 'delicate cinematic lens flare and light leak across the edge', desc: '画面端の淡いレンズフレアで、シネマ写真のような温かい光の余韻を添えます。' }
       ]
     },
     effect: {

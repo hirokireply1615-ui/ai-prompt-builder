@@ -38,6 +38,13 @@ import {
 import { parseReversePrompt } from './modules/reverseImport.js';
 import { generateSpecCardCanvas } from './modules/specCardExporter.js';
 import { searchCatalogItems } from './modules/searchHelper.js';
+import {
+  GUIDE_MOOD_LABELS,
+  GUIDE_TIPS,
+  buildSelectionGuideMessage,
+  buildToggleGuideMessage,
+  buildDialectGuideMessage
+} from './modules/guideCompanion.js';
 
 // App State
 let config = loadConfig();
@@ -183,7 +190,7 @@ function mergeWithDefaultConfig(saved) {
       const defMap = new Map(defCat.items.map(i => [i.id, i]));
       merged.categories[catKey].items = merged.categories[catKey].items.map(it => {
         const d = defMap.get(it.id);
-        return d ? { ...d, ...it, tagSdxl: it.tagSdxl || d.tagSdxl, presetLine: d.presetLine !== undefined ? d.presetLine : it.presetLine, presetFinish: d.presetFinish || it.presetFinish, genre: d.genre || it.genre, svg: d.svg || it.svg, swatch: it.swatch || d.swatch, swatches: it.swatches || d.swatches } : it;
+        return d ? { ...d, ...it, desc: it.desc || d.desc, tagSdxl: it.tagSdxl || d.tagSdxl, presetLine: d.presetLine !== undefined ? d.presetLine : it.presetLine, presetFinish: d.presetFinish || it.presetFinish, genre: d.genre || it.genre, svg: d.svg || it.svg, swatch: it.swatch || d.swatch, swatches: it.swatches || d.swatches } : it;
       });
       const existingIds = new Set(merged.categories[catKey].items.map(i => i.id));
       const deletedIds = new Set(merged.deletedDefaultIds || []);
@@ -559,6 +566,7 @@ function applyCategorySelection(catKey, stateKey, item, isRadioSelect) {
   const cat = config.categories[catKey];
   if (!cat) return;
   let autoUnlockedWhiteBg = false;
+  let wasAdded = false;
 
   if (cat.multi) {
     if (!Array.isArray(appState[stateKey])) appState[stateKey] = [];
@@ -586,6 +594,7 @@ function applyCategorySelection(catKey, stateKey, item, isRadioSelect) {
       }
       arr.push(item.id);
       appState[stateKey] = arr;
+      wasAdded = true;
       if ((catKey === 'lighting') && appState.whiteBg) {
         appState.whiteBg = false;
         whiteBgManualOverride = true;
@@ -599,6 +608,7 @@ function applyCategorySelection(catKey, stateKey, item, isRadioSelect) {
       return;
     }
     appState[stateKey] = nextVal;
+    wasAdded = Boolean(nextVal && nextVal === item.id);
     if (catKey === 'style' && nextVal) {
       if (item.presetLine !== undefined) appState.linework = item.presetLine;
       if (Array.isArray(item.presetFinish)) appState.finishing = [...item.presetFinish];
@@ -625,6 +635,13 @@ function applyCategorySelection(catKey, stateKey, item, isRadioSelect) {
   }
   appState.manualEdited = false;
   renderAll();
+  if (wasAdded) {
+    const conflictReason = getConflictReason(catKey, item.id);
+    const guideMsg = buildSelectionGuideMessage(catKey, item, { isAdded: true, conflictReason });
+    if (guideMsg && typeof setGuideMood === 'function') {
+      setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
+    }
+  }
 }
 
 function renderChips(containerId, catKey, stateKey, activeColorClass, options = {}) {
@@ -713,7 +730,8 @@ function renderChips(containerId, catKey, stateKey, activeColorClass, options = 
     const warnBadgeInline = conflictReason ? `<span class="ml-0.5 text-amber-600 text-[10px] font-bold" title="${escapeHtml(conflictReason)}">⚠</span>` : '';
     const provBadgeInline = isProvisional ? `<span class="ml-0.5 px-1 rounded bg-sky-600 text-white text-[9px] font-bold">仮</span>` : '';
 
-    const titleText = conflictReason ? `⚠ ${conflictReason}\n${item.tag}` : item.tag;
+    const baseTitle = item.desc ? `${item.desc}${item.tag ? `\n[${item.tag}]` : ''}` : item.tag;
+    const titleText = conflictReason ? `⚠ ${conflictReason}\n${baseTitle}` : baseTitle;
     const selClass = isProvisional
       ? `${activeColorClass} border-dashed ring-2 ring-sky-400/80 shadow-sm`
       : `${activeColorClass} shadow-sm${conflictReason ? ' ring-2 ring-amber-400' : ''}`;
@@ -2259,6 +2277,8 @@ document.getElementById('select-model-dialect').addEventListener('change', e => 
   appState.modelDialect = e.target.value;
   appState.manualEdited = false;
   renderPromptOutput();
+  const guideMsg = buildDialectGuideMessage(appState.modelDialect);
+  if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
 });
 
 ['main', 'accent'].forEach(kind => {
@@ -2267,6 +2287,8 @@ document.getElementById('select-model-dialect').addEventListener('change', e => 
     appState[`hex${cap}Enabled`] = e.target.checked;
     appState.manualEdited = false;
     renderPromptOutput();
+    const guideMsg = buildToggleGuideMessage(kind === 'main' ? 'hexMain' : 'hexAccent', e.target.checked);
+    if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
   });
   document.getElementById(`input-hex-${kind}`).addEventListener('input', e => {
     appState[`hex${cap}Color`] = e.target.value;
@@ -2287,24 +2309,32 @@ document.getElementById('chk-candid-gaze').addEventListener('change', e => {
   }
   appState.manualEdited = false;
   renderAll();
+  const guideMsg = buildToggleGuideMessage('candidGaze', e.target.checked);
+  if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
 });
 
 document.getElementById('chk-auto-enrich').addEventListener('change', e => {
   appState.autoEnrich = e.target.checked;
   appState.manualEdited = false;
   renderPromptOutput();
+  const guideMsg = buildToggleGuideMessage('autoEnrich', e.target.checked);
+  if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
 });
 
 document.getElementById('chk-subtraction-mode').addEventListener('change', e => {
   appState.subtractionMode = e.target.checked;
   appState.manualEdited = false;
   renderPromptOutput();
+  const guideMsg = buildToggleGuideMessage('subtractionMode', e.target.checked);
+  if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
 });
 
 document.getElementById('chk-base-quality').addEventListener('change', e => {
   appState.baseQuality = e.target.checked;
   appState.manualEdited = false;
   renderPromptOutput();
+  const guideMsg = buildToggleGuideMessage('baseQuality', e.target.checked);
+  if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
 });
 
 document.getElementById('chk-white-bg').addEventListener('change', e => {
@@ -2312,6 +2342,8 @@ document.getElementById('chk-white-bg').addEventListener('change', e => {
   appState.whiteBg = e.target.checked;
   appState.manualEdited = false;
   renderAll();
+  const guideMsg = buildToggleGuideMessage('whiteBg', e.target.checked);
+  if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
 });
 
 document.getElementById('chk-include-negative').addEventListener('change', e => {
@@ -2319,6 +2351,8 @@ document.getElementById('chk-include-negative').addEventListener('change', e => 
   appState.manualEdited = false;
   renderPromptOutput();
   if (typeof renderNegativePacksUI === 'function') renderNegativePacksUI();
+  const guideMsg = buildToggleGuideMessage('includeNegative', e.target.checked);
+  if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
 });
 
 const btnStyleStd = document.getElementById('btn-apply-style-standard');
@@ -3336,6 +3370,8 @@ if (chkEmitAr) {
     appState.manualEdited = false;
     renderPromptOutput();
     scheduleDraftSave();
+    const guideMsg = buildToggleGuideMessage('emitAspectRatio', e.target.checked);
+    if (guideMsg && typeof setGuideMood === 'function') setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
   });
 }
 
@@ -3565,40 +3601,37 @@ window.addEventListener('DOMContentLoaded', () => {
 // ver2.36 Features: Guide Character, Color Balance, Emphasis, Locked Gacha
 // =====================================================================
 
-// --- 1. Guide Character Companion ---
-const GUIDE_MOOD_LABELS = {
-  neutral: '待機中',
-  smug: '名案あり',
-  wink: 'いいね！',
-  excited: 'わくわく！',
-  curious: 'どうする？',
-  angry: '要注意',
-  shy: 'てれるな…',
-  shocked: 'おっと！',
-  worried: '確認して',
-  happy: 'ばっちり！'
-};
-const GUIDE_TIPS = [
-  { mood: 'smug', text: '色選びに迷ったら、上の「60/30/10配色バー」を見てみてね。' },
-  { mood: 'curious', text: '髪色や瞳だけ🔒ロックしてガチャを回すと、キャラの軸を保ったまま遊べるよ！' },
-  { mood: 'wink', text: '大切な要素はプロンプト欄の「強調度切替」で強め(1.2)にできるよ。' },
-  { mood: 'happy', text: '作った設定は「作成記録」から髪・顔だけ／衣装だけ呼び出せるよ。' },
-  { mood: 'shy', text: 'そんなに何度もタップされると…ちょっと照れるかも。' },
-  { mood: 'neutral', text: '邪魔なときは右上の「×」で小さくたたんでおけるよ。' }
-];
+// --- 1. Guide Character Companion (ver2.56 top-docked bar; constants/builders in modules/guideCompanion.js) ---
 let _guideTipIdx = 0;
+let _guideHasUnread = false;
 
 function setGuideMood(mood, text, customLabel = '') {
+  const widget = document.getElementById('guide-widget');
   const img = document.getElementById('guide-avatar-img');
+  const reopenImg = document.getElementById('guide-reopen-img');
+  const reopenDot = document.getElementById('guide-reopen-dot');
   const txt = document.getElementById('guide-text');
   const lbl = document.getElementById('guide-mood-label');
   const btn = document.getElementById('btn-guide-avatar');
   if (!img || !txt) return;
   const safeMood = GUIDE_MOOD_LABELS[mood] ? mood : 'neutral';
-  img.src = `./guide/${safeMood}.webp`;
+  const nextSrc = `./guide/${safeMood}.webp`;
+  img.src = nextSrc;
+  if (reopenImg) reopenImg.src = nextSrc;
   if (text) txt.textContent = text;
   if (lbl) lbl.textContent = customLabel || GUIDE_MOOD_LABELS[safeMood];
-  if (btn) {
+  if (widget) {
+    widget.classList.remove('guide-expanded');
+    if (widget.classList.contains('guide-collapsed')) {
+      _guideHasUnread = true;
+      if (reopenDot) reopenDot.classList.remove('hidden');
+    } else {
+      widget.classList.remove('guide-flash');
+      void widget.offsetWidth;
+      widget.classList.add('guide-flash');
+    }
+  }
+  if (btn && (!widget || !widget.classList.contains('guide-collapsed'))) {
     btn.classList.remove('guide-bounce');
     void btn.offsetWidth;
     btn.classList.add('guide-bounce');
@@ -3629,28 +3662,27 @@ function reactGuideToToast(msg, type) {
 (function initGuideWidget() {
   const widget = document.getElementById('guide-widget');
   const avatarBtn = document.getElementById('btn-guide-avatar');
+  const bubble = document.getElementById('guide-bubble');
+  const nextTipBtn = document.getElementById('btn-guide-next-tip');
   const closeBtn = document.getElementById('btn-guide-close');
+  const reopenBtn = document.getElementById('btn-guide-reopen');
+  const reopenDot = document.getElementById('guide-reopen-dot');
   if (!widget || !avatarBtn || !closeBtn) return;
 
+  const applyGuideCollapsedState = (collapsed) => {
+    widget.classList.toggle('guide-collapsed', collapsed);
+    document.body.classList.toggle('guide-bar-collapsed', collapsed);
+    if (reopenBtn) reopenBtn.classList.toggle('hidden', !collapsed);
+    if (!collapsed && reopenDot) reopenDot.classList.add('hidden');
+  };
+
+  let initialCollapsed = false;
   try {
-    if (localStorage.getItem('ai_char_guide_collapsed') === '1') {
-      widget.classList.add('guide-collapsed');
-    }
+    initialCollapsed = localStorage.getItem('ai_char_guide_collapsed') === '1';
   } catch (e) {}
+  applyGuideCollapsedState(initialCollapsed);
 
-  closeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    widget.classList.add('guide-collapsed');
-    try { localStorage.setItem('ai_char_guide_collapsed', '1'); } catch (e) {}
-  });
-
-  avatarBtn.addEventListener('click', () => {
-    if (widget.classList.contains('guide-collapsed')) {
-      widget.classList.remove('guide-collapsed');
-      try { localStorage.setItem('ai_char_guide_collapsed', '0'); } catch (e) {}
-      setGuideMood('wink', 'おかえり！また一緒に作ろうね。');
-      return;
-    }
+  const showNextGuideTip = () => {
     const conflicts = typeof getActiveConflicts === 'function' ? getActiveConflicts() : [];
     if (conflicts.length > 0) {
       setGuideMood('angry', `今「相性の衝突」が${conflicts.length}件あるみたい。プロンプト欄で解消できるよ！`);
@@ -3659,7 +3691,34 @@ function reactGuideToToast(msg, type) {
     const tip = GUIDE_TIPS[_guideTipIdx % GUIDE_TIPS.length];
     _guideTipIdx += 1;
     setGuideMood(tip.mood, tip.text);
+  };
+
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    applyGuideCollapsedState(true);
+    try { localStorage.setItem('ai_char_guide_collapsed', '1'); } catch (e) {}
   });
+
+  if (reopenBtn) {
+    reopenBtn.addEventListener('click', () => {
+      applyGuideCollapsedState(false);
+      try { localStorage.setItem('ai_char_guide_collapsed', '0'); } catch (e) {}
+      if (_guideHasUnread) {
+        _guideHasUnread = false;
+      } else {
+        setGuideMood('wink', 'おかえり！また一緒に作ろうね。');
+      }
+    });
+  }
+
+  if (bubble) {
+    bubble.addEventListener('click', () => {
+      widget.classList.toggle('guide-expanded');
+    });
+  }
+
+  avatarBtn.addEventListener('click', showNextGuideTip);
+  if (nextTipBtn) nextTipBtn.addEventListener('click', showNextGuideTip);
 })();
 
 // --- 2. Color Balance Bar (60% / 30% / 10%; core logic extracted to modules/colorHarmony.js) ---

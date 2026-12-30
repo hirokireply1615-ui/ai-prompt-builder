@@ -111,41 +111,52 @@ body {
   max-height: 90dvh;
 }
 
-/* --- Guide Character Companion Widget --- */
-.guide-widget {
-  position: fixed;
-  left: 14px;
-  bottom: 18px;
-  z-index: 36;
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: flex-end;
-  gap: 8px;
-  max-width: min(300px, calc(100vw - 24px));
-  pointer-events: none;
+/* Desktop sticky offset adjusts to top-docked guide bar height */
+@media (min-width: 1024px) {
+  #prompt-preview-aside {
+    top: 9.75rem;
+  }
+  body.guide-bar-collapsed #prompt-preview-aside {
+    top: 7rem;
+  }
 }
 
-.guide-widget > * {
-  pointer-events: auto;
+/* --- Top-Docked Guide Character Companion Bar (ver2.56) --- */
+.guide-bar {
+  position: relative;
+  transition: background-color 0.25s ease;
+}
+
+.guide-bar.guide-collapsed {
+  display: none;
+}
+
+.guide-bar.guide-flash {
+  animation: guideBarFlash 0.55s ease;
+}
+
+@keyframes guideBarFlash {
+  0% { background-color: rgba(254, 243, 199, 0.9); }
+  100% { background-color: rgba(255, 255, 255, 0); }
 }
 
 .guide-avatar-btn {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 34px;
+  height: 34px;
   border-radius: 9999px;
-  border: 2.5px solid #4338ca;
+  border: 2px solid #4338ca;
   background: #ffffff;
   overflow: hidden;
   padding: 0;
   flex-shrink: 0;
-  box-shadow: 0 8px 20px rgba(49, 46, 129, 0.28);
+  box-shadow: 0 2px 8px rgba(49, 46, 129, 0.2);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
   cursor: pointer;
 }
 
 .guide-avatar-btn:hover {
-  transform: translateY(-2px) scale(1.04);
+  transform: translateY(-1px) scale(1.05);
 }
 
 .guide-avatar-btn:active {
@@ -158,58 +169,48 @@ body {
 
 @keyframes guidePop {
   0% { transform: scale(0.9); }
-  45% { transform: translateY(-6px) scale(1.06); }
+  45% { transform: translateY(-3px) scale(1.08); }
   100% { transform: translateY(0) scale(1); }
 }
 
 .guide-avatar-dot {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
-  width: 11px;
-  height: 11px;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
   border-radius: 9999px;
   background: #22c55e;
-  border: 2px solid #ffffff;
+  border: 1.5px solid #ffffff;
 }
 
-.guide-bubble {
-  position: relative;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-  border: 1.5px solid #c7d2fe;
-  border-radius: 14px 14px 14px 4px;
-  padding: 8px 24px 8px 11px;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
-  max-width: 225px;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+.guide-bar-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
 }
 
-.guide-widget.guide-collapsed .guide-bubble {
-  display: none;
-}
-
-.guide-widget.guide-collapsed .guide-avatar-btn {
-  width: 48px;
-  height: 48px;
-  opacity: 0.92;
+.guide-bar.guide-expanded .guide-bar-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
 }
 
 .guide-close-btn {
-  position: absolute;
-  top: 4px;
-  right: 5px;
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
+  width: 26px;
+  height: 26px;
+  border-radius: 0.5rem;
   background: #f1f5f9;
   color: #64748b;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .guide-close-btn:hover {
@@ -217,26 +218,17 @@ body {
   color: #0f172a;
 }
 
-@media (max-width: 1023px) {
-  .guide-widget {
-    left: 10px;
-    bottom: calc(68px + var(--safe-bottom));
-    max-width: calc(100vw - 20px);
-  }
+@media (max-width: 639px) {
   .guide-avatar-btn {
-    width: 50px;
-    height: 50px;
+    width: 32px;
+    height: 32px;
   }
-  .guide-bubble {
-    max-width: calc(100vw - 88px);
-  }
-  body.sheet-lock .guide-widget {
-    opacity: 0;
-    pointer-events: none;
+  .guide-bar-text {
+    -webkit-line-clamp: 2;
   }
 }
 
-/* Hide floating guide while on simple Start Screen */
-body.start-active .guide-widget {
+/* Hide guide bar while on simple Start Screen */
+body.start-active .guide-bar {
   display: none !important;
 }
