@@ -73,6 +73,9 @@ export function createStartScreen(ctx) {
       ctx.updateStepUI();
     }
     ctx.renderAll();
+    if (typeof ctx.autoExpandPrimaryBlockForStep === 'function') {
+      ctx.autoExpandPrimaryBlockForStep(targetStep || ctx.getState().step || 1);
+    }
     if (runGachaAfter) {
       ctx.runLockedCompatibleGacha();
     }

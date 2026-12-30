@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.58';
+export const APP_VERSION = 'ver2.59';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -1198,7 +1198,7 @@ export const DEFAULT_CONFIG = {
         style: 'st2', sheetMode: '', composition: ['cp2', 'cp5', 'cp9'], gender: 'gd1',
         hairColor: 'hc1', hairLength: 'hl14', hairBangs: 'hb1', hairArrange: [], hairTexture: ['ht1'], hairAnime: ['hn5'], eyes: [], eyeColor: ['ec1'],
         charExtra: 'hair ornament', expression: 'ex2', pose: [], outfit: 'of2',
-        actionExtra: 'holding wooden staff', whiteBg: false, background: 'bg1', lighting: ['lt1', 'lt3', 'lt5'], effect: ['ef1']
+        actionExtra: 'holding wooden staff', whiteBg: false, background: 'bg1', lighting: ['lt1', 'lt3'], effect: ['ef1']
       }
     },
     {
@@ -1233,7 +1233,7 @@ export const DEFAULT_CONFIG = {
         style: 'st2', sheetMode: '', composition: ['cp3'], gender: 'gd1',
         hairColor: 'hc1', hairLength: 'hl14', hairBangs: 'hb1', hairArrange: [], hairTexture: ['ht1'], hairAnime: ['hn5'], eyes: [], eyeColor: ['ec1'],
         charExtra: 'hair ornament', expression: 'ex2', pose: ['ps13'], outfit: 'of11',
-        actionExtra: 'sitting by window, looking at viewer',
+        candidGaze: true, actionExtra: 'sitting by window, gazing gently outside',
         whiteBg: false, background: 'bg8', lighting: ['lt1', 'lt2'], effect: ['ef6']
       }
     },
@@ -1273,13 +1273,13 @@ export const DEFAULT_CONFIG = {
       state: {
         deliverable: 'dv3', style: 'st2', linework: '', finishing: [],
         sheetMode: '', composition: ['cp1'], lens: 'ln2', negativeSpace: 'left_space',
-        gender: 'gd1', hairColor: 'hc2', hairLength: 'hl14', hairBangs: 'hb3', hairArrange: [], hairTexture: ['ht2', 'ht11'], hairAnime: [], eyes: ['ey2'], eyeColor: ['ec4'],
-        eyelashColor: 'elc4', charExtra: 'elven princess, pointed ears',
+        gender: 'gd1', hairColor: 'hc2', hairLength: 'hl14', hairBangs: 'hb3', hairArrange: [], hairTexture: ['ht2'], hairAnime: [], eyes: ['ey2'], eyeColor: ['ec4'],
+        charExtra: 'elven princess, pointed ears',
         expression: 'ex9', pose: ['ps15'], outfit: 'of2', candidGaze: true,
-        actionExtra: 'plucking harp strings gently, calm subdued outfit',
-        whiteBg: false, background: '', lighting: ['lt10', 'lt11'], effect: ['ef7'],
+        actionExtra: 'plucking harp strings gently',
+        whiteBg: false, background: '', lighting: ['lt10'], effect: ['ef7'],
         subtractionMode: true, texture: [],
-        bgExtra: 'misty tranquil lake surface filling the left half of frame, pale blue-green tone'
+        bgExtra: 'misty lake, pale blue-green tone'
       }
     },
     {

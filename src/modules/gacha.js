@@ -115,10 +115,10 @@ export function runLockedCompatibleGachaCore(prevState, config, { rng = Math.ran
       nextState.style = pickedStyle;
       const stPreset = STANDARD_STYLE_MAP[pickedStyle];
       if (stPreset) {
-        nextState.linework = stPreset.linework || '';
-        nextState.shadingBoundary = stPreset.shadingBoundary || '';
+        nextState.linework = '';
+        nextState.shadingBoundary = '';
         nextState.proportion = stPreset.proportion || '';
-        nextState.finishing = Array.isArray(stPreset.finishing) ? stPreset.finishing.slice() : [];
+        nextState.finishing = [];
       }
       nextState.baseQuality = true;
       changedLabels.push('画風');
@@ -146,8 +146,8 @@ export function runLockedCompatibleGachaCore(prevState, config, { rng = Math.ran
   if (!locks.hairStyle) {
     nextState.hairLength = pickCompat('hairLength');
     nextState.hairBangs = pickCompat('hairBangs');
-    nextState.hairArrange = rng() < 0.55 ? [pickCompat('hairArrange')].filter(Boolean) : [];
-    nextState.hairTexture = [pickCompat('hairTexture')].filter(Boolean);
+    nextState.hairArrange = rng() < 0.35 ? [pickCompat('hairArrange')].filter(Boolean) : [];
+    nextState.hairTexture = rng() < 0.25 ? [pickCompat('hairTexture')].filter(Boolean) : [];
     changedLabels.push('髪型');
   }
 
@@ -161,7 +161,7 @@ export function runLockedCompatibleGachaCore(prevState, config, { rng = Math.ran
     nextState.outfit = pickCompat('outfit');
     if (!dnaColorLock) {
       nextState.outfitColor = harmony.outfit;
-      nextState.colorPalette = harmony.palette;
+      nextState.colorPalette = '';
     }
     changedLabels.push(dnaColorLock ? '衣装' : '衣装・配色');
   }
@@ -176,24 +176,32 @@ export function runLockedCompatibleGachaCore(prevState, config, { rng = Math.ran
   }
 
   if (!locks.scene) {
-    nextState.whiteBg = false;
-    const bgId = pickCompat('background');
-    nextState.background = bgId;
-    const bgItem = ((config && config.categories && config.categories.background && config.categories.background.items) || [])
-      .find(i => i.id === bgId);
-    const matched = bgItem && bgItem.genre && STANDARD_BG_GENRE_MAP[bgItem.genre];
-    if (!dnaLightLock) {
-      if (matched && matched.lighting) {
-        nextState.lighting = matched.lighting.slice();
-        nextState.foreground = matched.foreground || '';
-      } else {
-        nextState.lighting = [pickCompat('lighting')].filter(Boolean);
-        nextState.foreground = rng() < 0.45 ? pickCompat('foreground') : '';
-      }
+    if (nextState.style === 'st20' || nextState.style === 'st21') {
+      nextState.whiteBg = true;
+      nextState.background = '';
+      nextState.lighting = [];
+      nextState.foreground = '';
+      nextState.effect = [];
     } else {
-      nextState.foreground = rng() < 0.45 ? pickCompat('foreground') : '';
+      nextState.whiteBg = false;
+      const bgId = pickCompat('background');
+      nextState.background = bgId;
+      const bgItem = ((config && config.categories && config.categories.background && config.categories.background.items) || [])
+        .find(i => i.id === bgId);
+      const matched = bgItem && bgItem.genre && STANDARD_BG_GENRE_MAP[bgItem.genre];
+      if (!dnaLightLock) {
+        if (matched && matched.lighting) {
+          nextState.lighting = matched.lighting.slice(0, 1);
+          nextState.foreground = (matched.foreground && rng() < 0.20) ? matched.foreground : '';
+        } else {
+          nextState.lighting = [pickCompat('lighting')].filter(Boolean);
+          nextState.foreground = rng() < 0.20 ? pickCompat('foreground') : '';
+        }
+      } else {
+        nextState.foreground = rng() < 0.20 ? pickCompat('foreground') : '';
+      }
+      nextState.effect = rng() < 0.25 ? [pickCompat('effect')].filter(Boolean) : [];
     }
-    nextState.effect = rng() < 0.55 ? [pickCompat('effect')].filter(Boolean) : [];
     changedLabels.push('背景・光');
   }
 

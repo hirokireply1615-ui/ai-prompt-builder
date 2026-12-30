@@ -4,6 +4,27 @@ import { GUIDE_MOOD_LABELS, GUIDE_TIPS } from '../modules/guideCompanion.js';
 export function createGuideBar({ getActiveConflicts } = {}) {
   let guideTipIdx = 0;
   let guideHasUnread = false;
+  const history = [];
+
+  function renderHistory() {
+    const listEl = document.getElementById('guide-history-list');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    const older = history.slice(1);
+    older.forEach(entry => {
+      const row = document.createElement('div');
+      row.className = 'flex items-start gap-1.5 leading-snug';
+      const badge = document.createElement('span');
+      badge.className = 'shrink-0 px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-100 text-indigo-700 text-[10px] font-semibold';
+      badge.textContent = entry.label;
+      const msg = document.createElement('span');
+      msg.className = 'min-w-0 text-slate-600';
+      msg.textContent = entry.text;
+      row.appendChild(badge);
+      row.appendChild(msg);
+      listEl.appendChild(row);
+    });
+  }
 
   function setGuideMood(mood, text, customLabel = '') {
     const widget = document.getElementById('guide-widget');
@@ -16,10 +37,19 @@ export function createGuideBar({ getActiveConflicts } = {}) {
     if (!img || !txt) return;
     const safeMood = GUIDE_MOOD_LABELS[mood] ? mood : 'neutral';
     const nextSrc = `./guide/${safeMood}.webp`;
+    const resolvedLabel = customLabel || GUIDE_MOOD_LABELS[safeMood];
     img.src = nextSrc;
     if (reopenImg) reopenImg.src = nextSrc;
-    if (text) txt.textContent = text;
-    if (lbl) lbl.textContent = customLabel || GUIDE_MOOD_LABELS[safeMood];
+    if (text) {
+      txt.textContent = text;
+      const top = history[0];
+      if (!top || top.text !== text || top.label !== resolvedLabel) {
+        history.unshift({ mood: safeMood, label: resolvedLabel, text });
+        if (history.length > 5) history.length = 5;
+        renderHistory();
+      }
+    }
+    if (lbl) lbl.textContent = resolvedLabel;
     if (widget) {
       widget.classList.remove('guide-expanded');
       if (widget.classList.contains('guide-collapsed')) {

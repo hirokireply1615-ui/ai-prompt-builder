@@ -15,7 +15,7 @@ import {
 } from '../modules/negativePacks.js';
 import { getActiveConflictsForState } from '../modules/compatibility.js';
 import { isDnaAxisLocked } from '../modules/styleDna.js';
-import { buildToggleGuideMessage, buildDialectGuideMessage } from '../modules/guideCompanion.js';
+import { buildToggleGuideMessage, buildDialectGuideMessage, buildDensityGuideMessage } from '../modules/guideCompanion.js';
 import { escapeHtml } from './domUtils.js';
 
 export function createPreviewPanel(ctx) {
@@ -47,6 +47,55 @@ export function createPreviewPanel(ctx) {
       hint.classList.remove('hidden');
       hint.textContent = `Preserve: ${data.preserveText} | Change ONLY: ${data.changeText.replace(/\n/g, ' ')}`;
     }
+  }
+
+  function updateDensityUI() {
+    const appState = getState();
+    const isCompact = appState.promptDensity !== 'detailed';
+    const btnCompact = document.getElementById('btn-density-compact');
+    const btnDetailed = document.getElementById('btn-density-detailed');
+    if (btnCompact) {
+      btnCompact.setAttribute('aria-pressed', isCompact ? 'true' : 'false');
+      btnCompact.className = isCompact
+        ? 'flex-1 px-2.5 py-1 rounded-lg bg-white text-indigo-700 border border-indigo-300 shadow-sm text-[11px] font-bold transition-all'
+        : 'flex-1 px-2.5 py-1 rounded-lg bg-transparent text-slate-600 border border-transparent hover:text-slate-900 text-[11px] font-medium transition-all';
+    }
+    if (btnDetailed) {
+      btnDetailed.setAttribute('aria-pressed', !isCompact ? 'true' : 'false');
+      btnDetailed.className = !isCompact
+        ? 'flex-1 px-2.5 py-1 rounded-lg bg-white text-indigo-700 border border-indigo-300 shadow-sm text-[11px] font-bold transition-all'
+        : 'flex-1 px-2.5 py-1 rounded-lg bg-transparent text-slate-600 border border-transparent hover:text-slate-900 text-[11px] font-medium transition-all';
+    }
+    const sdxlAspectNote = document.getElementById('sdxl-aspect-note');
+    if (sdxlAspectNote) {
+      sdxlAspectNote.classList.toggle('hidden', (appState.modelDialect || 'gemini_flux') !== 'sdxl_nai');
+    }
+  }
+
+  function updateExtractControlsUI() {
+    const ex = getState().extractSteps || { 1: true, 2: true, 3: true };
+    const key = [1, 2, 3].filter(n => ex[n]).join('');
+    const badgeMap = {
+      '123': { text: '全部（①+②+③）', preset: 'all' },
+      '1': { text: '①のみ（基準画像）', preset: '1' },
+      '2': { text: '②のみ（ポーズ・衣装）', preset: '2' },
+      '3': { text: '③のみ（背景・光）', preset: '3' },
+      '23': { text: '②+③（差分一枚絵）', preset: '23' },
+      '12': { text: '①+②（背景なし）', preset: '' },
+      '13': { text: '①+③（演技なし）', preset: '' },
+      '': { text: '未選択', preset: '' }
+    };
+    const info = badgeMap[key] || { text: 'カスタム', preset: '' };
+    const badgeEl = document.getElementById('extract-mode-badge');
+    if (badgeEl) badgeEl.textContent = info.text;
+
+    document.querySelectorAll('.extract-preset-btn').forEach(btn => {
+      const isMatch = info.preset && btn.dataset.extractPreset === info.preset;
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      btn.className = isMatch
+        ? 'extract-preset-btn px-2 py-0.5 text-[10px] font-bold rounded bg-indigo-600 border border-indigo-600 text-white shadow-sm transition-colors'
+        : 'extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition-colors';
+    });
   }
 
   function updateExtractPartialWarning() {
@@ -234,6 +283,8 @@ export function createPreviewPanel(ctx) {
       if (chk) chk.checked = Boolean(ex[n]);
     });
     updateExtractPartialWarning();
+    updateExtractControlsUI();
+    updateDensityUI();
     renderNegativePacksUI();
     ctx.scheduleDraftSave();
   }
@@ -256,6 +307,8 @@ export function createPreviewPanel(ctx) {
     setChk('chk-white-bg', appState.whiteBg);
     setChk('chk-include-negative', appState.includeNegative);
     setChk('chk-emit-aspect', appState.emitAspectRatio !== false);
+    setChk('chk-sync-extract-step', appState.syncExtractWithStep);
+    setChk('chk-emit-nsfw', appState.emitNsfwTag);
 
     setVal('input-style-extra', appState.styleExtra || '');
     setVal('input-comp-extra', appState.compExtra || '');
@@ -268,6 +321,23 @@ export function createPreviewPanel(ctx) {
   }
 
   function bindEvents() {
+    const bindDensityBtn = (id, density) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        const appState = getState();
+        if (appState.promptDensity === density) return;
+        ctx.pushHistory();
+        appState.promptDensity = density;
+        appState.manualEdited = false;
+        renderPromptOutput();
+        const guideMsg = buildDensityGuideMessage(density);
+        if (guideMsg) ctx.setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
+      });
+    };
+    bindDensityBtn('btn-density-compact', 'compact');
+    bindDensityBtn('btn-density-detailed', 'detailed');
+
     const selDialect = document.getElementById('select-model-dialect');
     if (selDialect) {
       selDialect.addEventListener('change', e => {
@@ -327,7 +397,9 @@ export function createPreviewPanel(ctx) {
       ['chk-base-quality', 'baseQuality', 'baseQuality', false],
       ['chk-white-bg', 'whiteBg', 'whiteBg', true],
       ['chk-include-negative', 'includeNegative', 'includeNegative', false],
-      ['chk-emit-aspect', 'emitAspectRatio', 'emitAspectRatio', false]
+      ['chk-emit-aspect', 'emitAspectRatio', 'emitAspectRatio', false],
+      ['chk-sync-extract-step', 'syncExtractWithStep', 'syncExtractWithStep', false],
+      ['chk-emit-nsfw', 'emitNsfwTag', 'emitNsfwTag', false]
     ];
     toggleBindings.forEach(([id, stateKey, guideKey, fullRender]) => {
       const el = document.getElementById(id);
@@ -339,6 +411,12 @@ export function createPreviewPanel(ctx) {
         appState[stateKey] = e.target.checked;
         if (stateKey === 'candidGaze' && appState.candidGaze && appState.gaze === 'gz1') {
           appState.gaze = '';
+        }
+        if (stateKey === 'syncExtractWithStep' && appState.syncExtractWithStep) {
+          const curStep = appState.step || 1;
+          if (curStep === 1) appState.extractSteps = { 1: true, 2: false, 3: false };
+          else if (curStep === 2) appState.extractSteps = { 1: false, 2: true, 3: false };
+          else appState.extractSteps = { 1: true, 2: true, 3: true };
         }
         appState.manualEdited = false;
         if (fullRender) ctx.renderAll();
@@ -639,6 +717,8 @@ export function createPreviewPanel(ctx) {
     buildJapaneseRecipe,
     getEffectiveNegativeText,
     updatePatchPreviewHint,
+    updateDensityUI,
+    updateExtractControlsUI,
     updateExtractPartialWarning,
     renderNegativePacksUI,
     renderPromptOutput,

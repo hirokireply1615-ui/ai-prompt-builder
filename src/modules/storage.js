@@ -139,6 +139,10 @@ export function createBlankAppState(defaultNegative = DEFAULT_CONFIG.defaultNega
     customPrefix: '',
     customSuffix: '',
     emitAspectRatio: true,
+    promptDensity: 'compact',
+    uiMode: 'simple',
+    emitNsfwTag: false,
+    syncExtractWithStep: false,
     atmosphereFilter: '',
     tagWeights: {},
     gachaLocks: {
@@ -316,6 +320,9 @@ export function buildPresetAppState(prevState, preset, defaultNegative = DEFAULT
     negativeText: typeof prev.negativeText === 'string' ? prev.negativeText : base.negativeText,
     emitAspectRatio: prev.emitAspectRatio !== false,
     autoEnrich: prev.autoEnrich !== false,
+    promptDensity: prev.promptDensity || base.promptDensity,
+    uiMode: prev.uiMode || base.uiMode,
+    syncExtractWithStep: Boolean(prev.syncExtractWithStep),
     gachaLocks: (prev.gachaLocks && typeof prev.gachaLocks === 'object')
       ? JSON.parse(JSON.stringify(prev.gachaLocks))
       : base.gachaLocks,
@@ -337,6 +344,10 @@ export function migrateLegacyHairState(st) {
   if (!st.step1OutfitMode) st.step1OutfitMode = 'fixed';
   if (st.extendedMode === undefined) st.extendedMode = false;
   if (st.autoEnrich === undefined) st.autoEnrich = true;
+  if (st.promptDensity === undefined) st.promptDensity = 'compact';
+  if (st.uiMode === undefined) st.uiMode = 'simple';
+  if (st.emitNsfwTag === undefined) st.emitNsfwTag = false;
+  if (st.syncExtractWithStep === undefined) st.syncExtractWithStep = false;
   if (st.ageGroup === undefined) st.ageGroup = '';
   if (st.facialHair === undefined) st.facialHair = '';
   if (st.hairColorPattern === undefined) st.hairColorPattern = '';

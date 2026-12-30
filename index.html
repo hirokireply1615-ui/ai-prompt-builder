@@ -13,7 +13,7 @@
   <title>AIキャラ制作プロンプトビルダー</title>
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col start-active">
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col start-active ui-simple">
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -253,7 +253,11 @@
             </div>
           </button>
         </div>
-        <div class="flex items-center justify-end gap-1.5 shrink-0">
+        <div class="flex items-center justify-end gap-1.5 shrink-0 flex-wrap">
+          <div id="ui-mode-toggle" class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold shrink-0" role="group" aria-label="表示モード切替">
+            <button type="button" id="btn-ui-mode-simple" aria-pressed="true" class="px-2 py-1 rounded-lg bg-white text-indigo-700 shadow-sm transition-all">✨ かんたん</button>
+            <button type="button" id="btn-ui-mode-pro" aria-pressed="false" class="px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-all">🎛 こだわり</button>
+          </div>
           <label class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer select-none shrink-0" title="現在選択中のステップに関連するブロックだけを表示して縦スクロールを減らします">
             <input type="checkbox" id="chk-focus-mode" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5" checked />
             <span>今のステップのみ表示</span>
@@ -273,7 +277,7 @@
           <img id="guide-avatar-img" src="./guide/neutral.webp" alt="ガイドキャラ" class="w-full h-full object-cover" />
           <span id="guide-avatar-dot" class="guide-avatar-dot"></span>
         </button>
-        <div id="guide-bubble" class="guide-bar-content flex-1 min-w-0 flex items-center gap-1.5 sm:gap-2 cursor-pointer" title="タップして全文表示／折りたたみを切替">
+        <div id="guide-bubble" class="guide-bar-content flex-1 min-w-0 flex items-center gap-1.5 sm:gap-2 cursor-pointer" title="タップして全文表示／履歴を切替">
           <span id="guide-mood-label" class="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-bold leading-none whitespace-nowrap">待機中</span>
           <p id="guide-text" class="guide-bar-text text-[11px] sm:text-xs text-slate-700 leading-snug min-w-0 flex-1">はじめてなら「🎲 おまかせで始める」や各パーツを押してみてね！中級設定を選ぶとここで解説するよ。</p>
         </div>
@@ -285,6 +289,7 @@
           <button type="button" id="btn-guide-close" class="guide-close-btn" title="ガイドバーをたたむ" aria-label="ガイドバーをたたむ">×</button>
         </div>
       </div>
+      <div id="guide-history-list" class="guide-history-list hidden max-w-7xl mx-auto px-3 sm:px-6 pb-2 pt-1.5 space-y-1 text-[11px] text-slate-600 border-t border-indigo-100/70"></div>
     </div>
   </div>
 
@@ -320,28 +325,20 @@
         </div>
       </div>
 
-      <!-- Beginner Quick-Start Card -->
-      <div class="bg-gradient-to-br from-indigo-50 via-white to-sky-50 rounded-2xl border border-indigo-200/80 p-3.5 sm:p-4 shadow-sm space-y-2.5">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="text-xs sm:text-sm font-bold text-indigo-950">はじめてでも3ステップで完成！</div>
-            <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed"><b>① キャラ</b> → <b>② ポーズ・衣装</b> → <b>③ 背景・光</b> の順に選んで、最後にコピーしてAIへ貼るだけ。</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-          <button type="button" id="btn-quickstart-gacha" class="py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center justify-center gap-1.5">
-            <span>🎲 おまかせで始める</span>
-          </button>
-          <button type="button" id="btn-quickstart-presets" class="py-2 px-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
-            <span>📚 見本から選ぶ</span>
-          </button>
-          <button type="button" id="btn-quickstart-tools" class="col-span-2 sm:col-span-1 py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition-colors flex items-center justify-center gap-1.5">
-            <span>🔎 検索・こだわり道具を開く</span>
-          </button>
-          <button type="button" id="btn-quickstart-style-dna" class="col-span-2 sm:col-span-1 py-2 px-3 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
-            <span>🎨 スタイルJSON固定</span>
-          </button>
-        </div>
+      <!-- Slim Quick-Start Action Bar (ver2.59) -->
+      <div id="quickstart-bar" class="bg-gradient-to-r from-indigo-50/90 via-white to-sky-50/80 rounded-2xl border border-indigo-200/80 px-3 py-2 shadow-sm flex flex-wrap items-center gap-2">
+        <button type="button" id="btn-quickstart-gacha" class="py-1.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center justify-center gap-1 whitespace-nowrap">
+          <span>🎲 おまかせで始める</span>
+        </button>
+        <button type="button" id="btn-quickstart-presets" class="py-1.5 px-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1 whitespace-nowrap">
+          <span>📚 見本から選ぶ</span>
+        </button>
+        <button type="button" id="btn-quickstart-tools" class="py-1.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition-colors flex items-center justify-center gap-1 whitespace-nowrap">
+          <span>🔎 検索・道具</span>
+        </button>
+        <button type="button" id="btn-quickstart-style-dna" class="pro-only py-1.5 px-3 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1 whitespace-nowrap">
+          <span>🎨 スタイルJSON固定</span>
+        </button>
       </div>
 
       <!-- Collapsible Tools Hub (All advanced tools preserved, collapsed for first-time clarity) -->
@@ -399,7 +396,7 @@
       </div>
 
       <!-- Reverse Prompt Import (English prompt -> chips + leftovers to custom suffix) -->
-      <details id="reverse-import-details" class="bg-white rounded-2xl border border-teal-200/80 px-4 py-2.5 shadow-sm">
+      <details id="reverse-import-details" class="pro-only bg-white rounded-2xl border border-teal-200/80 px-4 py-2.5 shadow-sm">
         <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-bold text-teal-950">
           <span>📥 逆引き取り込み（英語プロンプト → チップ自動ON）</span>
           <span class="text-[10px] font-normal text-teal-600">開く ▼</span>
@@ -521,7 +518,7 @@
             <button type="button" id="btn-clear-provisional" class="px-2 py-1 rounded-md bg-white hover:bg-sky-100 text-sky-800 border border-sky-300 text-[10px] font-semibold transition-colors">仮選択を戻す</button>
           </div>
         </div>
-        <details class="builder-detail mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
+        <details class="builder-detail pro-only mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between select-none list-none">
             <span class="flex items-center gap-1.5">
               <i data-lucide="layers" class="w-3.5 h-3.5 text-violet-600"></i>
@@ -672,7 +669,7 @@
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1.5">髪色（ラジオ選択）</label>
             <div id="chips-hair-color" class="flex flex-wrap gap-1.5"></div>
-            <details class="mt-2 rounded-lg bg-white/80 border border-slate-200 px-2.5 py-1.5">
+            <details class="pro-only mt-2 rounded-lg bg-white/80 border border-slate-200 px-2.5 py-1.5">
               <summary class="text-[11px] font-medium text-slate-600 cursor-pointer select-none">髪色の詳細3軸（塗り分け・質感・左右指定 [L/R]）</summary>
               <div class="pt-2 space-y-2">
                 <div>
@@ -705,7 +702,7 @@
             <label class="block text-xs font-medium text-slate-600 mb-1.5">② 前髪・分け目（ラジオ選択）</label>
             <div id="chips-hair-bangs" class="flex flex-wrap gap-1.5"></div>
           </div>
-          <details id="details-hair-detail" class="builder-detail rounded-lg border border-amber-200/80 bg-white/80 px-3 py-2">
+          <details id="details-hair-detail" class="builder-detail pro-only rounded-lg border border-amber-200/80 bg-white/80 px-3 py-2">
             <summary class="text-xs font-semibold text-amber-900 cursor-pointer select-none flex items-center justify-between gap-2">
               <span>髪の詳細（結び方・質感・二次元パーツ）</span>
               <span id="badge-hair-detail" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 hidden">0件選択</span>
@@ -741,7 +738,7 @@
           </div>
         </div>
 
-        <details id="details-face-detail" class="builder-detail mb-3 group border border-slate-200 rounded-xl bg-slate-50/80">
+        <details id="details-face-detail" class="builder-detail pro-only mb-3 group border border-slate-200 rounded-xl bg-slate-50/80">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between gap-2 select-none list-none">
             <span class="flex items-center gap-1.5 min-w-0">
               <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
@@ -791,7 +788,7 @@
           <div id="chips-body-type" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <details id="details-body-detail" class="builder-detail mb-3 group border border-slate-200 rounded-xl bg-slate-50/80">
+        <details id="details-body-detail" class="builder-detail pro-only mb-3 group border border-slate-200 rounded-xl bg-slate-50/80">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between gap-2 select-none list-none">
             <span class="truncate">肌・部位・ヒゲ・種族パーツ・左右指定</span>
             <span class="flex items-center gap-1.5 shrink-0">
@@ -873,7 +870,7 @@
         <div class="mb-3">
           <label class="block text-xs font-medium text-slate-600 mb-1.5">表情・感情（ラジオ選択）</label>
           <div id="chips-expression" class="flex flex-wrap gap-1.5"></div>
-          <details class="mt-2 rounded-xl border border-rose-200/70 bg-rose-50/30 px-3 py-1.5">
+          <details class="pro-only mt-2 rounded-xl border border-rose-200/70 bg-rose-50/30 px-3 py-1.5">
             <summary class="text-[11px] font-semibold text-rose-900 cursor-pointer select-none flex items-center justify-between">
               <span>漫符・感情記号を追加（///赤面・冷や汗・青筋・白目・ガーン線）</span>
               <span class="text-[10px] text-rose-500">開く ▼</span>
@@ -918,7 +915,7 @@
             </div>
 
           </div>
-          <details id="details-outfit-custom" class="builder-detail rounded-xl border border-rose-200/80 bg-rose-50/40 px-3 py-2">
+          <details id="details-outfit-custom" class="builder-detail pro-only rounded-xl border border-rose-200/80 bg-rose-50/40 px-3 py-2">
             <summary class="text-xs font-semibold text-rose-900 cursor-pointer select-none flex items-center justify-between gap-2">
               <span class="truncate">衣装のこだわり（配色・襟・袖・ボトムス・装備・素材）</span>
               <span id="outfit-custom-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 shrink-0 hidden">0件選択</span>
@@ -952,7 +949,7 @@
           </details>
         </div>
 
-        <details id="details-action-mood" class="builder-detail mb-3 group rounded-xl border border-slate-200 bg-slate-50/80">
+        <details id="details-action-mood" class="builder-detail pro-only mb-3 group rounded-xl border border-slate-200 bg-slate-50/80">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between gap-2 select-none list-none">
             <span class="truncate">演出・仕草の微調整（視線の向き・動きの気配）</span>
             <span class="flex items-center gap-1.5 shrink-0">
@@ -1064,7 +1061,7 @@
           </div>
         </div>
 
-        <details class="builder-detail mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
+        <details class="builder-detail pro-only mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
           <summary class="px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between select-none list-none">
             <span class="flex items-center gap-1.5">
               <i data-lucide="sun" class="w-3.5 h-3.5 text-emerald-600"></i>
@@ -1105,6 +1102,10 @@
         </div>
       </section>
 
+      <button type="button" id="btn-switch-to-pro-hint" class="simple-only w-full py-2.5 px-4 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 hover:bg-indigo-50 text-indigo-800 text-xs font-semibold transition-colors">
+        🎛 もっと細かく調整する（こだわりモードへ切替）
+      </button>
+
     </div>
 
     <!-- Right Column: Prompt Preview & Chat Integration -->
@@ -1139,6 +1140,13 @@
               <option value="gpt_image" data-base-label="ChatGPT（OpenAI GPT Image・制約分離）">ChatGPT（OpenAI GPT Image・制約分離）</option>
             </select>
           </div>
+          <div class="flex items-center gap-2 pt-0.5">
+            <span class="text-[11px] font-semibold text-slate-600 shrink-0">出力密度:</span>
+            <div class="flex-1 inline-flex items-center gap-1 rounded-xl bg-slate-200/70 p-0.5" role="group" aria-label="プロンプト出力密度">
+              <button type="button" id="btn-density-compact" aria-pressed="true" class="flex-1 px-2.5 py-1 rounded-lg bg-white text-indigo-700 border border-indigo-300 shadow-sm text-[11px] font-bold transition-all">⚡ 簡潔（推奨）</button>
+              <button type="button" id="btn-density-detailed" aria-pressed="false" class="flex-1 px-2.5 py-1 rounded-lg bg-transparent text-slate-600 border border-transparent hover:text-slate-900 text-[11px] font-medium transition-all">📝 詳細</button>
+            </div>
+          </div>
           <p id="extended-model-notice" class="hidden text-[10px] text-rose-700 font-medium">※ 拡張モードON時は規約・安全配慮のため、Gemini / Midjourney / GPT Image および未成年年齢区分（幼児・少年少女）は選択できません（SDXL / NovelAI 専用）</p>
         </div>
 
@@ -1153,8 +1161,11 @@
 
         <!-- Flexible Step Extraction Controls -->
         <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-indigo-950">プロンプト抽出範囲</span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-bold text-indigo-950 shrink-0">プロンプト抽出範囲</span>
+              <span id="extract-mode-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 whitespace-nowrap">全部（①+②+③）</span>
+            </div>
             <div class="flex items-center gap-1">
               <button type="button" data-extract-preset="all" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">全部</button>
               <button type="button" data-extract-preset="1" class="extract-preset-btn px-2 py-0.5 text-[10px] font-semibold rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100">①のみ</button>
@@ -1177,6 +1188,10 @@
               <span>Step③(背景・光)</span>
             </label>
           </div>
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-indigo-900 cursor-pointer select-none pt-0.5">
+            <input type="checkbox" id="chk-sync-extract-step" class="rounded border-indigo-300 text-indigo-600" />
+            <span>ステップ切替に連動（Step①→①のみ / ②→②のみ / ③→全部）</span>
+          </label>
           <div id="extract-partial-warning" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] font-medium text-amber-900">
             ⚠ 「①（キャラ見た目）」が含まれていません。<b>前の画像を添付した続きのチャット用</b>です。新規チャットで使う場合は「全部」を押してください。
           </div>
@@ -1316,6 +1331,7 @@
               <input type="checkbox" id="chk-emit-aspect" class="rounded border-indigo-300 text-indigo-600" checked />
               <span>選択したアスペクト比をプロンプト末尾へ自動出力（MJは --ar）</span>
             </label>
+            <p id="sdxl-aspect-note" class="hidden text-[10px] text-slate-500">※ NovelAI / SDXL では解像度は生成UI側で指定するため、本文への比率テキスト出力を自動で省略します</p>
           </div>
         </details>
 
@@ -1366,6 +1382,12 @@
           </div>
           <input type="checkbox" id="chk-extended-mode" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500 w-4 h-4 shrink-0" />
         </label>
+        <div id="emit-nsfw-row" class="hidden px-3 py-2 rounded-xl bg-rose-50/40 border border-rose-200/70">
+          <label class="inline-flex items-center gap-2 text-xs text-rose-950 cursor-pointer select-none">
+            <input type="checkbox" id="chk-emit-nsfw" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5 shrink-0" />
+            <span>明示的に「nsfw」タグを先頭へ出力する</span>
+          </label>
+        </div>
 
           </div>
         </details>
