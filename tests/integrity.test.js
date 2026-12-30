@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { APP_VERSION, NEGATIVE_PACKS, DEFAULT_CONFIG } from '../src/data/defaultConfig.js';
 import { getActiveNegativePackIds } from '../src/modules/negativePacks.js';
 import { COLOR_HEX_MAP } from '../src/modules/colorHarmony.js';
+import { INTERMEDIATE_CATEGORY_META, GUIDE_MOOD_LABELS } from '../src/modules/guideCompanion.js';
 
 const LINT_NG = /\b(masterpiece|best quality|highly detailed|epic|beautiful|without|no shadow|no text|no watermark|no clutter|8k|4k|transparent background|checkerboard)\b/i;
 
@@ -120,4 +121,39 @@ test('public/sw.js cache version matches APP_VERSION', () => {
   const expected = `ai-char-prompt-builder-v${APP_VERSION.replace(/^ver/, '').replace(/\./g, '')}`;
   const sw = fs.readFileSync('public/sw.js', 'utf8');
   assert.ok(sw.includes(expected), `expected sw.js to include ${expected}`);
+});
+
+test('all 23 intermediate categories have valid moods, 100% desc coverage, and lint-clean tags', () => {
+  const keys = Object.keys(INTERMEDIATE_CATEGORY_META);
+  assert.equal(keys.length, 23);
+  for (const key of keys) {
+    const meta = INTERMEDIATE_CATEGORY_META[key];
+    assert.ok(GUIDE_MOOD_LABELS[meta.mood], `invalid mood "${meta.mood}" for ${key}`);
+    assert.ok(meta.label && meta.fallback, `missing label/fallback for ${key}`);
+    const cat = DEFAULT_CONFIG.categories[key];
+    assert.ok(cat && Array.isArray(cat.items) && cat.items.length > 0, `missing category ${key}`);
+    for (const item of cat.items) {
+      assert.ok(typeof item.desc === 'string' && item.desc.trim().length > 0, `missing desc on ${key}:${item.id}`);
+      assert.ok(!LINT_NG.test(item.tag), `lint NG in ${key}:${item.id}: ${item.tag}`);
+    }
+  }
+});
+
+test('index.html contains all top-docked guide bar IDs', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const required = [
+    'guide-widget',
+    'guide-bubble',
+    'guide-text',
+    'guide-mood-label',
+    'btn-guide-avatar',
+    'btn-guide-next-tip',
+    'btn-guide-close',
+    'btn-guide-reopen',
+    'guide-reopen-img',
+    'guide-reopen-dot'
+  ];
+  for (const id of required) {
+    assert.ok(html.includes(`id="${id}"`), `missing required guide ID #${id}`);
+  }
 });

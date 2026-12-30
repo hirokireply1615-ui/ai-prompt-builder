@@ -186,6 +186,11 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btn-guide-reopen" type="button" class="hidden relative inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 transition-colors" title="ガイドバーを再表示" aria-label="ガイドバーを再表示">
+            <img id="guide-reopen-img" src="./guide/neutral.webp" alt="" class="w-4 h-4 rounded-full object-cover border border-indigo-300 shrink-0" />
+            <span class="hidden sm:inline">ガイド</span>
+            <span id="guide-reopen-dot" class="hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white"></span>
+          </button>
           <button id="btn-open-records" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
             <i data-lucide="bookmark" class="w-3.5 h-3.5 text-amber-600"></i>
             <span class="hidden sm:inline">作成記録</span>
@@ -253,6 +258,27 @@
             <input type="checkbox" id="chk-editor-extended-mode" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5" />
             <span>詳細・拡張</span>
           </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Docked Compact Guide Companion Bar (ver2.56) -->
+    <div id="guide-widget" class="guide-bar border-t border-indigo-100/90 bg-gradient-to-r from-indigo-50/90 via-white/95 to-sky-50/80" aria-live="polite">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2 sm:gap-2.5 min-h-[40px]">
+        <button type="button" id="btn-guide-avatar" class="guide-avatar-btn" title="タップして次のヒントを見る" aria-label="ガイドキャラ（タップでヒント切替）">
+          <img id="guide-avatar-img" src="./guide/neutral.webp" alt="ガイドキャラ" class="w-full h-full object-cover" />
+          <span id="guide-avatar-dot" class="guide-avatar-dot"></span>
+        </button>
+        <div id="guide-bubble" class="guide-bar-content flex-1 min-w-0 flex items-center gap-1.5 sm:gap-2 cursor-pointer" title="タップして全文表示／折りたたみを切替">
+          <span id="guide-mood-label" class="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-bold leading-none whitespace-nowrap">待機中</span>
+          <p id="guide-text" class="guide-bar-text text-[11px] sm:text-xs text-slate-700 leading-snug min-w-0 flex-1">はじめてなら「🎲 おまかせで始める」や各パーツを押してみてね！中級設定を選ぶとここで解説するよ。</p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" id="btn-guide-next-tip" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[10px] sm:text-[11px] font-semibold transition-colors whitespace-nowrap" title="次のヒントを見る">
+            <span aria-hidden="true">💡</span>
+            <span class="hidden sm:inline">ヒント</span>
+          </button>
+          <button type="button" id="btn-guide-close" class="guide-close-btn" title="ガイドバーをたたむ" aria-label="ガイドバーをたたむ">×</button>
         </div>
       </div>
     </div>
@@ -1077,7 +1103,7 @@
     </div>
 
     <!-- Right Column: Prompt Preview & Chat Integration -->
-    <aside id="prompt-preview-aside" class="lg:col-span-5 lg:sticky lg:top-28 space-y-4">
+    <aside id="prompt-preview-aside" class="lg:col-span-5 lg:sticky space-y-4">
       <div class="preview-card bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <div class="lg:hidden flex flex-col items-center gap-1 -mt-1 pb-2 border-b border-slate-100">
           <div class="w-10 h-1 rounded-full bg-slate-300"></div>
@@ -1687,22 +1713,6 @@
         </button>
       </div>
     </div>
-  </div>
-
-  <!-- Floating Guide Character Widget -->
-  <div id="guide-widget" class="guide-widget" aria-live="polite">
-    <div id="guide-bubble" class="guide-bubble">
-      <button type="button" id="btn-guide-close" class="guide-close-btn" title="たたむ" aria-label="ガイドをたたむ">×</button>
-      <div class="text-[10px] font-bold text-indigo-700 mb-0.5 flex items-center gap-1">
-        <span>ガイド</span>
-        <span id="guide-mood-label" class="font-normal text-slate-400">待機中</span>
-      </div>
-      <p id="guide-text" class="text-[11px] sm:text-xs text-slate-700 leading-snug">はじめてなら上の「🎲 おまかせで始める」を押してみてね！</p>
-    </div>
-    <button type="button" id="btn-guide-avatar" class="guide-avatar-btn" title="タップしてヒントを見る" aria-label="ガイドキャラ">
-      <img id="guide-avatar-img" src="./guide/neutral.webp" alt="ガイドキャラ" class="w-full h-full object-cover" />
-      <span id="guide-avatar-dot" class="guide-avatar-dot"></span>
-    </button>
   </div>
 
   <script type="module" src="./src/app.js"></script>

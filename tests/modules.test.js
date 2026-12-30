@@ -29,6 +29,17 @@ import {
 } from '../src/modules/reverseImport.js';
 import { drawRoundRect, wrapTextLines } from '../src/modules/specCardExporter.js';
 import { expandSearchTerms, searchCatalogItems } from '../src/modules/searchHelper.js';
+import {
+  GUIDE_MOOD_LABELS,
+  GUIDE_TIPS,
+  INTERMEDIATE_CATEGORY_META,
+  FEATURE_TOGGLE_GUIDES,
+  DIALECT_GUIDES,
+  formatConciseGuideText,
+  buildSelectionGuideMessage,
+  buildToggleGuideMessage,
+  buildDialectGuideMessage
+} from '../src/modules/guideCompanion.js';
 
 // --- colorHarmony.js ---
 test('colorHarmony: hexToHsl, diagnoseHarmony, and resolveColorBalancePalette priority', () => {
@@ -240,4 +251,82 @@ test('searchHelper: Japanese natural phrases match colors, clothes, and everyday
 
   const shotengai = searchCatalogItems('商店街', opts);
   assert.ok(shotengai.matches.some(m => m.catKey === 'background' && m.item.id === 'bg44'));
+});
+
+// --- guideCompanion.js ---
+test('guideCompanion: formatConciseGuideText strips SVG notes and trims cleanly', () => {
+  assert.equal(
+    formatConciseGuideText('  手描き感の強い線です。  [SVG最適]  '),
+    '手描き感の強い線です。'
+  );
+  const longWithPeriod = 'これは最初の説明文で十分な長さを持っています。さらに後ろに補足の説明が長く続きます。もっともっと続きます。';
+  assert.equal(
+    formatConciseGuideText(longWithPeriod, 45),
+    'これは最初の説明文で十分な長さを持っています。'
+  );
+  const longNoPeriod = 'あ'.repeat(80);
+  const truncated = formatConciseGuideText(longNoPeriod, 20);
+  assert.equal(truncated.length, 20);
+  assert.ok(truncated.endsWith('…'));
+  assert.equal(formatConciseGuideText(''), '');
+});
+
+test('guideCompanion: buildSelectionGuideMessage handles intermediate, fallback, basic, deselection, and conflict', () => {
+  const ln3 = DEFAULT_CONFIG.categories.lens.items.find(i => i.id === 'ln3');
+  const msg = buildSelectionGuideMessage('lens', ln3, { isAdded: true });
+  assert.ok(msg);
+  assert.equal(msg.mood, 'curious');
+  assert.equal(msg.label, 'レンズ解説');
+  assert.ok(msg.text.includes('85mm 中望遠ボケ'));
+  assert.ok(msg.text.includes('ボケ'));
+
+  // Missing desc falls back to category fallback
+  const fallbackMsg = buildSelectionGuideMessage('lens', { id: 'ln_custom', label: '自作レンズ' }, { isAdded: true });
+  assert.ok(fallbackMsg);
+  assert.ok(fallbackMsg.text.includes(INTERMEDIATE_CATEGORY_META.lens.fallback.slice(0, 12)));
+
+  // Basic non-intermediate categories stay quiet
+  for (const basicCat of ['gender', 'hairColor', 'outfitColor', 'heldItem', 'background']) {
+    assert.equal(
+      buildSelectionGuideMessage(basicCat, { id: 'x', label: 'テスト' }, { isAdded: true }),
+      null,
+      `${basicCat} should return null without conflict`
+    );
+  }
+
+  // Deselection returns null
+  assert.equal(buildSelectionGuideMessage('lens', ln3, { isAdded: false }), null);
+
+  // Conflict overrides even basic categories
+  const conflictMsg = buildSelectionGuideMessage(
+    'heldItem',
+    { id: 'hi1', label: '剣' },
+    { isAdded: true, conflictReason: '両手がふさがっています' }
+  );
+  assert.ok(conflictMsg);
+  assert.equal(conflictMsg.mood, 'worried');
+  assert.equal(conflictMsg.label, '相性注意');
+  assert.ok(conflictMsg.text.includes('剣'));
+  assert.ok(conflictMsg.text.includes('両手がふさがっています'));
+});
+
+test('guideCompanion: tips, toggles, and dialect guides all use valid moods and non-empty text', () => {
+  assert.ok(GUIDE_TIPS.length >= 5);
+  for (const tip of GUIDE_TIPS) {
+    assert.ok(GUIDE_MOOD_LABELS[tip.mood]);
+    assert.ok(tip.text.trim().length > 0);
+  }
+  for (const key of Object.keys(FEATURE_TOGGLE_GUIDES)) {
+    for (const val of [true, false]) {
+      const msg = buildToggleGuideMessage(key, val);
+      assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label && msg.text);
+    }
+  }
+  assert.equal(buildToggleGuideMessage('unknownToggle', true), null);
+
+  for (const key of Object.keys(DIALECT_GUIDES)) {
+    const msg = buildDialectGuideMessage(key);
+    assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label && msg.text);
+  }
+  assert.equal(buildDialectGuideMessage('unknownDialect'), null);
 });
