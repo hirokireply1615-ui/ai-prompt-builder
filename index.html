@@ -11,8 +11,6 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>AIキャラ制作プロンプトビルダー</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col start-active">
@@ -186,6 +184,12 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btn-global-undo" type="button" disabled class="inline-flex items-center justify-center p-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors" title="元に戻す (Ctrl+Z)" aria-label="元に戻す">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btn-global-redo" type="button" disabled class="inline-flex items-center justify-center p-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors" title="やり直す (Ctrl+Shift+Z)" aria-label="やり直す">
+            <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+          </button>
           <button id="btn-guide-reopen" type="button" class="hidden relative inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 transition-colors" title="ガイドバーを再表示" aria-label="ガイドバーを再表示">
             <img id="guide-reopen-img" src="./guide/neutral.webp" alt="" class="w-4 h-4 rounded-full object-cover border border-indigo-300 shrink-0" />
             <span class="hidden sm:inline">ガイド</span>
@@ -496,6 +500,7 @@
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
             <input type="checkbox" id="chk-base-quality" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
             <span>基本品質タグを付与</span>
+            <span id="base-quality-dialect-hint" class="text-[10px] text-slate-400"></span>
           </label>
         </div>
         <div id="chips-style" class="flex flex-wrap gap-2"></div>
@@ -1420,11 +1425,11 @@
   </div><!-- /#builder-shell -->
 
   <!-- Modal: Presets (Chapter 2 Examples) -->
-  <div id="modal-presets" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="modal-presets" role="dialog" aria-modal="true" aria-labelledby="modal-presets-title" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-3xl w-full modal-panel-dvh flex flex-col shadow-xl overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-slate-900">完成見本・例文プリセット</h3>
+          <h3 id="modal-presets-title" class="text-base font-bold text-slate-900">完成見本・例文プリセット</h3>
           <p class="text-xs text-slate-500">クリックすると各ブロックに自動セットされます</p>
         </div>
         <button type="button" data-close-modal="modal-presets" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
@@ -1440,11 +1445,11 @@
   </div>
 
   <!-- Modal: Dictionary & Update Manager -->
-  <div id="modal-dict" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="modal-dict" role="dialog" aria-modal="true" aria-labelledby="modal-dict-title" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-slate-900">辞書・ドキュメントの簡単アップデート</h3>
+          <h3 id="modal-dict-title" class="text-base font-bold text-slate-900">辞書・ドキュメントの簡単アップデート</h3>
           <p class="text-xs text-slate-500">タグの追加・削除やJSONのインポート/エクスポートでいつでも更新できます</p>
         </div>
         <button type="button" data-close-modal="modal-dict" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
@@ -1524,11 +1529,11 @@
   </div>
 
   <!-- Modal: Saved Records -->
-  <div id="modal-records" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="modal-records" role="dialog" aria-modal="true" aria-labelledby="modal-records-title" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-slate-900">保存した作成記録（キャラレシピ・履歴）</h3>
+          <h3 id="modal-records-title" class="text-base font-bold text-slate-900">保存した作成記録（キャラレシピ・履歴）</h3>
           <p class="text-xs text-slate-500">呼び出しボタンで当時のステップ・選択タグ・プロンプトをそのまま復元できます</p>
         </div>
         <button type="button" data-close-modal="modal-records" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
@@ -1587,11 +1592,11 @@
   </div>
 
   <!-- Modal: Style DNA JSON Lock (ver2.51) -->
-  <div id="modal-style-dna" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="modal-style-dna" role="dialog" aria-modal="true" aria-labelledby="modal-style-dna-title" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full modal-panel-dvh flex flex-col shadow-xl overflow-hidden">
       <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-sm sm:text-base font-bold text-slate-900">🎨 スタイルJSON固定（Style DNA）</h3>
+          <h3 id="modal-style-dna-title" class="text-sm sm:text-base font-bold text-slate-900">🎨 スタイルJSON固定（Style DNA）</h3>
           <p class="text-[11px] text-slate-500">1枚の絵の特徴JSONを読み込んで固定し、キャラやシーンだけ自由に作れます</p>
         </div>
         <button type="button" data-close-modal="modal-style-dna" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="閉じる">
@@ -1688,11 +1693,11 @@
   </div>
 
   <!-- Modal: Character Spec Card PNG Preview (ver2.41) -->
-  <div id="modal-spec-card" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="modal-spec-card" role="dialog" aria-modal="true" aria-labelledby="modal-spec-card-title" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full modal-panel-dvh flex flex-col shadow-xl overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-sm sm:text-base font-bold text-slate-900">キャラ設計書カード（PNG）</h3>
+          <h3 id="modal-spec-card-title" class="text-sm sm:text-base font-bold text-slate-900">キャラ設計書カード（PNG）</h3>
           <p class="text-[11px] text-slate-500">配色バー・レシピ・プロンプトを1枚の画像にまとめました</p>
         </div>
         <button type="button" data-close-modal="modal-spec-card" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="閉じる">

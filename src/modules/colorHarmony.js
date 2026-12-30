@@ -25,6 +25,8 @@ export const COLOR_HEX_MAP = {
   cpal7: ['#111827', '#06B6D4', '#F43F5E'],
   cpal8: ['#E8B4B8', '#8FA6CB', '#F5EFE6'],
   cpal9: ['#B8A9D9', '#9DB8A5', '#FFFFFF'],
+  cpal10: ['#4A3222', '#556B2F', '#B8943E'],
+  cpal11: ['#1E293B', '#6D1A2C', '#B8943E'],
 };
 
 export function hexToHsl(hex) {

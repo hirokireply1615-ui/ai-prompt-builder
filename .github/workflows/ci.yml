@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:single
+      - name: Verify offline bundles
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f dist-single/index.html
+          if grep -E 'cdn\.tailwindcss\.com|unpkg\.com|fonts\.googleapis\.com' dist/index.html dist-single/index.html; then
+            echo "ERROR: External CDN reference found in built output!"
+            exit 1
+          fi
+          CSS_FILE=$(find dist/assets -name '*.css' -type f | head -n 1)
+          test -n "$CSS_FILE"
+          test -s "$CSS_FILE"
+          echo "Verified offline bundles: $CSS_FILE ($(wc -c < "$CSS_FILE") bytes)"
+          echo "Single HTML size: $(wc -c < dist-single/index.html) bytes"
