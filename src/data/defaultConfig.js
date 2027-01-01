@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.59';
+export const APP_VERSION = 'ver2.60';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -591,6 +591,7 @@ export const DEFAULT_CONFIG = {
     pose: {
       name: 'ポーズ・動作',
       multi: true,
+      exclusiveGroups: [['ps32', 'ps5', 'ps43', 'ps44', 'ps45', 'ps46', 'ps33', 'ps20', 'ps17', 'ps30', 'ps31', 'ps10', 'ps47', 'ps9', 'ps37', 'ps42', 'ps_ext2']],
       items: [
         { id: 'ps21', genre: 'idol', label: '魔法少女キメ・変身', tag: 'magical girl pose, transforming pose, twirling, dynamic silhouette', svg: poseSvg('<circle cx="12" cy="5" r="2" fill="currentColor" stroke="none"/><path d="M12 7.5v6m0-4.5l5-4m-5 4l-4 2m4 2l-2.5 6m2.5-6l3.5 3-1.5 3"/><path d="M17 4l.6 1.2L19 5.8l-1.4.6-.6 1.2-.6-1.2-1.4-.6 1.4-.6z" fill="currentColor" stroke="none"/>') },
         { id: 'ps22', genre: 'idol', label: '魔法の杖を掲げる', tag: 'holding magic wand, raising staff, pointing wand forward', svg: poseSvg('<circle cx="10" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M10 8.5v6m0-4.5l5-3m-5 3l-3 3m3 1.5l-2 5.5m2-5.5l2 5.5"/><path d="M15 7.5l3-4.5"/><circle cx="18.5" cy="2.5" r="1.3"/>') },
@@ -631,11 +632,19 @@ export const DEFAULT_CONFIG = {
         { id: 'ps37', genre: 'action', label: 'orz・がっくり', tag: 'orz pose on floor, defeated comedic reaction', svg: poseSvg('<circle cx="6.5" cy="13.5" r="2" fill="currentColor" stroke="none"/><path d="M8.5 14l6-1 3 5m-9-4l-1.5 4.5m7.5-5.5v5.5"/>') },
         { id: 'ps_ext1', genre: 'basic', label: '振り返り（肩越し）', tag: 'looking back over shoulder', extendedOnly: true, svg: poseSvg('<circle cx="12" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M12 8.5v6m-2 5.5l2-5.5 2 5.5"/>') },
         { id: 'ps_ext2', genre: 'basic', label: 'くつろぎ・寝そべり', tag: 'lounging gracefully, lying on stomach', extendedOnly: true, svg: poseSvg('<circle cx="6" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8 13.5h8l3.5-3.5m-11.5 3.5l-2 4"/>') },
-        { id: 'ps38', genre: 'basic', label: 'コントラポスト（自然重心）', tag: 'contrapposto stance, natural weight shift' },
-        { id: 'ps39', genre: 'daily', label: '頬杖をつく', tag: 'resting chin on hand' },
-        { id: 'ps40', genre: 'daily', label: '指差し（視線誘導）', tag: 'pointing forward' },
-        { id: 'ps41', genre: 'action', label: '抜刀・居合構え', tag: 'iaido stance drawing sword' },
-        { id: 'ps42', genre: 'action', label: '土下座・大慌て（4コマ）', tag: 'comical panic pose' }
+        { id: 'ps42', genre: 'action', label: '土下座・大慌て（4コマ）', tag: 'comical panic pose', desc: '4コマ・ギャグ向きの大慌てアクション', svg: poseSvg('<circle cx="6.5" cy="11.5" r="2" fill="currentColor" stroke="none"/><path d="M8.5 12.5l5.5 1 3.5 5m-8.5-5.5l-2.5 5m4-9l2-3.5m2.5 4l2-3.5"/><path d="M4.5 7l1.5 1.5M6.5 5.5V7.5" opacity="0.65"/>') },
+        { id: 'ps43', genre: 'basic', label: '足を組んで座る', tag: 'sitting on chair with legs crossed gracefully, relaxed poised posture', desc: '余裕や色気が出るチェア座り', svg: poseSvg('<circle cx="10" cy="5.5" r="2" fill="currentColor" stroke="none"/><path d="M10 8v5.5h5l-2.5 6m2.5-6l2.5 3.5-1.5 2.5"/><path d="M7 9.5v9.5M7 14.5h8" opacity="0.4"/>') },
+        { id: 'ps44', genre: 'daily', label: '体育座り（膝抱え）', tag: 'hugging knees to chest while seated on the floor, compact introspective posture', desc: '内省・切なさ・守りたい雰囲気に', svg: poseSvg('<circle cx="10" cy="7.5" r="2" fill="currentColor" stroke="none"/><path d="M10 10l1.5 6.5h4.5l-2-4.5-3.5 2.5"/><path d="M5 17h14" opacity="0.35"/>') },
+        { id: 'ps45', genre: 'basic', label: '壁にもたれかかる', tag: 'leaning casually against a wall with one shoulder, relaxed cool stance', desc: 'クール系・街角スナップの定番', svg: poseSvg('<path d="M7 3v18" opacity="0.45"/><circle cx="11.5" cy="5.5" r="2" fill="currentColor" stroke="none"/><path d="M10.5 8l1.5 6m-1.5-4.5l3.5 3m-2 1.5l-1 6m1-6l3 6"/>') },
+        { id: 'ps46', genre: 'daily', label: '机に突っ伏す・肘をつく', tag: 'leaning forward over a desk with elbows resting on the tabletop', desc: '教室やカフェのくつろぎ・気だるげ構図', svg: poseSvg('<circle cx="12.5" cy="9.5" r="2" fill="currentColor" stroke="none"/><path d="M8 14.5l4-2.5 4 2.5M6 15h12M9 15v5m6-5v5"/>') },
+        { id: 'ps47', genre: 'action', label: '跳躍・ジャンプ', tag: 'leaping dynamically into mid-air with knees bent, energetic airborne pose', desc: '躍動感・明るさ・解放感のある一瞬', svg: poseSvg('<circle cx="12" cy="4.5" r="2" fill="currentColor" stroke="none"/><path d="M12 7l-1 5m0-3.5l-4-2m4 2l4.5-2.5m-4.5 6l-3 3 2.5 2m.5-5l3.5 2-1.5 3"/><path d="M5 20h14" opacity="0.35" stroke-dasharray="2 2"/>') },
+        { id: 'ps48', genre: 'daily', label: '口元に人差し指（シーッ）', tag: 'pressing one index finger lightly against lips in a playful shushing gesture', desc: '秘密・小悪魔・ミステリアスな仕草', svg: poseSvg('<circle cx="12" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M12 8.5v6m0-4l2.5-1V6.5m-2.5 4l-3 3m3 1l-2 5.5m2-5.5l2 5.5"/>') },
+        { id: 'ps49', genre: 'daily', label: '口元を手で覆う', tag: 'covering mouth gently with fingertips in a soft shy or surprised gesture', desc: '照れ・驚き・お上品な笑いに', svg: poseSvg('<circle cx="12" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M12 8.5v6m0-4l-3-1.5 1.8-1.5m1.2 3l3-1.5-1.8-1.5m-1.2 7l-2 5.5m2-5.5l2 5.5"/>') },
+        { id: 'ps50', genre: 'daily', label: '眼鏡をクイッと直す', tag: 'adjusting glasses bridge calmly with fingertips, poised intelligent gesture', desc: '知的・冷静・キメ台の定番ジェスチャー', svg: poseSvg('<circle cx="11.5" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M9.6 5.8h3.8"/><path d="M11.5 8.5v6m0-4l4-2.5-1.5-2m-2.5 4.5l-3 3m3 1l-2 5.5m2-5.5l2 5.5"/>') },
+        { id: 'ps51', genre: 'idol', label: '手をこちらへ差し出す', tag: 'extending one open hand warmly toward the viewer in an inviting gesture', desc: '誘いかけ・親密感・主観カットに', svg: poseSvg('<circle cx="10.5" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M10.5 8.5v6m0-4l6.5-1.5m-6.5 1.5l-3 3m3 1l-2 5.5m2-5.5l2 5.5"/><circle cx="17.8" cy="8.8" r="1.1"/>') },
+        { id: 'ps52', genre: 'basic', label: '服の裾・スカートをつまむ', tag: 'lightly pinching the hem of skirt or coat with fingertips in a graceful gesture', desc: '可憐さ・緊張・お辞儀のニュアンス', svg: poseSvg('<circle cx="12" cy="5.5" r="2" fill="currentColor" stroke="none"/><path d="M12 8v3l-3.5 5h7L12 11m-2.5-1.5l-2 5.5m7-5.5l2 5.5m-5.5 1l-.5 4.5m3-4.5l.5 4.5"/>') },
+        { id: 'ps53', genre: 'basic', label: '少し首をかしげる', tag: 'head tilted slightly to one side with gentle curiosity', desc: '疑問・愛嬌・聞き手の自然な傾き', svg: poseSvg('<circle cx="13.2" cy="5.7" r="2" fill="currentColor" stroke="none"/><path d="M12.5 8l-.5 6.5m0-4.5l-3 3m3-3l3 3m-3 1.5l-2 5.5m2-5.5l2 5.5"/>') },
+        { id: 'ps54', genre: 'basic', label: '少し前傾・身を乗り出す', tag: 'leaning torso slightly forward toward viewer, engaged expressive posture', desc: '会話感・期待・距離の近さを演出', svg: poseSvg('<circle cx="13.8" cy="5.8" r="2" fill="currentColor" stroke="none"/><path d="M13 8l-2 6.5m1.3-4.3l3.2 1.8m-3.2-1.8l-3.3 2.8m2 1.5l-2 5.5m2-5.5l2.8 5.5"/>') }
       ]
     },
     outfit: {

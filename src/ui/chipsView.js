@@ -7,7 +7,8 @@ import {
 } from '../modules/compatibility.js';
 import { isDnaAxisLocked } from '../modules/styleDna.js';
 import { findLabelFromConfig } from '../modules/promptBuilder.js';
-import { buildSelectionGuideMessage } from '../modules/guideCompanion.js';
+import { buildSelectionGuideMessage, buildActingComboGuideMessage } from '../modules/guideCompanion.js';
+import { ACTING_COMBOS, EXPRESSION_SHEET_SETS } from '../modules/actingDirector.js';
 import { escapeHtml } from './domUtils.js';
 
 export const CHIP_GROUP_SPECS = [
@@ -55,7 +56,14 @@ export const CHIP_GROUP_SPECS = [
   { containerId: 'chips-mouth-makeup', catKey: 'mouthMakeup', stateKey: 'mouthMakeup', activeColorClass: 'bg-amber-600 border-amber-600 text-white' },
   { containerId: 'chips-expression', catKey: 'expression', stateKey: 'expression', activeColorClass: 'bg-rose-600 border-rose-600 text-white', radio: true, tile: true, limit: 8 },
   { containerId: 'chips-manga-marks', catKey: 'mangaMarks', stateKey: 'mangaMarks', activeColorClass: 'bg-rose-600 border-rose-600 text-white', tile: true },
-  { containerId: 'chips-pose', catKey: 'pose', stateKey: 'pose', activeColorClass: 'bg-rose-600 border-rose-600 text-white', tile: true, limit: 8, genreKey: 'pose' },
+  {
+    containerId: 'chips-pose', catKey: 'pose', stateKey: 'pose', activeColorClass: 'bg-rose-600 border-rose-600 text-white', tile: true, genreKey: 'pose',
+    subGroups: [
+      { label: '① 基本体勢（立ち・座り・移動 / 排他）', limit: 8, ids: ['ps32', 'ps5', 'ps43', 'ps44', 'ps45', 'ps46', 'ps33', 'ps20', 'ps17', 'ps30', 'ps31', 'ps10', 'ps47', 'ps9', 'ps37', 'ps42', 'ps_ext2'] },
+      { label: '② 手・腕の仕草（重ねがけOK）', limit: 8, ids: ['ps2', 'ps1', 'ps3', 'ps4', 'ps13', 'ps11', 'ps34', 'ps29', 'ps48', 'ps49', 'ps50', 'ps51', 'ps52', 'ps28', 'ps18', 'ps23', 'ps24', 'ps12', 'ps25', 'ps26', 'ps27', 'ps6', 'ps7', 'ps8', 'ps35', 'ps19', 'ps21', 'ps22', 'ps36', 'ps15'] },
+      { label: '③ 身体の向き・ニュアンス（重ねがけOK）', limit: 6, ids: ['ps53', 'ps54', 'ps14', 'ps_ext1', 'ps16'] }
+    ]
+  },
   { containerId: 'chips-outfit', catKey: 'outfit', stateKey: 'outfit', activeColorClass: 'bg-rose-600 border-rose-600 text-white', radio: true, tile: true, limit: 7, genreKey: 'outfit' },
   { containerId: 'chips-outfit-parts', catKey: 'outfitParts', stateKey: 'outfitParts', activeColorClass: 'bg-rose-600 border-rose-600 text-white' },
   { containerId: 'chips-outfit-bottom', catKey: 'outfitBottom', stateKey: 'outfitBottom', activeColorClass: 'bg-rose-600 border-rose-600 text-white' },
@@ -183,6 +191,7 @@ export function createChipsView(ctx) {
     } else {
       ctx.showToast('対象項目はすでに手動選択済みのため上書きしませんでした');
     }
+    return applied;
   }
 
   function applyCategorySelection(catKey, stateKey, item, isRadioSelect) {
@@ -424,18 +433,33 @@ export function createChipsView(ctx) {
     if (Array.isArray(spec.subGroups) && spec.subGroups.length > 0) {
       container.className = 'space-y-2.5';
       const usedIds = new Set();
+      let subGroupHiddenCount = 0;
+      let subGroupHasOverflow = false;
       spec.subGroups.forEach(sg => {
         const sgSet = new Set(sg.ids || []);
         const sgEntries = filteredVisible.filter(e => sgSet.has(e.item.id));
         if (!sgEntries.length) return;
         sgEntries.forEach(e => usedIds.add(e.item.id));
+        const sgLimit = (genreFilter === 'all' && sg.limit > 0) ? sg.limit : 0;
+        let sgRender = sgEntries;
+        if (sgLimit > 0 && sgEntries.length > sgLimit) {
+          subGroupHasOverflow = true;
+          if (!isExpanded) {
+            const kept = [];
+            sgEntries.forEach((entry, idx) => {
+              if (idx < sgLimit || entry.isSelected) kept.push(entry);
+            });
+            subGroupHiddenCount += sgEntries.length - kept.length;
+            sgRender = kept;
+          }
+        }
         const wrap = document.createElement('div');
         const lbl = document.createElement('div');
         lbl.className = 'text-[10px] font-bold text-slate-500 mb-1';
         lbl.textContent = sg.label;
         const grid = document.createElement('div');
         grid.className = useTile ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2' : 'flex flex-wrap gap-1.5';
-        sgEntries.forEach(entry => renderOneChip(grid, entry));
+        sgRender.forEach(entry => renderOneChip(grid, entry));
         wrap.appendChild(lbl);
         wrap.appendChild(grid);
         container.appendChild(wrap);
@@ -453,11 +477,25 @@ export function createChipsView(ctx) {
         wrap.appendChild(grid);
         container.appendChild(wrap);
       }
+      if (genreFilter === 'all' && (subGroupHiddenCount > 0 || (isExpanded && subGroupHasOverflow))) {
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'w-full mt-0.5 py-1.5 px-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 transition-colors';
+        toggleBtn.textContent = isExpanded
+          ? '▲ 定番の選択肢のみに戻す'
+          : `＋ 他のバリエーション（あと ${subGroupHiddenCount} 個）を見る`;
+        toggleBtn.addEventListener('click', () => {
+          if (isExpanded) expandedChipGroups.delete(containerId);
+          else expandedChipGroups.add(containerId);
+          renderChangedCategories();
+        });
+        container.appendChild(toggleBtn);
+      }
     } else {
       renderedList.forEach(entry => renderOneChip(container, entry));
     }
 
-    if (limit > 0 && (hiddenCount > 0 || (isExpanded && visibleItems.length > limit))) {
+    if (!Array.isArray(spec.subGroups) && limit > 0 && (hiddenCount > 0 || (isExpanded && visibleItems.length > limit))) {
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
       toggleBtn.className = `${useTile ? 'col-span-full' : 'w-full'} mt-0.5 py-1.5 px-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 transition-colors`;
@@ -502,22 +540,159 @@ export function createChipsView(ctx) {
     return updatedCount;
   }
 
+  const PROVISIONAL_LABELS = {
+    linework: '線', shadingBoundary: '塗り境界', proportion: '頭身',
+    finishing: '仕上げ', lighting: '照明', foreground: '手前ボケ',
+    expression: '表情', pose: 'ポーズ', gaze: '視線',
+    composition: '構図', motionCue: '動き', mangaMarks: '漫符', candidGaze: '目線外し'
+  };
+  const ACTING_PROV_KEYS = new Set(['expression', 'pose', 'gaze', 'composition', 'motionCue', 'mangaMarks', 'candidGaze']);
+
   function updateProvisionalBar() {
-    const bar = document.getElementById('provisional-bar');
-    const txt = document.getElementById('provisional-bar-text');
-    if (!bar || !txt) return;
     const appState = getState();
     const keys = Object.keys(appState.provisionalKeys || {}).filter(k => appState.provisionalKeys[k]);
-    if (keys.length === 0) {
-      bar.classList.add('hidden');
-      return;
+    const bar = document.getElementById('provisional-bar');
+    const txt = document.getElementById('provisional-bar-text');
+    if (bar && txt) {
+      if (keys.length === 0) {
+        bar.classList.add('hidden');
+      } else {
+        bar.classList.remove('hidden');
+        txt.textContent = `仮セット中（${keys.map(k => PROVISIONAL_LABELS[k] || k).join('・')}）`;
+      }
     }
-    const keyLabel = {
-      linework: '線', shadingBoundary: '塗り境界', proportion: '頭身',
-      finishing: '仕上げ', lighting: '照明', foreground: '手前ボケ'
-    };
-    bar.classList.remove('hidden');
-    txt.textContent = `仮セット中（${keys.map(k => keyLabel[k] || k).join('・')}）`;
+
+    const actBar = document.getElementById('acting-provisional-bar');
+    const actTxt = document.getElementById('acting-provisional-text');
+    if (actBar && actTxt) {
+      const actKeys = keys.filter(k => ACTING_PROV_KEYS.has(k));
+      if (actKeys.length === 0) {
+        actBar.classList.add('hidden');
+      } else {
+        actBar.classList.remove('hidden');
+        actTxt.textContent = `演技コンボ仮セット中（${actKeys.map(k => PROVISIONAL_LABELS[k] || k).join('・')}）`;
+      }
+    }
+  }
+
+  function renderActingCombos() {
+    const container = document.getElementById('acting-combo-chips');
+    if (!container) return;
+    const appState = getState();
+    container.innerHTML = '';
+    ACTING_COMBOS.forEach(combo => {
+      const isMatched = Object.entries(combo.updates || {}).every(([key, val]) => {
+        if (Array.isArray(val)) {
+          if (val.length === 0) return true;
+          const cur = Array.isArray(appState[key]) ? appState[key] : [];
+          return val.every(id => cur.includes(id));
+        }
+        if (val === '' || val === false) return true;
+        return appState[key] === val;
+      });
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = combo.desc;
+      btn.setAttribute('aria-pressed', isMatched ? 'true' : 'false');
+      btn.className = isMatched
+        ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-600 border border-rose-600 text-white shadow-sm transition-all'
+        : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-rose-200 text-rose-900 hover:bg-rose-100 hover:border-rose-300 transition-all';
+      btn.textContent = `${combo.icon} ${combo.label}`;
+      btn.addEventListener('click', () => {
+        const applied = applyStandardSet(combo.updates, combo.label);
+        if (applied > 0) {
+          const guideMsg = buildActingComboGuideMessage(combo);
+          if (guideMsg) ctx.setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
+        }
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  function renderCustomSheetExpressionUI() {
+    const box = document.getElementById('custom-sheet-expr-box');
+    const countEl = document.getElementById('custom-sheet-expr-count');
+    const chipsContainer = document.getElementById('chips-custom-sheet-expr');
+    if (!box) return;
+
+    const appState = getState();
+    const config = getConfig();
+    const mode = appState.sheetMode;
+    const active = (mode === 'sm3' || mode === 'sm4');
+    box.classList.toggle('hidden', !active);
+    if (!active) return;
+
+    const maxCount = mode === 'sm3' ? 3 : 6;
+    const exprItems = ((config.categories && config.categories.expression && config.categories.expression.items) || [])
+      .filter(it => !it.extendedOnly || appState.extendedMode);
+    const validIdSet = new Set(exprItems.map(it => it.id));
+    if (!Array.isArray(appState.customSheetExpressions)) appState.customSheetExpressions = [];
+    const current = [...new Set(appState.customSheetExpressions)].filter(id => validIdSet.has(id)).slice(0, maxCount);
+    const currentSet = new Set(current);
+
+    if (countEl) {
+      if (current.length === 0) {
+        countEl.textContent = '標準おまかせ';
+      } else if (mode === 'sm3') {
+        countEl.textContent = current.length === 3
+          ? 'カスタム3種を反映中'
+          : `${current.length}/3種選択（3つ選ぶと反映）`;
+      } else {
+        countEl.textContent = current.length >= 2
+          ? `カスタム${current.length}/6種を反映中`
+          : '1/6種選択（2つ以上で反映）';
+      }
+    }
+
+    document.querySelectorAll('.sheet-expr-preset-btn').forEach(btn => {
+      const presetKey = btn.dataset.sheetExprPreset;
+      const preset = EXPRESSION_SHEET_SETS[presetKey];
+      const targetIds = preset ? preset.ids.slice(0, maxCount) : [];
+      const isMatch = Boolean(
+        targetIds.length > 0 &&
+        targetIds.length === current.length &&
+        targetIds.every((id, idx) => current[idx] === id)
+      );
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      btn.className = isMatch
+        ? 'sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-blue-600 border border-blue-600 text-white text-[10px] font-bold transition-colors'
+        : 'sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors';
+    });
+
+    if (chipsContainer) {
+      chipsContainer.innerHTML = '';
+      exprItems.forEach(item => {
+        const isOn = currentSet.has(item.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        btn.className = isOn
+          ? 'px-2 py-1 rounded-lg bg-blue-600 border border-blue-600 text-white text-[11px] font-semibold shadow-sm transition-all'
+          : 'px-2 py-1 rounded-lg bg-white border border-blue-200 text-slate-700 hover:bg-blue-50 text-[11px] font-medium transition-all';
+        btn.textContent = `${isOn ? '✓ ' : ''}${item.label}`;
+        btn.addEventListener('click', () => {
+          const st = getState();
+          const list = Array.isArray(st.customSheetExpressions) ? [...st.customSheetExpressions] : [];
+          const idx = list.indexOf(item.id);
+          if (idx >= 0) {
+            ctx.pushHistory();
+            list.splice(idx, 1);
+            st.customSheetExpressions = list;
+          } else {
+            if (list.length >= maxCount) {
+              ctx.showToast(`このシート形式では最大${maxCount}種まで選べます`, 'error');
+              return;
+            }
+            ctx.pushHistory();
+            list.push(item.id);
+            st.customSheetExpressions = list;
+          }
+          st.manualEdited = false;
+          ctx.renderAll();
+        });
+        chipsContainer.appendChild(btn);
+      });
+    }
   }
 
   function updateStyleEffectGuide() {
@@ -861,35 +1036,67 @@ export function createChipsView(ctx) {
       });
     }
 
-    const btnConfirmProv = document.getElementById('btn-confirm-provisional');
-    if (btnConfirmProv) {
-      btnConfirmProv.addEventListener('click', () => {
-        const appState = getState();
-        appState.provisionalKeys = {};
-        appState.provisionalPrev = {};
-        ctx.renderAll();
-        ctx.showToast('仮セットの項目をすべて確定しました');
+    const confirmProvisional = () => {
+      const appState = getState();
+      appState.provisionalKeys = {};
+      appState.provisionalPrev = {};
+      ctx.renderAll();
+      ctx.showToast('仮セットの項目をすべて確定しました');
+    };
+    const clearProvisional = () => {
+      ctx.pushHistory();
+      const appState = getState();
+      const keys = Object.keys(appState.provisionalKeys || {});
+      keys.forEach(k => {
+        if (appState.provisionalPrev && (k in appState.provisionalPrev)) {
+          appState[k] = appState.provisionalPrev[k];
+        } else {
+          appState[k] = Array.isArray(appState[k]) ? [] : '';
+        }
       });
-    }
+      appState.provisionalKeys = {};
+      appState.provisionalPrev = {};
+      appState.manualEdited = false;
+      ctx.renderAll();
+      ctx.showToast('仮セットを元の状態に戻しました');
+    };
 
+    const btnConfirmProv = document.getElementById('btn-confirm-provisional');
+    if (btnConfirmProv) btnConfirmProv.addEventListener('click', confirmProvisional);
     const btnClearProv = document.getElementById('btn-clear-provisional');
-    if (btnClearProv) {
-      btnClearProv.addEventListener('click', () => {
-        ctx.pushHistory();
+    if (btnClearProv) btnClearProv.addEventListener('click', clearProvisional);
+    const btnConfirmActProv = document.getElementById('btn-confirm-acting-provisional');
+    if (btnConfirmActProv) btnConfirmActProv.addEventListener('click', confirmProvisional);
+    const btnClearActProv = document.getElementById('btn-clear-acting-provisional');
+    if (btnClearActProv) btnClearActProv.addEventListener('click', clearProvisional);
+
+    document.querySelectorAll('.sheet-expr-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = EXPRESSION_SHEET_SETS[btn.dataset.sheetExprPreset];
+        if (!preset) return;
         const appState = getState();
-        const keys = Object.keys(appState.provisionalKeys || {});
-        keys.forEach(k => {
-          if (appState.provisionalPrev && (k in appState.provisionalPrev)) {
-            appState[k] = appState.provisionalPrev[k];
-          } else {
-            appState[k] = Array.isArray(appState[k]) ? [] : '';
-          }
-        });
-        appState.provisionalKeys = {};
-        appState.provisionalPrev = {};
+        const maxCount = appState.sheetMode === 'sm3' ? 3 : 6;
+        ctx.pushHistory();
+        appState.customSheetExpressions = preset.ids.slice(0, maxCount);
         appState.manualEdited = false;
         ctx.renderAll();
-        ctx.showToast('仮セットを元の状態に戻しました');
+        ctx.showToast(
+          appState.sheetMode === 'sm3'
+            ? `「${preset.label}」の先頭3種を表情パネルに設定しました`
+            : `「${preset.label}」を表情パネルに設定しました`
+        );
+      });
+    });
+
+    const btnResetSheetExpr = document.getElementById('btn-reset-sheet-expr');
+    if (btnResetSheetExpr) {
+      btnResetSheetExpr.addEventListener('click', () => {
+        ctx.pushHistory();
+        const appState = getState();
+        appState.customSheetExpressions = [];
+        appState.manualEdited = false;
+        ctx.renderAll();
+        ctx.showToast('表情パネルを標準おまかせに戻しました');
       });
     }
 
@@ -940,6 +1147,8 @@ export function createChipsView(ctx) {
     applyCategorySelection,
     renderChangedCategories,
     updateProvisionalBar,
+    renderActingCombos,
+    renderCustomSheetExpressionUI,
     updateStyleEffectGuide,
     updateLightingEffectGuide,
     updateOutfitComboPreview,

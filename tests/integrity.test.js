@@ -9,6 +9,7 @@ import { INTERMEDIATE_CATEGORY_META, GUIDE_MOOD_LABELS } from '../src/modules/gu
 import { HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, HANDS_FREE_PROPS } from '../src/modules/gacha.js';
 import { createBlankAppState, buildPresetAppState, sanitizeSvgMarkup } from '../src/modules/storage.js';
 import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES } from '../src/modules/sdxlTagMap.js';
+import { ACTING_COMBOS, EXPRESSION_SHEET_SETS, BATCH_EXPR_SETS } from '../src/modules/actingDirector.js';
 import { buildPromptBlocksCore, formatPromptBlocksCore, evaluatePromptLintCore } from '../src/modules/promptBuilder.js';
 import { LUCIDE_ICON_PATHS } from '../src/ui/icons.js';
 
@@ -19,17 +20,17 @@ function readAllUiSources() {
   return ['src/app.js', ...uiFiles].map(path => ({ path, code: fs.readFileSync(path, 'utf8') }));
 }
 
-test('DEFAULT_CONFIG has valid version, 56 categories, 699 items, and zero duplicate IDs', () => {
+test('DEFAULT_CONFIG has valid version, 56 categories, 707 items, and zero duplicate IDs', () => {
   assert.match(APP_VERSION, /^ver\d+\.\d+$/);
   const cats = Object.entries(DEFAULT_CONFIG.categories);
   assert.equal(cats.length, 56);
   const allIds = cats.flatMap(([, c]) => (c.items || []).map(i => i.id));
-  assert.equal(allIds.length, 699);
+  assert.equal(allIds.length, 707);
   const dupIds = allIds.filter((id, idx) => allIds.indexOf(id) !== idx);
   assert.deepEqual(dupIds, []);
 });
 
-test('all 699 catalog items pass extended Lint NG and all 368 SVGs pass sanitizeSvgMarkup', () => {
+test('all 707 catalog items pass extended Lint NG and all SVGs pass sanitizeSvgMarkup', () => {
   let svgCount = 0;
   for (const [catKey, cat] of Object.entries(DEFAULT_CONFIG.categories)) {
     for (const item of cat.items || []) {
@@ -262,15 +263,32 @@ test('index.html contains all top-docked guide bar IDs, undo/redo IDs, and ver2.
     'chk-sync-extract-step',
     'chk-emit-nsfw',
     'emit-nsfw-row',
-    'sdxl-aspect-note'
+    'sdxl-aspect-note',
+    'custom-sheet-expr-box',
+    'custom-sheet-expr-count',
+    'btn-reset-sheet-expr',
+    'chips-custom-sheet-expr',
+    'acting-combo-bar',
+    'acting-combo-chips',
+    'acting-provisional-bar',
+    'acting-provisional-text',
+    'btn-confirm-acting-provisional',
+    'btn-clear-acting-provisional',
+    'batch-expr-patch-box',
+    'batch-expr-count',
+    'btn-clear-batch-expr',
+    'batch-expr-chips',
+    'btn-copy-batch-expr-all',
+    'batch-expr-copy-list'
   ];
   for (const id of required) {
     assert.ok(html.includes(`id="${id}"`), `missing required ID #${id}`);
   }
 });
 
-test('all 13 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
+test('all 14 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
   const expectedModules = [
+    'actingDirector.js',
     'colorHarmony.js',
     'compatibility.js',
     'gacha.js',
@@ -318,7 +336,7 @@ test('SDXL_TAG_OVERRIDES and COMPACT_TAG_OVERRIDES reference valid catalog IDs a
     assert.ok(validIds.has(id), `COMPACT_TAG_OVERRIDES has unknown id: ${id}`);
     assert.ok(!LINT_NG.test(tag), `COMPACT_TAG_OVERRIDES lint NG on ${id}: ${tag}`);
   }
-  assert.ok(Object.keys(SDXL_TAG_OVERRIDES).length >= 180);
+  assert.ok(Object.keys(SDXL_TAG_OVERRIDES).length >= 250);
 });
 
 test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS reference valid item IDs', () => {
@@ -340,4 +358,62 @@ test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS refe
   }
   for (const id of HAND_BUSY_POSES) assert.ok(hasId('pose', id), `invalid HAND_BUSY_POSES ${id}`);
   for (const id of HANDS_FREE_PROPS) assert.ok(hasId('heldItem', id), `invalid HANDS_FREE_PROPS ${id}`);
+});
+
+test('ver2.60: all 52 poses have SVGs and SDXL overrides, exclusiveGroups valid, and actingDirector combos are conflict- and lint-clean', () => {
+  const poseCat = DEFAULT_CONFIG.categories.pose;
+  assert.equal(poseCat.items.length, 52);
+  const poseIdSet = new Set(poseCat.items.map(i => i.id));
+  for (const retired of ['ps38', 'ps39', 'ps40', 'ps41']) {
+    assert.ok(!poseIdSet.has(retired), `retired pose ${retired} should not exist`);
+  }
+  for (const p of poseCat.items) {
+    assert.ok(p.svg && sanitizeSvgMarkup(p.svg), `missing/invalid svg on pose ${p.id}`);
+    assert.ok(SDXL_TAG_OVERRIDES[p.id], `missing SDXL_TAG_OVERRIDES on pose ${p.id}`);
+  }
+  for (const catKey of ['mangaMarks', 'motionCue']) {
+    for (const it of DEFAULT_CONFIG.categories[catKey].items) {
+      assert.ok(SDXL_TAG_OVERRIDES[it.id], `missing SDXL_TAG_OVERRIDES on ${catKey}:${it.id}`);
+    }
+  }
+  assert.ok(Array.isArray(poseCat.exclusiveGroups) && poseCat.exclusiveGroups.length === 1);
+  for (const id of poseCat.exclusiveGroups[0]) {
+    assert.ok(poseIdSet.has(id), `exclusiveGroups has unknown pose ${id}`);
+  }
+
+  const hasId = (catKey, id) =>
+    (DEFAULT_CONFIG.categories[catKey]?.items || []).some(i => i.id === id);
+
+  assert.equal(ACTING_COMBOS.length, 8);
+  const exclSet = new Set(poseCat.exclusiveGroups[0]);
+  for (const combo of ACTING_COMBOS) {
+    assert.ok(GUIDE_MOOD_LABELS[combo.mood], `invalid mood on combo ${combo.id}`);
+    const u = combo.updates || {};
+    if (u.expression) assert.ok(hasId('expression', u.expression), `${combo.id}: invalid expression`);
+    if (u.gaze) assert.ok(hasId('gaze', u.gaze), `${combo.id}: invalid gaze`);
+    for (const id of u.pose || []) assert.ok(hasId('pose', id), `${combo.id}: invalid pose ${id}`);
+    const exclHits = (u.pose || []).filter(id => exclSet.has(id));
+    assert.ok(exclHits.length <= 1, `${combo.id}: violates pose exclusiveGroups (${exclHits.join(', ')})`);
+    for (const id of u.composition || []) assert.ok(hasId('composition', id), `${combo.id}: invalid composition ${id}`);
+    for (const id of u.motionCue || []) assert.ok(hasId('motionCue', id), `${combo.id}: invalid motionCue ${id}`);
+    for (const id of u.mangaMarks || []) assert.ok(hasId('mangaMarks', id), `${combo.id}: invalid mangaMarks ${id}`);
+
+    const st = createBlankAppState();
+    st.extractSteps = { 1: false, 2: true, 3: false };
+    Object.entries(u).forEach(([k, v]) => {
+      st[k] = Array.isArray(v) ? [...v] : v;
+    });
+    assert.deepEqual(getActiveConflictsForState(st), [], `${combo.id}: has compatibility conflict`);
+    const text = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'gemini_flux');
+    const wc = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const lint = evaluatePromptLintCore(st, DEFAULT_CONFIG, text, wc);
+    assert.deepEqual(lint.warnings, [], `${combo.id}: lint warning: ${lint.warnings.join('; ')}`);
+  }
+
+  for (const [key, setObj] of Object.entries(EXPRESSION_SHEET_SETS)) {
+    for (const id of setObj.ids) assert.ok(hasId('expression', id), `EXPRESSION_SHEET_SETS.${key}: invalid ${id}`);
+  }
+  for (const [key, setObj] of Object.entries(BATCH_EXPR_SETS)) {
+    for (const id of setObj.ids) assert.ok(hasId('expression', id), `BATCH_EXPR_SETS.${key}: invalid ${id}`);
+  }
 });

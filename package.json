@@ -1,6 +1,6 @@
 {
   "name": "ai-char-prompt-builder",
-  "version": "2.59.0",
+  "version": "2.60.0",
   "private": true,
   "type": "module",
   "scripts": {

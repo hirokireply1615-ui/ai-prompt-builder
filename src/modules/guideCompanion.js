@@ -388,3 +388,14 @@ export function buildUiModeGuideMessage(uiMode) {
   if (!picked) return null;
   return { mood: picked.mood, label: picked.label, text: picked.text };
 }
+
+export function buildActingComboGuideMessage(combo) {
+  if (!combo || !combo.label) return null;
+  const mood = GUIDE_MOOD_LABELS[combo.mood] ? combo.mood : 'excited';
+  const desc = combo.desc ? `：${combo.desc}` : 'を適用しました。';
+  return {
+    mood,
+    label: '演技コンボ',
+    text: formatConciseGuideText(`「${combo.label}」を仮セット${desc}`, 72)
+  };
+}

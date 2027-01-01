@@ -35,7 +35,7 @@ export const HARMONY_SETS = [
 
 export const HAND_BUSY_POSES = new Set([
   'ps1', 'ps2', 'ps3', 'ps4', 'ps6', 'ps7', 'ps8', 'ps13', 'ps15', 'ps19',
-  'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps39', 'ps41', 'ps42'
+  'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps42', 'ps44', 'ps48', 'ps49', 'ps50', 'ps52'
 ]);
 
 export const HANDS_FREE_PROPS = ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'];
@@ -82,7 +82,7 @@ export function pickCompatibleIdForState(state, config, catKey, { excludeIds = [
 }
 
 export function pickCompatibleHeldItemForState(state, config, poseId, { freeChance = 0.4, rng = Math.random } = {}) {
-  if (poseId === 'ps6' || poseId === 'ps7' || poseId === 'ps41') {
+  if (poseId === 'ps6' || poseId === 'ps7') {
     return [poseId === 'ps6' ? 'hi1' : 'hi2'];
   }
   if (HAND_BUSY_POSES.has(poseId)) {
