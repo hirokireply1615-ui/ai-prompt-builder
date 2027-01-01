@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.60';
+export const APP_VERSION = 'ver2.61';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -572,7 +572,13 @@ export const DEFAULT_CONFIG = {
         { id: 'ex17', label: 'ぷく顔（拗ね・むくれ）', tag: 'pout, puffed cheeks', svg: faceSvg({ brow: '<path d="M7.8 8.2l2.5.8M16.2 8.2l-2.5.8"/>', eyes: '<circle cx="9.2" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.5" r="1" fill="currentColor" stroke="none"/>', mouth: '<path d="M10.5 15.2h3"/><path d="M6.2 13.2c-.8 1-.8 2.2 0 3M17.8 13.2c.8 1 .8 2.2 0 3"/>' }) },
         { id: 'ex18', label: 'ヤンデレ・狂気の笑み', tag: 'yandere expression, unhinged manic grin, wide hollow eyes', svg: faceSvg({ eyes: '<circle cx="9.2" cy="10.5" r="1.5"/><circle cx="9.2" cy="10.5" r=".5" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.5" r="1.5"/><circle cx="14.8" cy="10.5" r=".5" fill="currentColor" stroke="none"/>', mouth: '<path d="M8.5 14.5c2 2.4 5 2.4 7 0"/>', mark: '<path d="M8 5.5v2M10.5 5v2.5M13.5 5v2.5M16 5.5v2" opacity="0.5"/>' }) },
         { id: 'ex_ext1', label: '艶やかな微笑み', tag: 'alluring gentle smile, seductive half-closed eyes', extendedOnly: true, svg: faceSvg({ eyes: '<path d="M7.8 10.5c1 .8 2 .8 2.8 0M13.4 10.5c1 .8 2 .8 2.8 0"/>', mouth: '<path d="M10 15.2c1.2.8 2.8.8 4 0"/>' }) },
-        { id: 'ex_ext2', label: '恥じらい・頬染め', tag: 'shy blushing expression, parted lips', extendedOnly: true, svg: faceSvg({ eyes: '<circle cx="9.2" cy="10.8" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.8" r="1" fill="currentColor" stroke="none"/>', mouth: '<ellipse cx="12" cy="15.5" rx="1.2" ry=".9"/>', mark: '<path d="M7 13h2.2M14.8 13H17" opacity="0.7"/>' }) }
+        { id: 'ex_ext2', label: '恥じらい・頬染め', tag: 'shy blushing expression, parted lips', extendedOnly: true, svg: faceSvg({ eyes: '<circle cx="9.2" cy="10.8" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.8" r="1" fill="currentColor" stroke="none"/>', mouth: '<ellipse cx="12" cy="15.5" rx="1.2" ry=".9"/>', mark: '<path d="M7 13h2.2M14.8 13H17" opacity="0.7"/>' }) },
+        { id: 'ex19', label: '愛おしげな微笑み（うっとり）', tag: 'affectionate tender smile, fond soft eyes, warm gentle gaze', desc: '相手を見つめて心がほどけるような、慈愛と恋心がにじむ柔らかな微笑み', svg: faceSvg({ brow: '<path d="M7.6 9c1-.6 2-.6 2.8 0M13.6 9c1-.6 2-.6 2.8 0"/>', eyes: '<path d="M8 11.2c.8-1 2-1 2.8 0"/><path d="M13.2 11.2c.8-1 2-1 2.8 0"/>', mouth: '<path d="M9.6 15c1.4 1.3 3.4 1.3 4.8 0"/>', mark: '<path d="M7.2 13.4h1.6M15.2 13.4h1.6" opacity="0.5"/>' }) },
+        { id: 'ex20', label: 'ときめき・頬染め（恋心）', tag: 'heart-fluttering rosy blush, sparkling tender eyes, shy happy smile', desc: '胸が高鳴って頬がほんのり染まる、初々しい恋心のときめき表情', svg: faceSvg({ brow: '<path d="M7.6 8.8l2.5-.6M16.4 8.8l-2.5-.6"/>', eyes: '<circle cx="9.2" cy="10.6" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.6" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.8" cy="10.2" r="0.35" fill="#fff" stroke="none"/><circle cx="14.4" cy="10.2" r="0.35" fill="#fff" stroke="none"/>', mouth: '<path d="M10 15.2c1.2 1 2.8 1 4 0"/>', mark: '<path d="M6.8 13l1.2-.9M8 13.5l1.2-.9M14.8 12.6l1.2.9M16 13.1l1.2.9" opacity="0.7"/>' }) },
+        { id: 'ex21', label: '甘えた上目遣い', tag: 'sweet upturned gaze, softly parted lips, endearing affectionate look', desc: '少し下から相手を見つめる、距離の近さと甘えが伝わるロマンティックな表情', svg: faceSvg({ brow: '<path d="M7.6 9l2.6-.7M16.4 9l-2.6-.7"/>', eyes: '<circle cx="9.2" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1.2" fill="currentColor" stroke="none"/>', mouth: '<ellipse cx="12" cy="15.3" rx="1.2" ry="0.8"/>', mark: '<path d="M7.2 13.2h1.8M15 13.2h1.8" opacity="0.55"/>' }) },
+        { id: 'ex22', label: 'うっとり・夢見心地', tag: 'dreamy enraptured expression, half-lidded gentle eyes, serene blissful smile', desc: '幸せな余韻に浸って目を細める、うっとりとした夢見心地の表情', svg: faceSvg({ brow: '<path d="M7.8 9.2c1-.5 1.8-.5 2.6 0M13.6 9.2c.8-.5 1.6-.5 2.6 0"/>', eyes: '<path d="M7.8 10.6h2.8"/><path d="M8.3 10.6c.4.9 1.4.9 1.8 0"/><path d="M13.4 10.6h2.8"/><path d="M13.9 10.6c.4.9 1.4.9 1.8 0"/>', mouth: '<path d="M9.8 15.2c1.2.9 3.2.9 4.4 0"/>', mark: '<path d="M7.2 13.3h1.6M15.2 13.3h1.6" opacity="0.5"/>' }) },
+        { id: 'ex23', label: '切なく潤む瞳（恋慕）', tag: 'longing moist eyes, vulnerable tender expression, slight wistful blush', desc: '届けたい想いや名残惜しさが滲む、わずかに潤んだ切ない恋慕の表情', svg: faceSvg({ brow: '<path d="M7.5 9.2l2.8-1M16.5 9.2l-2.8-1"/>', eyes: '<circle cx="9.2" cy="10.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 12.1c.6.4 1.6.4 2.4 0M13.6 12.1c.8.4 1.8.4 2.4 0" opacity="0.7"/>', mouth: '<path d="M10.2 15.4c1 .5 2.6.5 3.6 0"/>', mark: '<path d="M7.2 13.5h1.5M15.3 13.5h1.5" opacity="0.45"/>' }) },
+        { id: 'ex24', label: '静かな幸せ・目を閉じる笑み', tag: 'eyes gently closed in peaceful joy, serene heartfelt smile, soft rosy cheeks', desc: '目を閉じて幸せを噛みしめる、温もりと安心感にあふれた穏やかな笑顔', svg: faceSvg({ brow: '<path d="M7.8 8.8c.9-.5 1.8-.5 2.6 0M13.6 8.8c.8-.5 1.7-.5 2.6 0"/>', eyes: '<path d="M7.8 11c.9.9 2.1.9 3 0"/><path d="M13.2 11c.9.9 2.1.9 3 0"/>', mouth: '<path d="M9.6 15.1c1.5 1.2 3.3 1.2 4.8 0"/>', mark: '<path d="M7 13.3h1.8M15.2 13.3H17" opacity="0.5"/>' }) }
       ]
     },
     mangaMarks: {
@@ -591,7 +597,7 @@ export const DEFAULT_CONFIG = {
     pose: {
       name: 'ポーズ・動作',
       multi: true,
-      exclusiveGroups: [['ps32', 'ps5', 'ps43', 'ps44', 'ps45', 'ps46', 'ps33', 'ps20', 'ps17', 'ps30', 'ps31', 'ps10', 'ps47', 'ps9', 'ps37', 'ps42', 'ps_ext2']],
+      exclusiveGroups: [['ps32', 'ps5', 'ps43', 'ps44', 'ps45', 'ps46', 'ps33', 'ps20', 'ps17', 'ps30', 'ps31', 'ps10', 'ps47', 'ps9', 'ps37', 'ps42', 'ps_ext2', 'ps60', 'ps62']],
       items: [
         { id: 'ps21', genre: 'idol', label: '魔法少女キメ・変身', tag: 'magical girl pose, transforming pose, twirling, dynamic silhouette', svg: poseSvg('<circle cx="12" cy="5" r="2" fill="currentColor" stroke="none"/><path d="M12 7.5v6m0-4.5l5-4m-5 4l-4 2m4 2l-2.5 6m2.5-6l3.5 3-1.5 3"/><path d="M17 4l.6 1.2L19 5.8l-1.4.6-.6 1.2-.6-1.2-1.4-.6 1.4-.6z" fill="currentColor" stroke="none"/>') },
         { id: 'ps22', genre: 'idol', label: '魔法の杖を掲げる', tag: 'holding magic wand, raising staff, pointing wand forward', svg: poseSvg('<circle cx="10" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M10 8.5v6m0-4.5l5-3m-5 3l-3 3m3 1.5l-2 5.5m2-5.5l2 5.5"/><path d="M15 7.5l3-4.5"/><circle cx="18.5" cy="2.5" r="1.3"/>') },
@@ -644,7 +650,15 @@ export const DEFAULT_CONFIG = {
         { id: 'ps51', genre: 'idol', label: '手をこちらへ差し出す', tag: 'extending one open hand warmly toward the viewer in an inviting gesture', desc: '誘いかけ・親密感・主観カットに', svg: poseSvg('<circle cx="10.5" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M10.5 8.5v6m0-4l6.5-1.5m-6.5 1.5l-3 3m3 1l-2 5.5m2-5.5l2 5.5"/><circle cx="17.8" cy="8.8" r="1.1"/>') },
         { id: 'ps52', genre: 'basic', label: '服の裾・スカートをつまむ', tag: 'lightly pinching the hem of skirt or coat with fingertips in a graceful gesture', desc: '可憐さ・緊張・お辞儀のニュアンス', svg: poseSvg('<circle cx="12" cy="5.5" r="2" fill="currentColor" stroke="none"/><path d="M12 8v3l-3.5 5h7L12 11m-2.5-1.5l-2 5.5m7-5.5l2 5.5m-5.5 1l-.5 4.5m3-4.5l.5 4.5"/>') },
         { id: 'ps53', genre: 'basic', label: '少し首をかしげる', tag: 'head tilted slightly to one side with gentle curiosity', desc: '疑問・愛嬌・聞き手の自然な傾き', svg: poseSvg('<circle cx="13.2" cy="5.7" r="2" fill="currentColor" stroke="none"/><path d="M12.5 8l-.5 6.5m0-4.5l-3 3m3-3l3 3m-3 1.5l-2 5.5m2-5.5l2 5.5"/>') },
-        { id: 'ps54', genre: 'basic', label: '少し前傾・身を乗り出す', tag: 'leaning torso slightly forward toward viewer, engaged expressive posture', desc: '会話感・期待・距離の近さを演出', svg: poseSvg('<circle cx="13.8" cy="5.8" r="2" fill="currentColor" stroke="none"/><path d="M13 8l-2 6.5m1.3-4.3l3.2 1.8m-3.2-1.8l-3.3 2.8m2 1.5l-2 5.5m2-5.5l2.8 5.5"/>') }
+        { id: 'ps54', genre: 'basic', label: '少し前傾・身を乗り出す', tag: 'leaning torso slightly forward toward viewer, engaged expressive posture', desc: '会話感・期待・距離の近さを演出', svg: poseSvg('<circle cx="13.8" cy="5.8" r="2" fill="currentColor" stroke="none"/><path d="M13 8l-2 6.5m1.3-4.3l3.2 1.8m-3.2-1.8l-3.3 2.8m2 1.5l-2 5.5m2-5.5l2.8 5.5"/>') },
+        { id: 'ps55', genre: 'romantic', label: '傘をこちらへ差し出す（相合傘）', tag: 'sharing an umbrella tilted toward viewer, warm inviting shelter in rain', desc: '観覧者に傘をそっと差し出す相合傘の仕草。主観POV・雨のロマンティック演出に', svg: poseSvg('<path d="M5 9.5a7 6 0 0 1 14 0z"/><path d="M12 9.5v6.5"/><circle cx="9.2" cy="12" r="1.7" fill="currentColor" stroke="none"/><path d="M9.2 14v5m0-3.5l5-1m-5 4.5l-1.6 3m1.6-3l1.8 3"/>') },
+        { id: 'ps56', genre: 'romantic', label: '花束を胸に抱える（差し出す）', tag: 'cradling a small bouquet against chest, soft romantic floral gesture', desc: '花束をそっと胸に抱える可憐でロマンティックな仕草。デートや告白シーンに', svg: poseSvg('<circle cx="12" cy="5.8" r="2" fill="currentColor" stroke="none"/><path d="M12 8.2v6.3m0-4.2l-3.2 2.4 2.2 1.4m1-3.8l3.2 2.2-2 1.6m-1.2.4l-2 5.5m2-5.5l2 5.5"/><circle cx="13.8" cy="11.2" r="1.4"/><circle cx="15.2" cy="12.2" r="1.1"/>') },
+        { id: 'ps57', genre: 'romantic', label: '胸元に手を当てる（ときめき）', tag: 'placing one hand softly over heart, tender emotional gesture on chest', desc: '胸にそっと手を当てて高鳴りや想いを表現する、ロマンティックな感情仕草', svg: poseSvg('<circle cx="12" cy="5.8" r="2" fill="currentColor" stroke="none"/><path d="M12 8.2v6.3m0-4.2l2.8 1.5-1.6 1.5m-1.2-3l-3.2 3m3.2 1.5l-2 5.5m2-5.5l2 5.5"/><path d="M13 10.6s-1-.6-1-1.2a.6.6 0 0 1 1-.3.6.6 0 0 1 1 .3c0 .6-1 1.2-1 1.2z" fill="currentColor" stroke="none"/>') },
+        { id: 'ps58', genre: 'romantic', label: '頬に手を添える（うっとり）', tag: 'resting fingertips softly against cheek, gentle dreamy romantic pose', desc: '指先を頬にそっと添える、恋心や照れ・うっとり感を引き立てる仕草', svg: poseSvg('<circle cx="11.8" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M11.8 8.3v6.2m0-4.2l3.4-1.8-1.5-1.8m-1.9 3.6l-3.2 3m3.2 1.2l-2 5.5m2-5.5l2 5.5"/>') },
+        { id: 'ps59', genre: 'romantic', label: '両手でそっと手を差し出す（手つなぎ誘い）', tag: 'reaching both hands gently toward viewer, inviting to hold hands intimately', desc: '画面手前の相手へ両手をそっと伸ばす、手つなぎ・主観POV向きの親密ポーズ', svg: poseSvg('<circle cx="10.5" cy="5.8" r="2" fill="currentColor" stroke="none"/><path d="M10.5 8.2v6.3m0-4.2l6.2-1.2m-6.2 2.2l6 1m-6 2.2l-2 5.5m2-5.5l2.2 5.5"/><circle cx="17.6" cy="9" r="1"/><circle cx="17.4" cy="12.2" r="1"/>') },
+        { id: 'ps60', genre: 'romantic', label: 'ベンチに腰掛け隣を空ける', tag: 'sitting gracefully on a bench, space left beside, relaxed romantic posture', desc: 'ベンチに腰掛けて隣に空間を空ける、デートや二人きりの空気感を誘う座り体勢', svg: poseSvg('<circle cx="8.8" cy="6.8" r="2" fill="currentColor" stroke="none"/><path d="M8.8 9v5h4.5v5.5"/><path d="M4.5 14h15M6 14v5.5M18 14v5.5M4.5 10.5h15" opacity="0.45"/>') },
+        { id: 'ps61', genre: 'romantic', label: '近距離で見上げる（甘え距離）', tag: 'looking softly upward from close distance, intimate gentle head angle', desc: 'すぐそばから少し見上げるような親密な角度。主観POVや距離の近さを演出', svg: poseSvg('<circle cx="11.6" cy="7.5" r="2.2" fill="currentColor" stroke="none"/><path d="M12.2 9.8l-.2 5.2m0-4l-3.2 2.8m3.2-2.8l3.2 2.2m-3.2 1.8l-1.8 5m1.8-5l2 5"/><path d="M15.5 4.8l1.8-1.8m0 0h-1.6m1.6 0v1.6" opacity="0.7"/>') },
+        { id: 'ps62', genre: 'romantic', label: '手すり・バルコニーにもたれる', tag: 'leaning lightly against a balcony railing, serene twilight silhouette', desc: 'バルコニーや海辺の手すりに軽く体を預ける、夜景・夕暮れのロマンティックな佇まい', svg: poseSvg('<circle cx="10.5" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M10.8 8.3l1.2 6m-.5-3.8l4.5.8m-4 3l-1.8 5.7m1.8-5.7l2.5 5.7"/><path d="M4 12.2h16M7 12.2v7.8M17 12.2v7.8" opacity="0.45"/>') }
       ]
     },
     outfit: {
@@ -858,7 +872,17 @@ export const DEFAULT_CONFIG = {
         { id: 'bg47', genre: 'modern', label: '住宅街の坂道・電柱', tag: 'quiet Japanese residential hillside street, utility poles, houses and tiled roofs', svg: bgSvg('<path d="M3.5 17.5l17-5"/><path d="M5 12.5V8l3-2 3 2v4.5M16 14V5.5M13.5 7h5"/>') },
         { id: 'bg48', genre: 'modern', label: '並木とベンチの近所の公園', tag: 'neighborhood city park, wooden park bench under leafy trees, paved walking path', svg: bgSvg('<circle cx="7.5" cy="8.5" r="3"/><path d="M7.5 11.5V17M12 14h7.5M12 16h7.5M13.5 14v4M18 14v4"/>') },
         { id: 'bg49', genre: 'modern', label: 'ショッピングモール・街角', tag: 'modern urban shopping district, glass-front boutiques, clean paved promenade', svg: bgSvg('<rect x="4" y="6" width="7" height="11"/><rect x="12.5" y="8" width="7.5" height="9"/><path d="M4 11h7M12.5 12h7.5M3.5 17h17"/>') },
-        { id: 'bg50', genre: 'modern', label: '雨上がりの裏通り・路地', tag: 'quiet city back alley after rain, damp glistening asphalt, vending machines and small signs', svg: bgSvg('<path d="M4 18V6M20 18V6M4 18l5-4h6l5 4"/><rect x="14.5" y="10" width="3.5" height="6" rx="0.5"/><path d="M7.5 16.5h4"/>') }
+        { id: 'bg50', genre: 'modern', label: '雨上がりの裏通り・路地', tag: 'quiet city back alley after rain, damp glistening asphalt, vending machines and small signs', svg: bgSvg('<path d="M4 18V6M20 18V6M4 18l5-4h6l5 4"/><rect x="14.5" y="10" width="3.5" height="6" rx="0.5"/><path d="M7.5 16.5h4"/>') },
+        { id: 'bg51', genre: 'romantic', label: '夕焼けの海辺・波打ち際', tag: 'romantic sunset beach shoreline, warm golden waves, glowing horizon reflection', desc: '黄金色の夕日と波打ち際が輝く海辺。余韻や告白シーンに映える定番ロケーション', svg: bgSvg('<path d="M3 13.5h18"/><path d="M8 13.5a4 4 0 0 1 8 0" opacity="0.75"/><path d="M4 16.2c2.5-1 5 1 7.5 0s5-1 8.5 0"/><path d="M6 18.5c2-.7 4 .7 6 0s4-.7 6 0" opacity="0.6"/>') },
+        { id: 'bg52', genre: 'romantic', label: '桜並木の春の小道', tag: 'cherry blossom lined path in spring, petal-covered walkway, sunlit sakura arch', desc: '桜のアーチと花びらが舞う春の小道。出会いやときめきの場面に', svg: bgSvg('<path d="M4.5 19V11c0-3 3-5.5 7.5-5.5s7.5 2.5 7.5 5.5v8"/><path d="M8 19l2.5-5h3L16 19" opacity="0.65"/><circle cx="7.5" cy="9" r="0.9" fill="currentColor" stroke="none"/><circle cx="15.8" cy="10.2" r="0.8" fill="currentColor" stroke="none"/><circle cx="12.2" cy="7.8" r="0.7" fill="currentColor" stroke="none"/>') },
+        { id: 'bg53', genre: 'romantic', label: '満天の星空・展望丘', tag: 'starry night hilltop overlook, sweeping milky way sky, distant twinkling town lights', desc: '天の川と街の灯りを望む静かな展望の丘。二人きりの夜シーンに', svg: bgSvg('<path d="M3 18c4-4 14-4 18 0"/><path d="M6 14.5l1-1m8 0.5l1-1m-4-2l0.8-0.8" opacity="0.5"/><circle cx="6.5" cy="7.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="12" cy="6.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="17.2" cy="8.2" r="0.8" fill="currentColor" stroke="none"/><circle cx="9.2" cy="9.8" r="0.7" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.5" r="0.7" fill="currentColor" stroke="none"/>') },
+        { id: 'bg54', genre: 'romantic', label: 'イルミネーションの冬の並木道', tag: 'winter avenue with warm fairy-light illuminations, glowing bokeh trees, night stroll', desc: '温かい電飾が木々を彩る冬の並木道。玉ボケと季節感あふれるデート情景', svg: bgSvg('<path d="M6.5 18.5V10M17.5 18.5V10"/><circle cx="6.5" cy="8.5" r="2.6" opacity="0.5"/><circle cx="17.5" cy="8.5" r="2.6" opacity="0.5"/><path d="M9 11c2 1.2 4 1.2 6 0" stroke-dasharray="1.4 1.4"/><circle cx="12" cy="11.8" r="0.9" fill="currentColor" stroke="none"/><path d="M4 18.5h16"/>') },
+        { id: 'bg55', genre: 'romantic', label: '夕暮れの観覧車・遊園地', tag: 'twilight amusement park with glowing ferris wheel, pastel dusk sky, warm lights', desc: 'パステル色の黄昏空に観覧車が灯る遊園地。デートの帰り道やときめき演出に', svg: bgSvg('<circle cx="12" cy="10.5" r="4.8"/><circle cx="12" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><path d="M12 5.7v9.6M7.2 10.5h9.6M8.6 7.1l6.8 6.8M15.4 7.1l-6.8 6.8" opacity="0.5"/><path d="M9 19l3-8.5L15 19M4 19h16"/>') },
+        { id: 'bg56', genre: 'romantic', label: '薔薇の咲く洋館庭園・ガゼボ', tag: 'blooming rose garden with white gazebo, climbing ivy archways, sunlit manor terrace', desc: '白いガゼボと薔薇のアーチが広がる庭園。クラシックで華やかなロマンス向き', svg: bgSvg('<path d="M7.5 11.5c0-2.5 2-4.2 4.5-4.2s4.5 1.7 4.5 4.2H7.5z"/><path d="M8.5 11.5v7M15.5 11.5v7M12 11.5v7"/><path d="M4.5 18.5h15"/><circle cx="6.2" cy="14" r="1"/><circle cx="17.8" cy="14" r="1"/>') },
+        { id: 'bg57', genre: 'romantic', label: 'キャンドル灯る夜景テラスカフェ', tag: 'night terrace cafe with warm candlelight, glowing city skyline, intimate evening mood', desc: '夜景を望むテラス席とテーブルのキャンドル。落ち着いた大人ロマンティックに', svg: bgSvg('<path d="M4 12h3V8h3v4h2V7h3v5h5" opacity="0.45"/><path d="M7 16h10M12 16v3"/><rect x="11" y="13.2" width="2" height="2.8" rx="0.4"/><path d="M12 11.5c.6.5.6 1.2 0 1.6-.6-.4-.6-1.1 0-1.6z" fill="currentColor" stroke="none"/>') },
+        { id: 'bg58', genre: 'romantic', label: '夏祭りの花火と川辺', tag: 'summer night riverside with colorful fireworks, shimmering water reflections, lantern glow', desc: '夜空に開く花火と水面の反射。浴衣や夏の思い出カットに最適', svg: bgSvg('<path d="M12 6v2.2M12 11.8V14M8 10h2.2M13.8 10H16M9.2 7.2l1.5 1.5M14.8 7.2l-1.5 1.5M9.2 12.8l1.5-1.5M14.8 12.8l-1.5-1.5"/><path d="M3 16.2h18M5.5 18.5h4.5M14 18.5h4.5" opacity="0.65"/>') },
+        { id: 'bg59', genre: 'romantic', label: '雨上がりの傘と街灯ベンチ', tag: 'rain-kissed park bench under warm streetlamp, glistening cobblestone twilight reflections', desc: '濡れた石畳に街灯が映る夕暮れのベンチ。相合傘やPOVシチュエーションに抜群', svg: bgSvg('<path d="M6.5 19V7.5c0-1 .8-1.8 1.8-1.8h1.2"/><circle cx="9.8" cy="6.6" r="1.2" opacity="0.65"/><path d="M11 14.5h8M11 12.2h8M12 14.5v4M18 14.5v4"/><path d="M4 19h16"/>') },
+        { id: 'bg60', genre: 'romantic', label: '花畑と黄昏のバルコニー', tag: 'flower-draped stone balcony overlooking sunlit meadow, gentle dusk sky breeze', desc: '花に彩られた石造りのバルコニーから花畑を望む、物語性あふれる黄昏情景', svg: bgSvg('<path d="M4 13.5h16M6.5 13.5v5.5M12 13.5v5.5M17.5 13.5v5.5M4 19h16"/><circle cx="8" cy="11.2" r="1.1"/><circle cx="15.5" cy="11.4" r="1.1"/><path d="M4 9c3-1.5 6-1.5 9 0s4.5 1 7-.5" opacity="0.45"/>') }
       ]
     },
     lighting: {
@@ -1329,6 +1353,32 @@ export const DEFAULT_CONFIG = {
         expression: 'ex1', gaze: 'gz2', pose: ['ps11'], outfit: 'of12',
         candidGaze: true, subtractionMode: true,
         actionExtra: 'gentle breeze lifting hair strands', whiteBg: false, background: 'bg5', lighting: ['lt5'], effect: []
+      }
+    },
+    {
+      step: 3,
+      title: '【用途別】ロマンティック・映画スチル（夕焼けの海辺）',
+      desc: '距離感①「物語の1コマ」＋夕焼けの海辺＋手すりもたれで余韻あふれる一枚絵',
+      state: {
+        style: 'st19', deliverable: 'dv8', proportion: 'pr1', sheetMode: '',
+        viewerDistance: 'story', composition: ['cp2', 'cp5'], negativeSpace: 'golden_offcenter',
+        gender: 'gd1', hairColor: 'hc7', hairLength: 'hl13', hairBangs: 'hb3', hairTexture: ['ht2'],
+        eyes: ['ey2'], eyeColor: ['ec3'], expression: 'ex19', gaze: 'gz4',
+        pose: ['ps62', 'ps57'], motionCue: ['mc1'], candidGaze: true, outfit: 'of18',
+        whiteBg: false, background: 'bg51', lighting: ['lt2'], effect: ['ef5']
+      }
+    },
+    {
+      step: 3,
+      title: '【用途別】ロマンティック・主観POV（雨上がりの相合傘）',
+      desc: '距離感③「主観視点POV」＋相合傘＋見上げ表情で観覧者との距離を近づける演出',
+      state: {
+        style: 'st2', deliverable: 'dv8', proportion: 'pr1', sheetMode: '',
+        viewerDistance: 'pov', composition: ['cp3', 'cp13'],
+        gender: 'gd1', hairColor: 'hc3', hairLength: 'hl12', hairBangs: 'hb2',
+        eyes: ['ey10'], eyeColor: ['ec5'], expression: 'ex20', gaze: 'gz1',
+        pose: ['ps55', 'ps61'], candidGaze: false, outfit: 'of11',
+        whiteBg: false, background: 'bg59', lighting: ['lt1'], foreground: 'fg2', effect: ['ef3']
       }
     }
   ]

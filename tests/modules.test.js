@@ -41,7 +41,8 @@ import {
   buildDialectGuideMessage,
   buildDensityGuideMessage,
   buildUiModeGuideMessage,
-  buildActingComboGuideMessage
+  buildActingComboGuideMessage,
+  buildViewerDistanceGuideMessage
 } from '../src/modules/guideCompanion.js';
 import {
   ACTING_COMBOS,
@@ -51,6 +52,12 @@ import {
   buildCustomSheetTagCore,
   buildBatchExpressionPatchPromptsCore
 } from '../src/modules/actingDirector.js';
+import {
+  VIEWER_DISTANCE_MODES,
+  applyViewerDistanceModeCore,
+  shouldDetachViewerDistance
+} from '../src/modules/viewerDistance.js';
+import { createBlankAppState } from '../src/modules/storage.js';
 import { createHistoryManager } from '../src/modules/history.js';
 import { computeChipGroupSignature } from '../src/ui/chipsView.js';
 
@@ -545,11 +552,121 @@ test('actingDirector: resolves short phrases, builds custom sm3/sm4 sheet tags, 
   assert.equal(buildBatchExpressionPatchPromptsCore({}, DEFAULT_CONFIG, []), null);
 });
 
-test('guideCompanion: buildActingComboGuideMessage returns valid mood/label/text for all 8 combos', () => {
-  assert.equal(ACTING_COMBOS.length, 8);
+test('guideCompanion: buildActingComboGuideMessage returns valid mood/label/text for all 10 combos', () => {
+  assert.equal(ACTING_COMBOS.length, 10);
   for (const combo of ACTING_COMBOS) {
     const msg = buildActingComboGuideMessage(combo);
     assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label && msg.text.includes(combo.label));
   }
   assert.equal(buildActingComboGuideMessage(null), null);
+});
+
+// --- ver2.61 viewerDistance, romantic search, conflicts & sets tests ---
+test('viewerDistance: preserves char/outfit/bg across story -> talk -> pov -> story switches and respects manual/locked state', () => {
+  const base = createBlankAppState();
+  base.gender = 'gd1';
+  base.hairColor = 'hc7';
+  base.hairLength = 'hl13';
+  base.eyeColor = ['ec3'];
+  base.outfit = 'of18';
+  base.outfitColor = 'oc_navy';
+  base.background = 'bg51';
+  base.lighting = ['lt2'];
+
+  const s1 = applyViewerDistanceModeCore(base, 'story');
+  assert.equal(s1.nextState.viewerDistance, 'story');
+  assert.equal(s1.nextState.candidGaze, true);
+  assert.equal(s1.nextState.gaze, 'gz4');
+  assert.equal(s1.nextState.negativeSpace, 'golden_offcenter');
+  assert.ok(s1.nextState.composition.includes('cp2') && s1.nextState.composition.includes('cp5'));
+  assert.equal(s1.nextState.hairColor, 'hc7');
+  assert.equal(s1.nextState.outfit, 'of18');
+  assert.equal(s1.nextState.background, 'bg51');
+
+  const s2 = applyViewerDistanceModeCore(s1.nextState, 'talk');
+  assert.equal(s2.nextState.viewerDistance, 'talk');
+  assert.equal(s2.nextState.candidGaze, false);
+  assert.equal(s2.nextState.gaze, 'gz1');
+  assert.equal(s2.nextState.negativeSpace, '');
+  assert.ok(s2.nextState.composition.includes('cp3') && s2.nextState.composition.includes('cp5'));
+  assert.equal(s2.nextState.hairColor, 'hc7');
+  assert.equal(s2.nextState.outfit, 'of18');
+  assert.equal(s2.nextState.background, 'bg51');
+
+  const s3 = applyViewerDistanceModeCore(s2.nextState, 'pov');
+  assert.equal(s3.nextState.viewerDistance, 'pov');
+  assert.equal(s3.nextState.candidGaze, false);
+  assert.equal(s3.nextState.gaze, 'gz1');
+  assert.ok(s3.nextState.composition.includes('cp13'));
+  assert.equal(s3.nextState.hairColor, 'hc7');
+  assert.equal(s3.nextState.outfit, 'of18');
+  assert.equal(s3.nextState.background, 'bg51');
+
+  const s4 = applyViewerDistanceModeCore(s3.nextState, 'story');
+  assert.equal(s4.nextState.candidGaze, true);
+  assert.equal(s4.nextState.gaze, 'gz4');
+  assert.equal(s4.nextState.negativeSpace, 'golden_offcenter');
+  assert.ok(!s4.nextState.composition.includes('cp13'));
+
+  // Manual (non-provisional) expression & pose are preserved unless conflicting with gz1
+  const manual = createBlankAppState();
+  manual.expression = 'ex5';
+  manual.pose = ['ps45'];
+  const manualPov = applyViewerDistanceModeCore(manual, 'pov');
+  assert.equal(manualPov.nextState.expression, 'ex5');
+  assert.deepEqual(manualPov.nextState.pose, ['ps45']);
+
+  // Conflicting pose with gz1 is removed and replaced with provisional suggestion
+  const conflictPose = createBlankAppState();
+  conflictPose.pose = ['ps14'];
+  const resolved = applyViewerDistanceModeCore(conflictPose, 'talk');
+  assert.deepEqual(resolved.removedConflictPoses, ['ps14']);
+  assert.ok(!resolved.nextState.pose.includes('ps14'));
+  assert.deepEqual(resolved.nextState.pose, ['ps11']);
+
+  // Style DNA composition lock is respected
+  const locked = createBlankAppState();
+  locked.composition = ['cp1'];
+  locked.negativeSpace = 'top_space';
+  locked.styleDna = { enabled: true, parsed: { composition: { angle: 'low' } }, locks: { composition: true } };
+  const dnaRes = applyViewerDistanceModeCore(locked, 'pov');
+  assert.equal(dnaRes.dnaCompLocked, true);
+  assert.deepEqual(dnaRes.nextState.composition, ['cp1']);
+  assert.equal(dnaRes.nextState.negativeSpace, 'top_space');
+
+  // Clear mode preserves selections
+  const cleared = applyViewerDistanceModeCore(s3.nextState, '');
+  assert.equal(cleared.nextState.viewerDistance, '');
+  assert.equal(cleared.nextState.gaze, 'gz1');
+});
+
+test('viewerDistance: shouldDetachViewerDistance and buildViewerDistanceGuideMessage behave accurately', () => {
+  assert.equal(shouldDetachViewerDistance({ viewerDistance: 'story', candidGaze: true, gaze: 'gz4' }), false);
+  assert.equal(shouldDetachViewerDistance({ viewerDistance: 'story', candidGaze: false, gaze: 'gz4' }), true);
+  assert.equal(shouldDetachViewerDistance({ viewerDistance: 'story', candidGaze: true, gaze: 'gz1' }), true);
+  assert.equal(shouldDetachViewerDistance({ viewerDistance: 'talk', candidGaze: false, gaze: 'gz1', composition: ['cp3'] }), false);
+  assert.equal(shouldDetachViewerDistance({ viewerDistance: 'talk', candidGaze: true, gaze: 'gz1', composition: ['cp3'] }), true);
+  assert.equal(shouldDetachViewerDistance({ viewerDistance: 'pov', candidGaze: false, gaze: 'gz4', composition: ['cp13'] }), true);
+  assert.equal(shouldDetachViewerDistance({ viewerDistance: 'pov', candidGaze: false, gaze: 'gz1', composition: ['cp16'] }), true);
+
+  for (const mode of VIEWER_DISTANCE_MODES) {
+    const msg = buildViewerDistanceGuideMessage(mode.id);
+    assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label === '距離感モード' && msg.text.length > 0);
+  }
+  const offMsg = buildViewerDistanceGuideMessage('');
+  assert.ok(offMsg && offMsg.mood === 'neutral');
+  assert.equal(buildViewerDistanceGuideMessage('invalid_mode'), null);
+});
+
+test('compatibility, searchHelper, and romantic expression sets work for ver2.61 items', () => {
+  for (const busyPose of ['ps55', 'ps56', 'ps57', 'ps58', 'ps59']) {
+    assert.ok(getConflictReasonForState({ pose: [busyPose] }, 'heldItem', 'hi1'), `expected conflict for ${busyPose}`);
+  }
+  const catToStateKey = { expression: 'expression', pose: 'pose', background: 'background' };
+  const romSearch = searchCatalogItems('ロマンティック デート', { categories: DEFAULT_CONFIG.categories, catToStateKey });
+  assert.ok(romSearch.matches.length >= 5);
+  assert.ok(romSearch.matches.some(m => m.item.id === 'bg51' || m.item.id === 'bg55' || m.item.id === 'ps55'));
+
+  assert.equal(EXPRESSION_SHEET_SETS.romantic6.ids.length, 6);
+  assert.equal(BATCH_EXPR_SETS.romantic4.ids.length, 4);
 });

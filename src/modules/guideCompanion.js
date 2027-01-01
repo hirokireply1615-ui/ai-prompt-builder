@@ -1,4 +1,5 @@
 // Pure guide companion logic & concise explanations (zero DOM dependencies)
+import { getViewerDistanceMode } from './viewerDistance.js';
 
 export const GUIDE_MOOD_LABELS = {
   neutral: '待機中',
@@ -397,5 +398,23 @@ export function buildActingComboGuideMessage(combo) {
     mood,
     label: '演技コンボ',
     text: formatConciseGuideText(`「${combo.label}」を仮セット${desc}`, 72)
+  };
+}
+
+export function buildViewerDistanceGuideMessage(modeId) {
+  if (!modeId) {
+    return {
+      mood: 'neutral',
+      label: '距離感モード',
+      text: '距離感モードを解除しました。現在の視線・構図設定はそのまま維持しています。'
+    };
+  }
+  const mode = getViewerDistanceMode(modeId);
+  if (!mode) return null;
+  const mood = GUIDE_MOOD_LABELS[mode.mood] ? mode.mood : 'curious';
+  return {
+    mood,
+    label: '距離感モード',
+    text: formatConciseGuideText(`${mode.label}：${mode.desc}`, 74)
   };
 }

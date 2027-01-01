@@ -21,7 +21,7 @@ export const SDXL_TAG_OVERRIDES = {
   cp17: "bird's-eye view, top-down",
   cp18: "worm's-eye view, extreme low angle",
 
-  // expression (20)
+  // expression (26)
   ex1: 'gentle smile, calm',
   ex2: 'soft smile, closed mouth',
   ex3: 'grin, open mouth, happy',
@@ -42,6 +42,12 @@ export const SDXL_TAG_OVERRIDES = {
   ex18: 'yandere, manic grin, wide eyes',
   ex_ext1: 'alluring smile, half-closed eyes',
   ex_ext2: 'shy, blush, parted lips',
+  ex19: 'affectionate smile, soft eyes',
+  ex20: 'rosy blush, sparkling eyes, shy smile',
+  ex21: 'upturned gaze, parted lips, affectionate',
+  ex22: 'dreamy expression, half-closed eyes, smile',
+  ex23: 'moist eyes, longing expression, blush',
+  ex24: 'closed eyes, peaceful smile, blush',
 
   // lighting (12)
   lt1: 'backlighting, rim light',
@@ -152,7 +158,7 @@ export const SDXL_TAG_OVERRIDES = {
   of_ext3: 'evening dress, off-shoulder, high slit',
   of_ext4: 'camisole, silk loungewear',
 
-  // background (50)
+  // background (60)
   bg1: 'ancient ruins, stone pillars, overgrown',
   bg2: 'cathedral, stained glass, rose window',
   bg3: 'magical library, floating books, bookshelves',
@@ -203,8 +209,18 @@ export const SDXL_TAG_OVERRIDES = {
   bg48: 'city park, bench, leafy trees',
   bg49: 'shopping district, boutiques, promenade',
   bg50: 'back alley, after rain, vending machine',
+  bg51: 'sunset beach, shoreline, golden waves',
+  bg52: 'cherry blossom path, spring, falling petals',
+  bg53: 'starry night sky, hilltop, milky way',
+  bg54: 'winter avenue, illumination lights, bokeh',
+  bg55: 'twilight amusement park, ferris wheel, dusk',
+  bg56: 'rose garden, white gazebo, sunlit terrace',
+  bg57: 'night terrace cafe, candlelight, city skyline',
+  bg58: 'summer festival, fireworks, riverside',
+  bg59: 'rainy park bench, streetlamp, wet cobblestone',
+  bg60: 'flower balcony, dusk sky, sunlit meadow',
 
-  // pose (52; excludes retired ps38-ps41)
+  // pose (60; excludes retired ps38-ps41)
   ps1: 'crossed arms',
   ps2: 'hands on hips',
   ps3: 'hands in pockets',
@@ -255,6 +271,14 @@ export const SDXL_TAG_OVERRIDES = {
   ps52: 'lifting skirt hem, pinching fabric',
   ps53: 'head tilt',
   ps54: 'leaning forward',
+  ps55: 'sharing umbrella, holding umbrella toward viewer',
+  ps56: 'holding bouquet, hugging flowers',
+  ps57: 'hand on chest, hand over heart',
+  ps58: 'hand on cheek, dreamy',
+  ps59: 'reaching out both hands, inviting',
+  ps60: 'sitting on bench, space beside',
+  ps61: 'looking up, close distance',
+  ps62: 'leaning on railing, balcony',
   ps_ext1: 'looking back, over shoulder',
   ps_ext2: 'lying on stomach, lounging',
 

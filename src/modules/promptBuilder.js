@@ -8,6 +8,7 @@ import { getActiveNegativePackIds } from './negativePacks.js';
 import { getActiveConflictsForState } from './compatibility.js';
 import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES, toSdxlTagFallback } from './sdxlTagMap.js';
 import { buildCustomSheetTagCore } from './actingDirector.js';
+import { getViewerDistanceMode, getViewerDistancePromptCue } from './viewerDistance.js';
 export { COMPACT_TAG_OVERRIDES };
 
 const COMPACT_KEEP_ALL_CATS = new Set([
@@ -188,7 +189,9 @@ export function buildJapaneseRecipeCore(state, config) {
     if (cLabels.length) groups.push(`【キャラ】${cLabels.join('・')}`);
   }
   if (ex[2]) {
+    const vdMode = getViewerDistanceMode(state.viewerDistance);
     const aLabels = [
+      ...(vdMode ? [`距離感:${vdMode.shortLabel}`] : []),
       ...labelsOf('composition', state.composition),
       ...labelsOf('expression', state.expression),
       ...labelsOf('mangaMarks', state.mangaMarks),
@@ -392,6 +395,8 @@ export function buildPromptBlocksCore(state, config) {
   if (dnaCompLocked && dnaCompiled.compText) {
     b2Parts.push(dnaCompiled.compText);
   } else {
+    const vdCue = state.viewerDistance ? getViewerDistancePromptCue(state.viewerDistance, dialect, isCompact) : '';
+    if (vdCue) b2Parts.push(vdCue);
     (state.composition || []).forEach(id => {
       const t = tag('composition', id);
       if (t) b2Parts.push(t);
@@ -749,6 +754,7 @@ export function buildPatchPromptDataCore(state, config, targets = [], note = '')
       label: 'pose & composition',
       preserve: 'pose and camera angle',
       val: () => [
+        state.viewerDistance ? getViewerDistancePromptCue(state.viewerDistance, state.modelDialect || 'gemini_flux', state.promptDensity !== 'detailed') : '',
         ...(state.composition || []).map(id => tag('composition', id)),
         ...(state.pose || []).map(id => tag('pose', id)),
         ...(state.motionCue || []).map(id => tag('motionCue', id))
@@ -838,7 +844,7 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
   if (state.step === 3 && !state.subtractionMode && (state.effect || []).length >= 3) {
     warnings.push('エフェクトが3個以上選択されています。引き算モードで情報を絞ると主役が際立ちます');
   }
-  if (state.step >= 2 && !state.candidGaze && /looking at viewer/i.test(safeText)) {
+  if (state.step >= 2 && !state.candidGaze && state.viewerDistance !== 'talk' && state.viewerDistance !== 'pov' && /looking at viewer/i.test(safeText)) {
     warnings.push('Step②/③では「脱カメラ目線（没頭）」をオンにすると自然な一枚絵になります');
   }
   if (state.aspectRatio === 'ar_landscape' && (state.composition || []).includes('cp1')) {
@@ -921,6 +927,7 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
     + sumTags('pose', state.pose) + sumTags('gaze', state.gaze)
     + sumTags('motionCue', state.motionCue) + sumTags('composition', state.composition)
     + sumTags('negativeSpace', state.negativeSpace)
+    + cntWords(getViewerDistancePromptCue(state.viewerDistance, dialect, isCompact))
     + cntWords(state.charExtra) + cntWords(state.compExtra) + cntWords(state.actionExtra);
   const wOutfit = sumTags('outfitColor', state.outfitColor) + sumTags('outfitColorPattern', state.outfitColorPattern) + sumTags('outfit', state.outfit) + sumTags('outfitParts', state.outfitParts)
     + sumTags('outfitBottom', state.outfitBottom) + sumTags('outfitGear', state.outfitGear)

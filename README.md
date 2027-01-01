@@ -1,4 +1,4 @@
-# AIキャラ制作プロンプトビルダー（ver2.60）
+# AIキャラ制作プロンプトビルダー（ver2.61）
 
 画像生成AI（Google Gemini / FLUX / Ideogram / NovelAI / SDXL / Midjourney / ChatGPT GPT Image）向けのキャラクター制作プロンプトビルダーです。  
 **Vite + ローカルバンドル Tailwind CSS + 内蔵SVGアイコン** による完全クライアント完結のオフラインPWA構成です。
@@ -8,11 +8,11 @@
 - `index.html` … 画面レイアウト（2問スタート画面・かんたん/こだわり表示切替・上部1行ガイドバー・履歴展開・A11y対応モーダル・モバイルボトムシート）
 - `src/styles.css` … Tailwind ディレクティブ＆カスタムスタイル（外部フォントCDN非依存）
 - `src/app.js` … 薄いオーケストレーター（状態管理・共通 Undo/Redo・UIモジュール配線）
-- `src/data/` … 辞書データ（56カテゴリ・707項目）・プリセット（16件）・ミニSVG生成ヘルパー
-- `src/modules/` … 純粋ドメインロジック（14モジュール・DOM依存ゼロ）
-  - `promptBuilder.js` / `sdxlTagMap.js` / `actingDirector.js` / `storage.js` / `gacha.js` / `history.js` / `compatibility.js` / `colorHarmony.js` / `styleDna.js` / `negativePacks.js` / `reverseImport.js` / `searchHelper.js` / `guideCompanion.js` / `specCardExporter.js`
+- `src/data/` … 辞書データ（56カテゴリ・731項目）・プリセット（18件）・ミニSVG生成ヘルパー
+- `src/modules/` … 純粋ドメインロジック（15モジュール・DOM依存ゼロ）
+  - `promptBuilder.js` / `sdxlTagMap.js` / `actingDirector.js` / `viewerDistance.js` / `storage.js` / `gacha.js` / `history.js` / `compatibility.js` / `colorHarmony.js` / `styleDna.js` / `negativePacks.js` / `reverseImport.js` / `searchHelper.js` / `guideCompanion.js` / `specCardExporter.js`
 - `src/ui/` … 責務分離されたUIビュー（12モジュール）
-  - `icons.js`（内蔵SVGアイコン）/ `domUtils.js` / `modalManager.js`（フォーカストラップ・Escape・popstate統合）/ `guideBar.js`（直近5件履歴）/ `chipsView.js`（差分レンダリング・3層ポーズ表示）/ `stepNavigation.js`（かんたん/こだわり切替・自動展開）/ `previewPanel.js`（簡潔/詳細切替・抽出状態表示・表情差分量産）/ `toolsPanel.js` / `startScreen.js` / `recordsModal.js` / `presetsAndDictModal.js` / `styleDnaAndSpecCard.js`
+  - `icons.js`（内蔵SVGアイコン）/ `domUtils.js` / `modalManager.js`（フォーカストラップ・Escape・popstate統合）/ `guideBar.js`（直近5件履歴）/ `chipsView.js`（差分レンダリング・3層ポーズ表示・距離感3モード統合）/ `stepNavigation.js`（かんたん/こだわり切替・自動展開）/ `previewPanel.js`（簡潔/詳細切替・抽出状態表示・表情差分量産）/ `toolsPanel.js` / `startScreen.js` / `recordsModal.js` / `presetsAndDictModal.js` / `styleDnaAndSpecCard.js`
 - `public/` … PWA資産（`manifest.webmanifest`, `sw.js`, アイコン画像, ガイドキャラ画像）
 - `tests/` … Node.js 標準 `node --test` による自動テスト（単体＋整合性検証）
 
@@ -34,6 +34,18 @@ npm run build
 # 単一HTMLビルド（ファイル1個で持ち運び用） -> dist-single/index.html
 npm run build:single
 ```
+
+## 主な変更点（ver2.60 → ver2.61）
+
+- **「観覧者との距離感」3モード統合（`viewerDistance.js` 新設・15モジュール体制）**
+  - `candidGaze`・`gaze`・`composition`・`negativeSpace`・優先演出に散らばっていた観覧者との距離感を、**① 物語の1コマ（第三者視点）／② こちらに語りかける（親密・対話）／③ 主観視点 POV（没頭・距離近め）**の3モードとして統合
+  - キャラ固定特徴・画風・衣装・背景を保ったまま、ブロック②／ブロック④どちらからでも1タップ切替が可能（手動確定済みの表情・ポーズは上書きせず、モード別クイック調整トレーで細部調整可）
+  - 対話・POVモード時は `looking at viewer` に対する `candidGaze` 推奨Lint警告を自動抑止し、Style DNA の構図ロックも尊重
+- **ロマンティック選択肢の大幅拡充（+24項目・計731項目）**
+  - 表情+6（`ex19`–`ex24`：愛おしげな微笑み／ときめき・頬染め／甘えた上目遣い／うっとり・夢見心地／切なく潤む瞳／静かな幸せ）＋サブグループ分離
+  - ポーズ+8（`ps55`–`ps62`：相合傘／花束を胸に抱える／胸元に手／頬に手／両手差し出し／ベンチの隣空け／近距離見上げ／手すりもたれ）＋専用「💕 ロマンティック」タブ＆手ふさがり・排他ルール整備
+  - 背景+10（`bg51`–`bg60`：夕焼けの海辺／桜並木／満天の星空／イルミネーション／観覧車／薔薇庭園／夜景テラスカフェ／夏祭り花火／雨上がり街灯ベンチ／花畑バルコニー）＋専用「💕 ロマンティック」タブ＆ `STANDARD_BG_GENRE_MAP` 対応
+  - 全24項目にミニSVG・解説・`SDXL_TAG_OVERRIDES` を完備し、ロマンティック演技コンボ2種（計10種）・ムード変換2種・表情シート `romantic6` / 差分 `romantic4`・プリセット2件（計18件）・日本語検索シノニムを追加
 
 ## 主な変更点（ver2.59 → ver2.60）
 
