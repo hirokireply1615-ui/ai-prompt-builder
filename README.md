@@ -1,18 +1,18 @@
-# AIキャラ制作プロンプトビルダー（ver2.61）
+# AIキャラ制作プロンプトビルダー（ver2.62）
 
 画像生成AI（Google Gemini / FLUX / Ideogram / NovelAI / SDXL / Midjourney / ChatGPT GPT Image）向けのキャラクター制作プロンプトビルダーです。  
 **Vite + ローカルバンドル Tailwind CSS + 内蔵SVGアイコン** による完全クライアント完結のオフラインPWA構成です。
 
 ## ディレクトリ構成
 
-- `index.html` … 画面レイアウト（2問スタート画面・かんたん/こだわり表示切替・上部1行ガイドバー・履歴展開・A11y対応モーダル・モバイルボトムシート）
+- `index.html` … 画面レイアウト（2問スタート画面＋2人シーン起動・人数モード切替・かんたん/こだわり表示切替・上部1行ガイドバー・履歴展開・A11y対応モーダル・モバイルボトムシート）
 - `src/styles.css` … Tailwind ディレクティブ＆カスタムスタイル（外部フォントCDN非依存）
 - `src/app.js` … 薄いオーケストレーター（状態管理・共通 Undo/Redo・UIモジュール配線）
-- `src/data/` … 辞書データ（56カテゴリ・731項目）・プリセット（18件）・ミニSVG生成ヘルパー
-- `src/modules/` … 純粋ドメインロジック（15モジュール・DOM依存ゼロ）
-  - `promptBuilder.js` / `sdxlTagMap.js` / `actingDirector.js` / `viewerDistance.js` / `storage.js` / `gacha.js` / `history.js` / `compatibility.js` / `colorHarmony.js` / `styleDna.js` / `negativePacks.js` / `reverseImport.js` / `searchHelper.js` / `guideCompanion.js` / `specCardExporter.js`
-- `src/ui/` … 責務分離されたUIビュー（12モジュール）
-  - `icons.js`（内蔵SVGアイコン）/ `domUtils.js` / `modalManager.js`（フォーカストラップ・Escape・popstate統合）/ `guideBar.js`（直近5件履歴）/ `chipsView.js`（差分レンダリング・3層ポーズ表示・距離感3モード統合）/ `stepNavigation.js`（かんたん/こだわり切替・自動展開）/ `previewPanel.js`（簡潔/詳細切替・抽出状態表示・表情差分量産）/ `toolsPanel.js` / `startScreen.js` / `recordsModal.js` / `presetsAndDictModal.js` / `styleDnaAndSpecCard.js`
+- `src/data/` … 辞書データ（56カテゴリ・731項目）・プリセット（20件）・ミニSVG生成ヘルパー
+- `src/modules/` … 純粋ドメインロジック（16モジュール・DOM依存ゼロ）
+  - `promptBuilder.js` / `duoScene.js` / `sdxlTagMap.js` / `actingDirector.js` / `viewerDistance.js` / `storage.js` / `gacha.js` / `history.js` / `compatibility.js` / `colorHarmony.js` / `styleDna.js` / `negativePacks.js` / `reverseImport.js` / `searchHelper.js` / `guideCompanion.js` / `specCardExporter.js`
+- `src/ui/` … 責務分離されたUIビュー（13モジュール）
+  - `icons.js`（内蔵SVGアイコン）/ `domUtils.js` / `modalManager.js`（フォーカストラップ・Escape・popstate統合）/ `guideBar.js`（直近5件履歴）/ `chipsView.js`（差分レンダリング・3層ポーズ表示・距離感3モード統合）/ `duoPanel.js`（2人シーンコンポーザー・NAI V4分割＆2枚参照コピー）/ `stepNavigation.js`（かんたん/こだわり切替・自動展開）/ `previewPanel.js`（簡潔/詳細切替・抽出状態表示・表情差分量産）/ `toolsPanel.js` / `startScreen.js` / `recordsModal.js`（配色スウォッチ＆2人スロット割当）/ `presetsAndDictModal.js` / `styleDnaAndSpecCard.js`
 - `public/` … PWA資産（`manifest.webmanifest`, `sw.js`, アイコン画像, ガイドキャラ画像）
 - `tests/` … Node.js 標準 `node --test` による自動テスト（単体＋整合性検証）
 
@@ -34,6 +34,21 @@ npm run build
 # 単一HTMLビルド（ファイル1個で持ち運び用） -> dist-single/index.html
 npm run build:single
 ```
+
+## 主な変更点（ver2.61 → ver2.62）
+
+- **レビュー指摘の解消・品質改善**
+  - `COMPACT_TAG_OVERRIDES` を大幅拡充（`gz1`・`cp4`/`cp9`/`cp12`/`cp13`/`cp14`・`wide_env`・`ex11`〜`ex18`・`ey1`〜`ey3`・`ln3`/`ln4`・`lt1`/`lt2`・`mm5`/`mm6`・`ps15`/`ps18`/`ps30`/`ps31`/`ps60`/`ps_ext2`）し、簡潔モードで重要表現が落ちる欠落を修正
+  - `gender`（`gd1`/`gd2`/`gd3`）から固定 `solo` を分離し、1人モード出力時のみ `solo` を付与する設計へ整理（既存辞書マージ・逆引き `solo` スキップにも対応）
+  - 手ふさがり定数（`HAND_BUSY_POSES_GENERAL` / `HANDS_FREE_PROPS`）を `compatibility.js` に一元化し、`gacha.js` での二重管理を解消
+  - Step① `sheetMode` × `extractSteps` のサイレント無視を解消（Step①プリセット3件への `extractSteps` 付与、未設定時の自動切替、警告バナー＆「①のみに切替」ボタン、Lintヒント追加）
+  - `toolsPanel.js` の個別Undoスナップショット3系統を共通 `historyManager` へ統合し、ヘッダーUndoボタンに件数ツールチップを追加
+  - 自由入力欄の案内を「英語推奨・Gemini/GPTは日本語可」へ誠実化し、`gemini_flux` 時の日本語情報ヒント（`#prompt-lint-info`）を追加
+  - ブロック④の「ひとこと演技コンボ」を `<details>` 折りたたみへ整理し、「保存した作成記録」カードに3色配色スウォッチを追加
+- **2人シーン生成（案A：デュオ・シーンコンポーザー & 保存記録スロット）**
+  - 純粋ドメインモジュール `src/modules/duoScene.js`（16モジュール体制）とUI `src/ui/duoPanel.js`（13UIモジュール体制）を新設
+  - 「編集中のキャラ」や「作成記録」「内蔵パートナーテンプレート6種」「対比ランダム相棒」をキャラA（左）／キャラB（右）スロットにセットし、配置レイアウト6種・2人関係ポーズ12種（ロマン／日常／バディ／対峙）を直感的に組み合わせ可能
+  - 2人人数タグ自動合成（`2girls` / `2boys` / `1girl, 1boy` 等）、属性混ざり防止アンカー（髪色・服色かぶり警告付き）、1人向けネガティブ語（`multiple people` 等）の自動除外、設定画2枚添付用チャット指示文、NovelAI V4 マルチキャラ分割コピー（全体ベース／キャラ1／キャラ2）、2人シーン専用プリセット2件（計20件）を追加
 
 ## 主な変更点（ver2.60 → ver2.61）
 

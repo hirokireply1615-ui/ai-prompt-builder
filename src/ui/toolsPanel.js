@@ -28,19 +28,9 @@ export const CAT_TO_STATE_KEY = Object.fromEntries(
 );
 
 export function createToolsPanel(ctx) {
-  let creativeUndoSnapshot = null;
-  let gachaUndoSnap = null;
-  let reverseUndoSnap = null;
-
   const getState = () => ctx.getState();
   const getConfig = () => ctx.getConfig();
   const findLabel = (catKey, id) => findLabelFromConfig(getConfig(), catKey, id);
-
-  function saveCreativeUndo() {
-    creativeUndoSnapshot = JSON.parse(JSON.stringify(getState()));
-    const undoBtn = document.getElementById('btn-spin-undo');
-    if (undoBtn) undoBtn.classList.remove('hidden');
-  }
 
   function renderColorBalanceBar() {
     const segMain = document.getElementById('cb-seg-main');
@@ -198,7 +188,6 @@ export function createToolsPanel(ctx) {
 
   function runLockedCompatibleGacha() {
     const prev = getState();
-    gachaUndoSnap = JSON.parse(JSON.stringify(prev));
     ctx.pushHistory();
     const undoBtn = document.getElementById('btn-gacha-undo');
     if (undoBtn) undoBtn.classList.remove('hidden');
@@ -381,7 +370,6 @@ export function createToolsPanel(ctx) {
     }
 
     const appState = getState();
-    reverseUndoSnap = JSON.parse(JSON.stringify(appState));
     ctx.pushHistory();
     if (undoBtn) undoBtn.classList.remove('hidden');
 
@@ -474,14 +462,16 @@ export function createToolsPanel(ctx) {
     const btnGachaUndo = document.getElementById('btn-gacha-undo');
     if (btnGachaUndo) {
       btnGachaUndo.addEventListener('click', () => {
-        if (!gachaUndoSnap) return;
-        ctx.setState(gachaUndoSnap);
-        gachaUndoSnap = null;
+        if (ctx.canUndo && !ctx.canUndo()) return;
         btnGachaUndo.classList.add('hidden');
-        ctx.renderAll();
+        ctx.performUndo();
         ctx.setGuideMood('neutral', 'ガチャ前の設定に戻したよ。');
       });
     }
+
+    const showSpinUndo = () => {
+      document.getElementById('btn-spin-undo')?.classList.remove('hidden');
+    };
 
     const pickObj = (catKey, excludeId) =>
       pickRandomItemObjFromConfig(getConfig(), catKey, {
@@ -492,8 +482,8 @@ export function createToolsPanel(ctx) {
     const btnSpinOutfit = document.getElementById('btn-spin-outfit');
     if (btnSpinOutfit) {
       btnSpinOutfit.addEventListener('click', () => {
-        saveCreativeUndo();
         ctx.pushHistory();
+        showSpinUndo();
         const appState = getState();
         const o = pickObj('outfit', appState.outfit);
         const oc = pickObj('outfitColor', appState.outfitColor);
@@ -510,8 +500,8 @@ export function createToolsPanel(ctx) {
     const btnSpinPose = document.getElementById('btn-spin-pose');
     if (btnSpinPose) {
       btnSpinPose.addEventListener('click', () => {
-        saveCreativeUndo();
         ctx.pushHistory();
+        showSpinUndo();
         const appState = getState();
         const cur = (appState.pose && appState.pose[0]) || '';
         const p = pickObj('pose', cur);
@@ -525,8 +515,8 @@ export function createToolsPanel(ctx) {
     const btnSpinScene = document.getElementById('btn-spin-scene');
     if (btnSpinScene) {
       btnSpinScene.addEventListener('click', () => {
-        saveCreativeUndo();
         ctx.pushHistory();
+        showSpinUndo();
         const appState = getState();
         const bg = pickObj('background', appState.background);
         const curLt = (appState.lighting && appState.lighting[0]) || '';
@@ -547,13 +537,9 @@ export function createToolsPanel(ctx) {
     const btnSpinUndo = document.getElementById('btn-spin-undo');
     if (btnSpinUndo) {
       btnSpinUndo.addEventListener('click', () => {
-        if (!creativeUndoSnapshot) return;
-        ctx.setState(creativeUndoSnapshot);
-        creativeUndoSnapshot = null;
+        if (ctx.canUndo && !ctx.canUndo()) return;
         btnSpinUndo.classList.add('hidden');
-        getState().manualEdited = false;
-        ctx.renderAll();
-        ctx.showToast('直前の状態に戻しました');
+        ctx.performUndo();
       });
     }
 
@@ -561,8 +547,8 @@ export function createToolsPanel(ctx) {
       btn.addEventListener('click', () => {
         const pack = MOOD_SCENE_PACKS[btn.dataset.mood];
         if (!pack) return;
-        saveCreativeUndo();
         ctx.pushHistory();
+        showSpinUndo();
         const appState = getState();
         appState.whiteBg = false;
         appState.background = pack.background;
@@ -612,12 +598,9 @@ export function createToolsPanel(ctx) {
     const btnReverseUndo = document.getElementById('btn-reverse-undo');
     if (btnReverseUndo) {
       btnReverseUndo.addEventListener('click', () => {
-        if (!reverseUndoSnap) return;
-        ctx.setState(reverseUndoSnap);
-        reverseUndoSnap = null;
+        if (ctx.canUndo && !ctx.canUndo()) return;
         btnReverseUndo.classList.add('hidden');
-        ctx.renderAll();
-        ctx.scheduleDraftSave();
+        ctx.performUndo();
         ctx.setGuideMood('neutral', '取り込み前の状態に戻したよ。');
       });
     }

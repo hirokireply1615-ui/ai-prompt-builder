@@ -1,4 +1,4 @@
-// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.61)
+// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.62)
 import {
   CHAR_STATE_KEYS,
   ACTION_STATE_KEYS,
@@ -32,6 +32,7 @@ import { createToolsPanel } from './ui/toolsPanel.js';
 import { createRecordsModal } from './ui/recordsModal.js';
 import { createPresetsAndDictModal } from './ui/presetsAndDictModal.js';
 import { createStyleDnaAndSpecCard } from './ui/styleDnaAndSpecCard.js';
+import { createDuoPanel } from './ui/duoPanel.js';
 
 let config = loadConfigFromStorage();
 let appState = createBlankAppState(config.defaultNegative);
@@ -45,7 +46,11 @@ const historyManager = createHistoryManager({ maxDepth: 40 });
 function updateUndoRedoButtons() {
   const undoBtn = document.getElementById('btn-global-undo');
   const redoBtn = document.getElementById('btn-global-redo');
-  if (undoBtn) undoBtn.disabled = !historyManager.canUndo();
+  const { undo } = historyManager.counts();
+  if (undoBtn) {
+    undoBtn.disabled = !historyManager.canUndo();
+    undoBtn.title = undo > 0 ? `元に戻す (${undo}件 / Ctrl+Z)` : '元に戻す (Ctrl+Z)';
+  }
   if (redoBtn) redoBtn.disabled = !historyManager.canRedo();
 }
 
@@ -121,6 +126,7 @@ let toolsPanel;
 let recordsModal;
 let presetsAndDictModal;
 let styleDnaAndSpecCard;
+let duoPanel;
 
 const modalManager = createModalManager({
   onReturnToStart: () => startScreen?.returnToStartFromPopstate()
@@ -142,6 +148,8 @@ const ctx = {
   scheduleDraftSave,
   loadDraftState,
   pushHistory,
+  performUndo,
+  canUndo: () => historyManager.canUndo(),
   openModal: modalManager.openModal,
   closeModal: modalManager.closeModal,
   setGuideMood: guideBar.setGuideMood,
@@ -158,6 +166,9 @@ const ctx = {
   renderEmphasisTray: () => toolsPanel.renderEmphasisTray(),
   runLockedCompatibleGacha: () => toolsPanel.runLockedCompatibleGacha(),
   buildAutoRecordTitle: () => recordsModal.buildAutoRecordTitle(),
+  getSavedRecords: () => recordsModal?.getSavedRecords() || [],
+  setDuoEnabled: (enabled, opts) => duoPanel?.setDuoEnabled(enabled, opts),
+  assignRecordToDuoSlot: (slotKey, rec) => duoPanel?.assignRecordToSlot(slotKey, rec),
   renderAll: (opts) => renderAll(opts)
 };
 
@@ -180,6 +191,7 @@ function renderAll({ forceChips = false } = {}) {
 
   chipsView.renderAllSnippets();
   chipsView.updateStep1OutfitUI();
+  duoPanel.renderDuoUI();
   previewPanel.updatePatchPreviewHint();
   previewPanel.renderBatchExpressionPatchUI();
   previewPanel.renderPromptOutput();
@@ -305,6 +317,7 @@ startScreen = createStartScreen(ctx);
 recordsModal = createRecordsModal(ctx);
 presetsAndDictModal = createPresetsAndDictModal(ctx);
 styleDnaAndSpecCard = createStyleDnaAndSpecCard(ctx);
+duoPanel = createDuoPanel(ctx);
 
 // Wire DOM events
 guideBar.init();
@@ -317,6 +330,7 @@ startScreen.bindEvents();
 recordsModal.bindEvents();
 presetsAndDictModal.bindEvents();
 styleDnaAndSpecCard.bindEvents();
+duoPanel.bindEvents();
 bindQuickActionsAndUndo();
 
 window.addEventListener('DOMContentLoaded', () => {

@@ -1,6 +1,6 @@
 import { hairSvg, outfitSvg, miniSvg, poseSvg, eyeSvg, faceSvg, bgSvg } from './svgHelpers.js';
 
-export const APP_VERSION = 'ver2.61';
+export const APP_VERSION = 'ver2.62';
 export const STORAGE_KEY = 'ai_char_prompt_builder_v1';
 export const RECORDS_STORAGE_KEY = 'ai_char_prompt_records_v1';
 export const DRAFT_STORAGE_KEY = 'ai_char_prompt_draft_v1';
@@ -288,9 +288,9 @@ export const DEFAULT_CONFIG = {
       name: '性別（1人固定）',
       multi: false,
       items: [
-        { id: 'gd1', label: '女性（1人）', tag: '1girl, solo' },
-        { id: 'gd2', label: '男性（1人）', tag: '1boy, solo' },
-        { id: 'gd3', label: 'その他・中性的', tag: '1other, solo' }
+        { id: 'gd1', label: '女性', tag: '1girl' },
+        { id: 'gd2', label: '男性', tag: '1boy' },
+        { id: 'gd3', label: 'その他・中性的', tag: '1other' }
       ]
     },
     hairColor: {
@@ -1159,7 +1159,7 @@ export const DEFAULT_CONFIG = {
       title: 'ステップ①：基本の正面立ち絵（ファンタジー少女）',
       desc: '白背景・正面・全身でキャラを固定する基本パターン',
       state: {
-        style: 'st2', linework: 'lw4', step1OutfitMode: 'fixed', sheetMode: 'sm1', composition: [], gender: 'gd1',
+        style: 'st2', linework: 'lw4', step1OutfitMode: 'fixed', sheetMode: 'sm1', extractSteps: { 1: true, 2: false, 3: false }, composition: [], gender: 'gd1',
         hairColor: 'hc1', hairLength: 'hl14', hairBangs: 'hb1', hairArrange: [], hairTexture: ['ht1'], hairAnime: ['hn5'], eyes: [], eyeColor: ['ec1'],
         charExtra: 'hair ornament', expression: 'ex1', pose: [], outfit: 'of2',
         actionExtra: '', whiteBg: true, background: '', lighting: [], effect: []
@@ -1170,7 +1170,7 @@ export const DEFAULT_CONFIG = {
       title: 'ステップ①：三面図設定画（SF青年）',
       desc: '正面・横・背面の3アングルを1枚に出力する設定画',
       state: {
-        style: 'st1', focusMode: true, sheetMode: 'sm2', composition: [], gender: 'gd2',
+        style: 'st1', focusMode: true, sheetMode: 'sm2', extractSteps: { 1: true, 2: false, 3: false }, composition: [], gender: 'gd2',
         hairColor: 'hc3', hairLength: 'hl2', hairBangs: 'hb2', hairArrange: [], hairTexture: ['ht7'], hairAnime: [], eyes: ['ey1'], eyeColor: ['ec2'],
         charExtra: 'headset', expression: 'ex1', pose: [], outfit: '',
         actionExtra: 'wearing sleek white and black sci-fi jacket, dark cargo pants, glowing cyan accents, futuristic sneakers',
@@ -1182,7 +1182,7 @@ export const DEFAULT_CONFIG = {
       title: 'ステップ①：立ち絵＋表情差分3種（和風剣士）',
       desc: '左に全身、右に笑顔・真剣・驚きの表情差分を配置',
       state: {
-        style: 'st2', sheetMode: 'sm3', composition: [], gender: 'gd1',
+        style: 'st2', step1OutfitMode: 'selected', sheetMode: 'sm3', extractSteps: { 1: true, 2: false, 3: false }, composition: [], gender: 'gd1',
         hairColor: 'hc4', hairLength: 'hl13', hairBangs: 'hb1', hairArrange: ['ha1'], hairTexture: ['ht1'], hairAnime: [], eyes: [], eyeColor: ['ec3'],
         charExtra: 'red hair ribbon', expression: '', pose: [], outfit: 'of7',
         actionExtra: '', whiteBg: true, background: '', lighting: [], effect: []
@@ -1379,6 +1379,72 @@ export const DEFAULT_CONFIG = {
         eyes: ['ey10'], eyeColor: ['ec5'], expression: 'ex20', gaze: 'gz1',
         pose: ['ps55', 'ps61'], candidGaze: false, outfit: 'of11',
         whiteBg: false, background: 'bg59', lighting: ['lt1'], foreground: 'fg2', effect: ['ef3']
+      }
+    },
+    {
+      step: 3,
+      title: '【2人シーン】夕焼け海辺の相合傘デート（男女デュオ）',
+      desc: 'キャラA/Bの色を対比させ、相合傘で寄り添う2人スチル（混ざり防止ON）',
+      state: {
+        style: 'st19', deliverable: 'dv8', proportion: 'pr1', sheetMode: '',
+        composition: ['cp2'], aspectRatio: 'ar_landscape',
+        gender: 'gd1', hairColor: 'hc7', hairLength: 'hl13', hairBangs: 'hb3',
+        eyes: ['ey2'], eyeColor: ['ec3'], expression: 'ex19', outfit: 'of18', outfitColor: '',
+        whiteBg: false, background: 'bg51', lighting: ['lt2'], effect: ['ef5'],
+        duo: {
+          enabled: true,
+          layout: 'close_shoulder',
+          interaction: 'duo_sharing_umbrella',
+          antiBleed: true,
+          slotA: { source: 'current', recordId: '', name: '茶髪トレンチ女性', snapshot: null, expressionOverride: '', poseNote: '' },
+          slotB: {
+            source: 'custom',
+            recordId: '',
+            name: '黒髪ネイビー青年',
+            snapshot: {
+              gender: 'gd2', ageGroup: 'ag4', bodyType: 'bt4',
+              hairColor: 'hc3', hairLength: 'hl2', hairBangs: 'hb2', hairArrange: [], hairTexture: [], hairAnime: [],
+              eyes: ['ey1'], eyeColor: ['ec2'], charTraits: [], charExtra: '',
+              outfit: 'of17', outfitColor: 'oc_navy', outfitParts: [], outfitBottom: [], outfitGear: [], outfitMaterial: [],
+              heldItem: [], expression: 'ex2'
+            },
+            expressionOverride: '',
+            poseNote: 'holding umbrella handle'
+          }
+        }
+      }
+    },
+    {
+      step: 3,
+      title: '【2人シーン】背中合わせのバディ共闘（ファンタジー）',
+      desc: '銀髪騎士と黒髪魔導士の対比配色による背中合わせバトル構図',
+      state: {
+        style: 'st2', deliverable: 'dv3', proportion: 'pr2', sheetMode: '',
+        composition: ['cp2'], aspectRatio: 'ar_landscape',
+        gender: 'gd1', hairColor: 'hc1', hairLength: 'hl14', hairBangs: 'hb3', hairArrange: ['ha2'],
+        eyes: ['ey1'], eyeColor: ['ec1'], expression: 'ex5', outfit: 'of1', outfitColor: 'oc_white',
+        whiteBg: false, background: 'bg1', lighting: ['lt1'], effect: ['ef5'],
+        duo: {
+          enabled: true,
+          layout: 'back_to_back',
+          interaction: 'duo_battle_ready',
+          antiBleed: true,
+          slotA: { source: 'current', recordId: '', name: '銀髪騎士', snapshot: null, expressionOverride: '', poseNote: '' },
+          slotB: {
+            source: 'custom',
+            recordId: '',
+            name: '黒髪魔導士',
+            snapshot: {
+              gender: 'gd2', ageGroup: 'ag4', bodyType: 'bt2',
+              hairColor: 'hc3', hairLength: 'hl4', hairBangs: 'hb2', hairArrange: [], hairTexture: [], hairAnime: [],
+              eyes: ['ey1'], eyeColor: ['ec4'], charTraits: ['ct8'], charExtra: '',
+              outfit: 'of13', outfitColor: 'oc_charcoal', outfitParts: [], outfitBottom: [], outfitGear: [], outfitMaterial: [],
+              heldItem: [], expression: 'ex4'
+            },
+            expressionOverride: '',
+            poseNote: ''
+          }
+        }
       }
     }
   ]

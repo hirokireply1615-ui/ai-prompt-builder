@@ -18,6 +18,7 @@ import { isDnaAxisLocked } from '../modules/styleDna.js';
 import { buildToggleGuideMessage, buildDialectGuideMessage, buildDensityGuideMessage } from '../modules/guideCompanion.js';
 import { BATCH_EXPR_SETS, buildBatchExpressionPatchPromptsCore } from '../modules/actingDirector.js';
 import { shouldDetachViewerDistance } from '../modules/viewerDistance.js';
+import { buildDuoChatInstructionCore } from '../modules/duoScene.js';
 import { escapeHtml } from './domUtils.js';
 
 export function createPreviewPanel(ctx) {
@@ -302,6 +303,17 @@ export function createPreviewPanel(ctx) {
       box.className = 'text-[11px] px-3 py-2 rounded-lg border flex items-start justify-between gap-2 bg-emerald-50/70 border-emerald-200 text-emerald-800';
     }
     txt.textContent = res.message;
+
+    const infoEl = document.getElementById('prompt-lint-info');
+    if (infoEl) {
+      if (res.infoNote) {
+        infoEl.textContent = `ℹ️ ${res.infoNote}`;
+        infoEl.classList.remove('hidden');
+      } else {
+        infoEl.textContent = '';
+        infoEl.classList.add('hidden');
+      }
+    }
 
     const budgetSumEl = document.getElementById('token-budget-summary');
     const budgetDetEl = document.getElementById('token-budget-detail');
@@ -759,6 +771,15 @@ export function createPreviewPanel(ctx) {
         }
         const prompt = (document.getElementById('output-prompt')?.value || '').trim();
         if (!prompt) return ctx.showToast('プロンプトが空です', 'error');
+
+        if (appState.duo && appState.duo.enabled) {
+          const payload = buildDuoChatInstructionCore(appState, config, prompt, {
+            refImages: false,
+            effectiveNegative: getEffectiveNegativeText()
+          });
+          ctx.copyText(payload, '2人シーン用のチャット指示文をコピーしました！このままチャットに貼り付けてください');
+          return;
+        }
 
         const { b1Parts, b3Parts } = getStep1PartsCore(appState, config);
         const charAnchor = b3Parts.filter(Boolean).join(', ');

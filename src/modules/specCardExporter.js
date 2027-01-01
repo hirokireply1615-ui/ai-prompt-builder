@@ -1,6 +1,12 @@
 // Character Spec Card PNG exporter (pure HTML5 Canvas rendering)
 import { APP_VERSION } from '../data/defaultConfig.js';
 import { diagnoseHarmony } from './colorHarmony.js';
+import {
+  normalizeDuoState,
+  getDuoLayout,
+  getDuoInteraction,
+  resolveDuoCharacter
+} from './duoScene.js';
 
 export function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -82,16 +88,50 @@ export function generateSpecCardCanvas({
     return arr.map(id => findLabel(cat, id)).filter(Boolean).join('・') || '—';
   };
 
-  const specs = [
-    ['画風', lbls('style', appState.style)],
-    ['性別・年齢・体格', [lbls('gender', appState.gender), lbls('ageGroup', appState.ageGroup), lbls('bodyType', appState.bodyType)].filter(x => x !== '—').join(' / ') || '—'],
-    ['髪色・髪型', [lbls('hairColor', appState.hairColor), lbls('hairLength', appState.hairLength), lbls('hairBangs', appState.hairBangs)].filter(x => x !== '—').join(' / ') || '—'],
-    ['瞳', [lbls('eyes', appState.eyes), lbls('eyeColor', appState.eyeColor)].filter(x => x !== '—').join(' / ') || '—'],
-    ['表情・ポーズ', [lbls('expression', appState.expression), lbls('pose', appState.pose)].filter(x => x !== '—').join(' / ') || '—'],
-    ['衣装・配色', [lbls('outfit', appState.outfit), lbls('outfitColor', appState.outfitColor)].filter(x => x !== '—').join(' / ') || '—'],
-    ['背景・光', appState.whiteBg ? '白背景（切り抜き用）' : ([lbls('background', appState.background), lbls('lighting', appState.lighting)].filter(x => x !== '—').join(' / ') || '—')],
-    ['季節・比率', [atmosphereLabel, lbls('aspectRatio', appState.aspectRatio)].filter(x => x !== '—').join(' / ') || '—'],
-  ];
+  const summaryFromFind = (charData) => {
+    const lbl = (cat, id) => (findLabel(cat, id) || '').replace(/（.*?）/g, '').trim();
+    const items = [];
+    const g = lbl('gender', charData?.gender);
+    if (g) items.push(g);
+    const hair = [lbl('hairColor', charData?.hairColor), lbl('hairLength', charData?.hairLength)].filter(Boolean).join('');
+    if (hair) items.push(hair);
+    const eyeId = Array.isArray(charData?.eyeColor) ? charData.eyeColor[0] : '';
+    const eye = lbl('eyeColor', eyeId);
+    if (eye) items.push(`${eye}瞳`);
+    const outfit = [lbl('outfitColor', charData?.outfitColor), lbl('outfit', charData?.outfit)].filter(Boolean).join('');
+    if (outfit) items.push(outfit);
+    return items.join('・') || '未設定';
+  };
+
+  const isDuo = Boolean(appState.duo && appState.duo.enabled);
+  const specs = isDuo
+    ? (() => {
+        const duo = normalizeDuoState(appState.duo);
+        const layout = getDuoLayout(duo.layout);
+        const inter = getDuoInteraction(duo.interaction);
+        const charA = resolveDuoCharacter(appState, 'A');
+        const charB = resolveDuoCharacter(appState, 'B');
+        return [
+          ['画風', lbls('style', appState.style)],
+          ['シーン構成', [layout.label, inter ? inter.label : ''].filter(Boolean).join(' / ') || '—'],
+          [`キャラA（${charA.name}）`, summaryFromFind(charA.data)],
+          [`キャラB（${charB.name}）`, summaryFromFind(charB.data)],
+          ['表情A / B', `${lbls('expression', charA.data.expression)} / ${lbls('expression', charB.data.expression)}`],
+          ['構図・レンズ', [lbls('composition', appState.composition), lbls('lens', appState.lens)].filter(x => x !== '—').join(' / ') || '—'],
+          ['背景・光', appState.whiteBg ? '白背景（切り抜き用）' : ([lbls('background', appState.background), lbls('lighting', appState.lighting)].filter(x => x !== '—').join(' / ') || '—')],
+          ['季節・比率', [atmosphereLabel, lbls('aspectRatio', appState.aspectRatio)].filter(x => x !== '—').join(' / ') || '—']
+        ];
+      })()
+    : [
+        ['画風', lbls('style', appState.style)],
+        ['性別・年齢・体格', [lbls('gender', appState.gender), lbls('ageGroup', appState.ageGroup), lbls('bodyType', appState.bodyType)].filter(x => x !== '—').join(' / ') || '—'],
+        ['髪色・髪型', [lbls('hairColor', appState.hairColor), lbls('hairLength', appState.hairLength), lbls('hairBangs', appState.hairBangs)].filter(x => x !== '—').join(' / ') || '—'],
+        ['瞳', [lbls('eyes', appState.eyes), lbls('eyeColor', appState.eyeColor)].filter(x => x !== '—').join(' / ') || '—'],
+        ['表情・ポーズ', [lbls('expression', appState.expression), lbls('pose', appState.pose)].filter(x => x !== '—').join(' / ') || '—'],
+        ['衣装・配色', [lbls('outfit', appState.outfit), lbls('outfitColor', appState.outfitColor)].filter(x => x !== '—').join(' / ') || '—'],
+        ['背景・光', appState.whiteBg ? '白背景（切り抜き用）' : ([lbls('background', appState.background), lbls('lighting', appState.lighting)].filter(x => x !== '—').join(' / ') || '—')],
+        ['季節・比率', [atmosphereLabel, lbls('aspectRatio', appState.aspectRatio)].filter(x => x !== '—').join(' / ') || '—']
+      ];
 
   // Active weights summary
   const weightItems = [];

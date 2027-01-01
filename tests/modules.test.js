@@ -42,8 +42,27 @@ import {
   buildDensityGuideMessage,
   buildUiModeGuideMessage,
   buildActingComboGuideMessage,
-  buildViewerDistanceGuideMessage
+  buildViewerDistanceGuideMessage,
+  buildDuoModeGuideMessage,
+  buildDuoInteractionGuideMessage
 } from '../src/modules/guideCompanion.js';
+import {
+  DUO_LAYOUTS,
+  DUO_INTERACTIONS,
+  DUO_PARTNER_TEMPLATES,
+  createDefaultDuoState,
+  normalizeDuoState,
+  extractCharacterSnapshot,
+  resolveDuoCharacter,
+  isEmptyCharacterData,
+  swapDuoSlotsCore,
+  pickContrastingPartnerCore,
+  detectDuoColorBleedRisk,
+  stripSoloNegativeTokens,
+  synthesizeDuoCountTag,
+  buildDuoNaiV4PartsCore,
+  buildDuoChatInstructionCore
+} from '../src/modules/duoScene.js';
 import {
   ACTING_COMBOS,
   EXPRESSION_SHEET_SETS,
@@ -58,6 +77,7 @@ import {
   shouldDetachViewerDistance
 } from '../src/modules/viewerDistance.js';
 import { createBlankAppState } from '../src/modules/storage.js';
+import { buildPromptBlocksCore } from '../src/modules/promptBuilder.js';
 import { createHistoryManager } from '../src/modules/history.js';
 import { computeChipGroupSignature } from '../src/ui/chipsView.js';
 
@@ -669,4 +689,85 @@ test('compatibility, searchHelper, and romantic expression sets work for ver2.61
 
   assert.equal(EXPRESSION_SHEET_SETS.romantic6.ids.length, 6);
   assert.equal(BATCH_EXPR_SETS.romantic4.ids.length, 4);
+});
+
+// --- ver2.62 duoScene, reverseImport solo skip, and guideCompanion Duo tests ---
+test('reverseImport: skips bare solo token cleanly when parsing 1girl, solo', () => {
+  const res = parseReversePrompt('1girl, solo, silver hair', {
+    categories: DEFAULT_CONFIG.categories,
+    catToStateKey: { gender: 'gender', hairColor: 'hairColor' },
+    extendedMode: false
+  });
+  assert.equal(res.radioUpdates.gender, 'gd1');
+  assert.equal(res.radioUpdates.hairColor, 'hc1');
+  assert.deepEqual(res.unmatched, []);
+});
+
+test('duoScene: normalization, swap preserving live slot A, contrasting partner, color bleed, count tags, NAI V4 split, and chat instructions', () => {
+  assert.equal(createDefaultDuoState().enabled, false);
+  const norm = normalizeDuoState({ enabled: true, layout: 'invalid', interaction: 'invalid' });
+  assert.equal(norm.layout, DUO_LAYOUTS[0].id);
+  assert.equal(norm.interaction, 'duo_eye_contact');
+
+  const st = createBlankAppState();
+  st.gender = 'gd1';
+  st.hairColor = 'hc1';
+  st.outfitColor = 'oc_white';
+  st.outfit = 'of1';
+  st.duo.enabled = true;
+  st.duo.slotB = {
+    source: 'template',
+    recordId: DUO_PARTNER_TEMPLATES[1].id,
+    name: DUO_PARTNER_TEMPLATES[1].label,
+    snapshot: DUO_PARTNER_TEMPLATES[1].snapshot,
+    expressionOverride: '',
+    poseNote: ''
+  };
+
+  assert.equal(isEmptyCharacterData(extractCharacterSnapshot(st)), false);
+  assert.equal(isEmptyCharacterData({}), true);
+
+  const swapped = swapDuoSlotsCore(st);
+  assert.equal(resolveDuoCharacter(swapped, 'A').data.hairColor, 'hc2');
+  assert.equal(resolveDuoCharacter(swapped, 'B').data.hairColor, 'hc1');
+  assert.equal(swapped.duo.slotB.source, 'custom');
+
+  // Contrasting partner avoids hairColor & outfitColor
+  const partner = pickContrastingPartnerCore({ gender: 'gd1', hairColor: 'hc1', outfitColor: 'oc_white', eyeColor: ['ec1'] }, DEFAULT_CONFIG);
+  assert.notEqual(partner.hairColor, 'hc1');
+  assert.notEqual(partner.outfitColor, 'oc_white');
+
+  // Color bleed detection
+  assert.equal(detectDuoColorBleedRisk({ hairColor: 'hc1', outfitColor: 'oc_red' }, { hairColor: 'hc1', outfitColor: 'oc_navy' }).hasRisk, true);
+  assert.equal(detectDuoColorBleedRisk({ hairColor: 'hc1', outfitColor: 'oc_red' }, { hairColor: 'hc3', outfitColor: 'oc_navy' }).hasRisk, false);
+
+  // Negative solo token stripping
+  assert.equal(stripSoloNegativeTokens('multiple people, 2girls, blurry, 2boys, bad hands'), 'blurry, bad hands');
+
+  // Count tag synthesis
+  assert.equal(synthesizeDuoCountTag({ gender: 'gd1' }, { gender: 'gd1' }, 'sdxl_nai'), '2girls');
+  assert.equal(synthesizeDuoCountTag({ gender: 'gd2' }, { gender: 'gd2' }, 'sdxl_nai'), '2boys');
+  assert.equal(synthesizeDuoCountTag({ gender: 'gd1' }, { gender: 'gd2' }, 'sdxl_nai'), '1girl, 1boy');
+  assert.equal(synthesizeDuoCountTag({ gender: 'gd1' }, { gender: 'gd2' }, 'gemini_flux'), 'a woman and a man');
+
+  // NAI V4 split copy
+  const blocks = buildPromptBlocksCore({ ...st, modelDialect: 'sdxl_nai' }, DEFAULT_CONFIG);
+  const nai = buildDuoNaiV4PartsCore(st, DEFAULT_CONFIG, blocks, 'multiple people, blurry');
+  assert.ok(nai.char1Prompt.includes('silver hair'));
+  assert.ok(nai.char2Prompt.includes('blonde hair'));
+  assert.ok(!nai.negativePrompt.includes('multiple people'));
+  assert.ok(nai.char1Pos.includes('left'));
+  assert.ok(nai.char2Pos.includes('right'));
+
+  // Chat instruction (with 2 reference images)
+  const chatRef = buildDuoChatInstructionCore(st, DEFAULT_CONFIG, 'test prompt', { refImages: true });
+  assert.ok(chatRef.includes('添付1枚目'));
+  assert.ok(chatRef.includes('添付2枚目'));
+  assert.ok(chatRef.includes('test prompt'));
+
+  // Guide companion helpers
+  assert.ok(buildDuoModeGuideMessage(true).mood === 'excited');
+  assert.ok(buildDuoModeGuideMessage(false).mood === 'neutral');
+  assert.ok(buildDuoInteractionGuideMessage(DUO_INTERACTIONS[0]).label === '2人関係');
+  assert.equal(buildDuoInteractionGuideMessage(null), null);
 });

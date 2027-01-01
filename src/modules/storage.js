@@ -8,6 +8,14 @@ import {
 } from '../data/defaultConfig.js';
 import { STYLE_DNA_LIBRARY_KEY, normalizeStyleDna } from './styleDna.js';
 import { findLabelFromConfig } from './promptBuilder.js';
+import {
+  createDefaultDuoState,
+  normalizeDuoState,
+  resolveDuoCharacter,
+  buildDuoCharacterSummaryCore,
+  getDuoInteraction,
+  getDuoLayout
+} from './duoScene.js';
 
 export const RECORDS_BACKUP_KEY = `${RECORDS_STORAGE_KEY}_backup_prev`;
 export const RECORDS_VER_KEY = `${RECORDS_STORAGE_KEY}_version`;
@@ -177,7 +185,8 @@ export function createBlankAppState(defaultNegative = DEFAULT_CONFIG.defaultNega
         composition: false,
         avoid: true
       }
-    }
+    },
+    duo: createDefaultDuoState()
   };
 }
 
@@ -214,7 +223,13 @@ export function mergeWithDefaultConfig(saved) {
         : merged.categories[catKey].items;
       merged.categories[catKey].items = sourceItems.map(it => {
         const d = defMap.get(it.id);
-        return d ? { ...d, ...it, desc: it.desc || d.desc, tagSdxl: it.tagSdxl || d.tagSdxl, presetLine: d.presetLine !== undefined ? d.presetLine : it.presetLine, presetFinish: d.presetFinish || it.presetFinish, genre: d.genre || it.genre, svg: d.svg || it.svg, swatch: it.swatch || d.swatch, swatches: it.swatches || d.swatches } : it;
+        if (!d) return it;
+        const nextItem = { ...d, ...it, desc: it.desc || d.desc, tagSdxl: it.tagSdxl || d.tagSdxl, presetLine: d.presetLine !== undefined ? d.presetLine : it.presetLine, presetFinish: d.presetFinish || it.presetFinish, genre: d.genre || it.genre, svg: d.svg || it.svg, swatch: it.swatch || d.swatch, swatches: it.swatches || d.swatches };
+        if (catKey === 'gender' && (it.tag === '1girl, solo' || it.tag === '1boy, solo' || it.tag === '1other, solo')) {
+          nextItem.tag = d.tag;
+          nextItem.label = d.label;
+        }
+        return nextItem;
       });
       const existingIds = new Set(merged.categories[catKey].items.map(i => i.id));
       const deletedIds = new Set(merged.deletedDefaultIds || []);
@@ -226,7 +241,22 @@ export function mergeWithDefaultConfig(saved) {
     }
   });
 
-  const existingPresetTitles = new Set((merged.presets || []).map(p => p.title));
+  const defPresetMap = new Map(DEFAULT_CONFIG.presets.map(p => [p.title, p]));
+  merged.presets = (merged.presets || []).map(p => {
+    const defP = defPresetMap.get(p.title);
+    if (defP && defP.step === 1 && defP.state && defP.state.sheetMode && defP.state.extractSteps && p.state && !p.state.extractSteps) {
+      return {
+        ...p,
+        state: {
+          ...p.state,
+          extractSteps: JSON.parse(JSON.stringify(defP.state.extractSteps)),
+          ...(defP.state.step1OutfitMode && !p.state.step1OutfitMode ? { step1OutfitMode: defP.state.step1OutfitMode } : {})
+        }
+      };
+    }
+    return p;
+  });
+  const existingPresetTitles = new Set(merged.presets.map(p => p.title));
   DEFAULT_CONFIG.presets.forEach(defPreset => {
     if (!existingPresetTitles.has(defPreset.title)) {
       merged.presets.push(JSON.parse(JSON.stringify(defPreset)));
@@ -347,6 +377,7 @@ export function buildPresetAppState(prevState, preset, defaultNegative = DEFAULT
   };
   const migrated = migrateLegacyHairState(next);
   migrated.styleDna = normalizeStyleDna(migrated.styleDna);
+  migrated.duo = normalizeDuoState(migrated.duo);
   return migrated;
 }
 
@@ -356,6 +387,7 @@ export function migrateLegacyHairState(st) {
   arrayKeys.forEach(k => { if (!Array.isArray(st[k])) st[k] = []; });
   if (!st.step1OutfitMode) st.step1OutfitMode = 'fixed';
   if (!Array.isArray(st.customSheetExpressions)) st.customSheetExpressions = [];
+  st.duo = normalizeDuoState(st.duo);
   if (Array.isArray(st.pose) && st.pose.length > 0) {
     const remapped = [];
     const seenPose = new Set();
@@ -563,6 +595,20 @@ export function saveStyleDnaLibraryToStorage(list, storage = globalThis.localSto
 }
 
 export function buildAutoRecordTitleCore(state, config) {
+  if (state && state.duo && state.duo.enabled) {
+    const charA = resolveDuoCharacter(state, 'A');
+    const charB = resolveDuoCharacter(state, 'B');
+    const labelA = charA.name && charA.name !== '現在のキャラ'
+      ? charA.name
+      : buildDuoCharacterSummaryCore(charA.data, config).split('・').slice(0, 2).join('');
+    const labelB = charB.name && charB.name !== '未設定'
+      ? charB.name
+      : buildDuoCharacterSummaryCore(charB.data, config).split('・').slice(0, 2).join('');
+    const inter = getDuoInteraction(state.duo.interaction);
+    const layout = getDuoLayout(state.duo.layout);
+    const ctxLabel = (inter && inter.label) || (layout && layout.label) || '2人';
+    return `【2人】${labelA || 'キャラA'}×${labelB || 'キャラB'}（${ctxLabel}）`;
+  }
   const shortLabel = (catKey, id) => {
     const lbl = findLabelFromConfig(config, catKey, id) || '';
     return lbl.replace(/（.*?）/g, '').trim();

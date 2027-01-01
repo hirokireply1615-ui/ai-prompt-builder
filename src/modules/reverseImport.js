@@ -143,7 +143,7 @@ export function parseReversePrompt(raw, { categories = {}, catToStateKey = {}, e
       .replace(/^against a backdrop of\s+/i, '')
       .replace(/^wearing\s+/i, '')
       .trim();
-    if (!normTok) return;
+    if (!normTok || normTok === 'solo') return;
 
     const arHit = arRules.find(([re]) => re.test(normTok));
     if (arHit) {

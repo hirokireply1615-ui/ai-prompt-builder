@@ -13,6 +13,8 @@ import {
   buildAutoRecordTitleCore
 } from '../modules/storage.js';
 import { normalizeStyleDna } from '../modules/styleDna.js';
+import { resolveColorBalancePalette } from '../modules/colorHarmony.js';
+import { findLabelFromConfig } from '../modules/promptBuilder.js';
 import { escapeHtml, setupTwoStepConfirm, downloadBlobFile } from './domUtils.js';
 
 export function createRecordsModal(ctx) {
@@ -71,10 +73,20 @@ export function createRecordsModal(ctx) {
       const recState = (rec && rec.state && typeof rec.state === 'object') ? rec.state : {};
       const recStep = recState.step || 1;
       const stepBadgeColor = recStep === 1 ? 'bg-indigo-100 text-indigo-700' : recStep === 2 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700';
+      const isDuoRec = Boolean(recState.duo && recState.duo.enabled);
+      const pal = resolveColorBalancePalette(recState, {
+        findLabel: (cat, id) => findLabelFromConfig(getConfig(), cat, id)
+      });
       card.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
+            <span class="inline-flex items-center gap-0.5 shrink-0" title="配色スウォッチ（髪・瞳・服）">
+              <span class="w-2.5 h-2.5 rounded-full border border-black/15" style="background-color:${pal.subHex}"></span>
+              <span class="w-2.5 h-2.5 rounded-full border border-black/15" style="background-color:${pal.accHex}"></span>
+              <span class="w-2.5 h-2.5 rounded-full border border-black/15" style="background-color:${pal.mainHex}"></span>
+            </span>
             <span class="px-2 py-0.5 text-[10px] font-bold rounded ${stepBadgeColor}">Step ${recStep}</span>
+            ${isDuoRec ? '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-800">👥 2人</span>' : ''}
             <span class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(rec.name)}</span>
             <span class="text-[10px] text-slate-400">${escapeHtml(rec.version || APP_VERSION)}</span>
           </div>
@@ -86,6 +98,8 @@ export function createRecordsModal(ctx) {
           <button type="button" class="btn-rec-load px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition-colors">呼び出す（復元）</button>
           <button type="button" class="btn-rec-step2 px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-medium transition-colors">復元してStep②へ</button>
           <button type="button" class="btn-rec-step3 px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-medium transition-colors">復元してStep③へ</button>
+          <button type="button" class="btn-rec-duo-a px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold transition-colors">👥 キャラAにセット</button>
+          <button type="button" class="btn-rec-duo-b px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-semibold transition-colors">👥 キャラBにセット</button>
           <button type="button" class="btn-rec-part-char px-2.5 py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-medium transition-colors">髪・顔だけ</button>
           <button type="button" class="btn-rec-part-action px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 text-xs font-medium transition-colors">衣装・ポーズだけ</button>
           <button type="button" class="btn-rec-part-bg px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-medium transition-colors">背景・光だけ</button>
@@ -118,6 +132,12 @@ export function createRecordsModal(ctx) {
       card.querySelector('.btn-rec-load').addEventListener('click', () => restoreAndGo(0));
       card.querySelector('.btn-rec-step2').addEventListener('click', () => restoreAndGo(2));
       card.querySelector('.btn-rec-step3').addEventListener('click', () => restoreAndGo(3));
+      card.querySelector('.btn-rec-duo-a').addEventListener('click', () => {
+        if (typeof ctx.assignRecordToDuoSlot === 'function') ctx.assignRecordToDuoSlot('A', rec);
+      });
+      card.querySelector('.btn-rec-duo-b').addEventListener('click', () => {
+        if (typeof ctx.assignRecordToDuoSlot === 'function') ctx.assignRecordToDuoSlot('B', rec);
+      });
 
       const restorePart = (keys, partLabel) => {
         ctx.pushHistory();
@@ -398,6 +418,7 @@ export function createRecordsModal(ctx) {
   }
 
   return {
+    getSavedRecords: () => savedRecords,
     updateRecordsBadge,
     buildAutoRecordTitle,
     renderRecordsModal,

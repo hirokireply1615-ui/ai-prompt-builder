@@ -418,3 +418,28 @@ export function buildViewerDistanceGuideMessage(modeId) {
     text: formatConciseGuideText(`${mode.label}：${mode.desc}`, 74)
   };
 }
+
+export function buildDuoModeGuideMessage(enabled) {
+  if (enabled) {
+    return {
+      mood: 'excited',
+      label: '2人シーン',
+      text: '2人シーンモードON！左右スロットにキャラA/Bをセットすると、混ざり防止アンカー付きで描き分けられるよ。'
+    };
+  }
+  return {
+    mood: 'neutral',
+    label: '1人モード',
+    text: '1人制作モードに戻したよ。2人スロットの選択内容は保持されているから、いつでもまた切り替えられるよ。'
+  };
+}
+
+export function buildDuoInteractionGuideMessage(interaction) {
+  if (!interaction || !interaction.label) return null;
+  const mood = GUIDE_MOOD_LABELS[interaction.mood] ? interaction.mood : 'happy';
+  return {
+    mood,
+    label: '2人関係',
+    text: formatConciseGuideText(`「${interaction.label}」：${interaction.desc || ''}`, 72)
+  };
+}

@@ -19,9 +19,13 @@ export function createPresetsAndDictModal(ctx) {
       card.type = 'button';
       card.className = 'text-left p-3.5 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 transition-all space-y-1';
       const stepBadgeColor = p.step === 1 ? 'bg-indigo-100 text-indigo-700' : p.step === 2 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700';
+      const isDuoPreset = Boolean(p.state && p.state.duo && p.state.duo.enabled);
       card.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <span class="px-2 py-0.5 text-[10px] font-bold rounded ${stepBadgeColor}">Step ${p.step}</span>
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-0.5 text-[10px] font-bold rounded ${stepBadgeColor}">Step ${p.step}</span>
+            ${isDuoPreset ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-800">👥 2人</span>' : ''}
+          </div>
         </div>
         <div class="text-xs sm:text-sm font-bold text-slate-900">${escapeHtml(p.title)}</div>
         <div class="text-[11px] text-slate-500">${escapeHtml(p.desc)}</div>

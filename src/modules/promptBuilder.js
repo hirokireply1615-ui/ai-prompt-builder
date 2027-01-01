@@ -9,6 +9,18 @@ import { getActiveConflictsForState } from './compatibility.js';
 import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES, toSdxlTagFallback } from './sdxlTagMap.js';
 import { buildCustomSheetTagCore } from './actingDirector.js';
 import { getViewerDistanceMode, getViewerDistancePromptCue } from './viewerDistance.js';
+import {
+  normalizeDuoState,
+  getDuoLayout,
+  getDuoInteraction,
+  resolveDuoCharacter,
+  isEmptyCharacterData,
+  detectDuoColorBleedRisk,
+  stripSoloNegativeTokens,
+  synthesizeDuoCountTag,
+  buildDuoCharacterPhraseCore,
+  buildDuoCharacterSummaryCore
+} from './duoScene.js';
 export { COMPACT_TAG_OVERRIDES };
 
 const COMPACT_KEEP_ALL_CATS = new Set([
@@ -146,6 +158,37 @@ export function buildJapaneseRecipeCore(state, config) {
   const isOnlyStep1 = ex[1] && !ex[2] && !ex[3];
   const groups = [];
   const labelsOf = (catKey, val) => (Array.isArray(val) ? val : [val]).map(id => findLabelFromConfig(config, catKey, id)).filter(Boolean);
+
+  if (state.duo && state.duo.enabled) {
+    const duo = normalizeDuoState(state.duo);
+    const layout = getDuoLayout(duo.layout);
+    const inter = getDuoInteraction(duo.interaction);
+    const charA = resolveDuoCharacter(state, 'A');
+    const charB = resolveDuoCharacter(state, 'B');
+    groups.push(`【2人シーン】${layout.label}${inter ? `・${inter.label}` : ''}`);
+    const sLabels = [
+      ...labelsOf('style', state.style),
+      ...labelsOf('linework', state.linework),
+      ...labelsOf('shadingBoundary', state.shadingBoundary),
+      ...labelsOf('proportion', state.proportion)
+    ];
+    if (sLabels.length) groups.push(`【画風】${sLabels.join('・')}`);
+    groups.push(`【キャラA】${buildDuoCharacterSummaryCore(charA.data, config)}`);
+    groups.push(`【キャラB】${buildDuoCharacterSummaryCore(charB.data, config)}`);
+    const bgLabels = state.whiteBg
+      ? ['白背景']
+      : [
+          ...labelsOf('background', state.background),
+          ...labelsOf('lighting', state.lighting),
+          ...labelsOf('effect', state.effect)
+        ];
+    if (bgLabels.length) groups.push(`【背景・光】${bgLabels.join('・')}`);
+    if (state.aspectRatio) {
+      const arLbl = findLabelFromConfig(config, 'aspectRatio', state.aspectRatio);
+      if (arLbl) groups.push(`【比率】${arLbl}`);
+    }
+    return groups.join(' ／ ');
+  }
 
   if (state.styleDna && state.styleDna.enabled && state.styleDna.parsed) {
     const activeAxesLabels = getActiveDnaAxesLabels(state.styleDna);
@@ -294,7 +337,14 @@ export function getStep1PartsCore(state, config) {
   }
 
   const b3Parts = [];
-  if (state.gender) b3Parts.push(tag('gender', state.gender));
+  if (state.gender) {
+    const rawGenderTag = tag('gender', state.gender);
+    if (rawGenderTag) {
+      const cleanedGender = rawGenderTag.replace(/,\s*solo\b/gi, '').replace(/\bsolo\b,?\s*/gi, '').trim();
+      if (cleanedGender) b3Parts.push(cleanedGender);
+      if (!(state.duo && state.duo.enabled)) b3Parts.push('solo');
+    }
+  }
   if (state.hairColor) b3Parts.push(tag('hairColor', state.hairColor));
   if (state.hairColorPattern) b3Parts.push(tag('hairColorPattern', state.hairColorPattern));
   if (state.hairSheen) b3Parts.push(tag('hairSheen', state.hairSheen));
@@ -358,7 +408,8 @@ export function getOutfitPartsArrayCore(state, config) {
 }
 
 export function getEffectiveNegativeTextCore(state) {
-  const base = (state.negativeText || '').trim();
+  const rawBase = (state.negativeText || '').trim();
+  const base = (state.duo && state.duo.enabled) ? stripSoloNegativeTokens(rawBase) : rawBase;
   const extraList = [];
   if (state.subtractionMode) extraList.push(...SUBTRACTION_NEG_TOKENS);
   if (state.style === 'st20' || state.style === 'st21') extraList.push(...PIXEL_ART_NEG_TOKENS);
@@ -517,10 +568,91 @@ export function buildPromptBlocksCore(state, config) {
   }
   if (state.bgExtra && state.bgExtra.trim()) b5Parts.push(state.bgExtra.trim());
 
+  const isDuo = Boolean(state.duo && state.duo.enabled);
   const resultBlocks = [];
   if (state.customPrefix && state.customPrefix.trim()) {
     resultBlocks.push({ role: 'prefix', label: '先頭追記', text: state.customPrefix.trim(), color: 'bg-indigo-100 text-indigo-800 border-indigo-200' });
   }
+  if (isDuo) {
+    const duo = normalizeDuoState(state.duo);
+    const layout = getDuoLayout(duo.layout);
+    const interaction = getDuoInteraction(duo.interaction);
+    const charA = resolveDuoCharacter(state, 'A');
+    const charB = resolveDuoCharacter(state, 'B');
+
+    // Shared style block (omit single-character sheetMode)
+    const duoStyleParts = [];
+    if (state.deliverable) duoStyleParts.push(tag('deliverable', state.deliverable));
+    if (state.extendedMode && state.emitNsfwTag && !['ag1', 'ag2'].includes(charA.data.ageGroup) && !['ag1', 'ag2'].includes(charB.data.ageGroup)) {
+      duoStyleParts.push('nsfw');
+    }
+    if (dialect === 'sdxl_nai' && state.baseQuality && config.baseQuality) {
+      duoStyleParts.push(config.baseQuality);
+    }
+    if (isDnaAxisLocked(state.styleDna, 'style') && dnaCompiled && dnaCompiled.styleText) {
+      duoStyleParts.push(dnaCompiled.styleText);
+    } else {
+      const rawStyleTag = state.style ? findRawTagFromConfig(config, 'style', state.style, dialect) : '';
+      if (state.style) duoStyleParts.push(tag('style', state.style));
+      const skipLinework = isCompact && rawStyleTag && /\b(lineart|line art|ink lines?|outlines?|clean lines?|pencil-and-ink)\b/i.test(rawStyleTag);
+      if (state.linework && !skipLinework) duoStyleParts.push(tag('linework', state.linework));
+      const skipShading = isCompact && rawStyleTag && /\b(cel[- ]shad|two-tone cel|watercolor|impasto|thick paint|soft shad|painterly)/i.test(rawStyleTag);
+      if (state.shadingBoundary && !skipShading) duoStyleParts.push(tag('shadingBoundary', state.shadingBoundary));
+      (state.finishing || []).forEach(id => { const t = tag('finishing', id); if (t) duoStyleParts.push(t); });
+    }
+    if (state.proportion) duoStyleParts.push(tag('proportion', state.proportion));
+    if (state.styleExtra && state.styleExtra.trim()) duoStyleParts.push(state.styleExtra.trim());
+    if (dnaColorLocked && dnaCompiled.colorText) duoStyleParts.push(dnaCompiled.colorText);
+    if (duoStyleParts.filter(Boolean).length) {
+      resultBlocks.push({ role: 'style', label: '① 品質・塗り', text: duoStyleParts.filter(Boolean).join(', '), color: 'bg-violet-100 text-violet-800 border-violet-200' });
+    }
+
+    if (b2Parts.filter(Boolean).length) {
+      resultBlocks.push({ role: 'composition', label: '② 構図', text: b2Parts.filter(Boolean).join(', '), color: 'bg-blue-100 text-blue-800 border-blue-200' });
+    }
+
+    const countTag = synthesizeDuoCountTag(charA.data, charB.data, dialect, isCompact);
+    const layoutText = isSdxl ? layout.sdxl : (isCompact ? layout.compact : layout.detailed);
+    const interText = interaction ? (isSdxl ? interaction.sdxl : (isCompact ? interaction.compact : interaction.detailed)) : '';
+    const duoRelParts = [countTag, layoutText, interText].filter(Boolean);
+    resultBlocks.push({ role: 'subject', label: '③ 2人構成・関係', text: duoRelParts.join(', '), color: 'bg-amber-100 text-amber-800 border-amber-200' });
+
+    const phraseA = buildDuoCharacterPhraseCore(charA.data, config, { dialect, isCompact, poseNote: charA.poseNote });
+    const phraseB = buildDuoCharacterPhraseCore(charB.data, config, { dialect, isCompact, poseNote: charB.poseNote });
+    const textA = isSdxl ? phraseA : `${layout.anchorA}: ${phraseA}`;
+    const textB = isSdxl ? phraseB : `${layout.anchorB}: ${phraseB}`;
+    resultBlocks.push({
+      role: 'char_a',
+      label: '👤 キャラA（左）',
+      gptHeading: layout.gptHeadingA,
+      text: textA,
+      color: 'bg-indigo-100 text-indigo-800 border-indigo-200'
+    });
+    resultBlocks.push({
+      role: 'char_b',
+      label: '👤 キャラB（右）',
+      gptHeading: layout.gptHeadingB,
+      text: textB,
+      color: 'bg-rose-100 text-rose-800 border-rose-200'
+    });
+
+    if (duo.antiBleed !== false && !isSdxl) {
+      resultBlocks.push({
+        role: 'duo_guard',
+        label: '🛡 混ざり防止',
+        text: isCompact
+          ? 'keep both characters distinct in hair, eyes, and outfits'
+          : 'keep both characters clearly distinct with separate hair colors, eye colors, faces, and outfits',
+        color: 'bg-teal-100 text-teal-800 border-teal-200'
+      });
+    }
+
+    if (state.whiteBg) {
+      resultBlocks.push({ role: 'scene', label: '白背景', text: whiteBgTag, color: 'bg-slate-100 text-slate-700 border-slate-300' });
+    } else if (b5Parts.filter(Boolean).length) {
+      resultBlocks.push({ role: 'scene', label: '⑤ 背景・光', text: b5Parts.filter(Boolean).join(', '), color: 'bg-emerald-100 text-emerald-800 border-emerald-200' });
+    }
+  } else {
   if (ex[1]) {
     resultBlocks.push({ role: 'style', label: '① 品質・塗り', text: b1Parts.filter(Boolean).join(', '), color: 'bg-violet-100 text-violet-800 border-violet-200' });
   }
@@ -576,6 +708,7 @@ export function buildPromptBlocksCore(state, config) {
     resultBlocks.push({ role: 'scene', label: '⑤ 背景・光', text: b5Parts.filter(Boolean).join(', '), color: 'bg-emerald-100 text-emerald-800 border-emerald-200' });
   } else if (ex[1] && ex[2] && state.whiteBg) {
     resultBlocks.push({ role: 'scene', label: '白背景', text: whiteBgTag, color: 'bg-slate-100 text-slate-700 border-slate-300' });
+  }
   }
 
   const negClean = getEffectiveNegativeTextCore(state);
@@ -639,6 +772,9 @@ const GPT_ROLE_LABELS = {
   subject: 'Subject',
   composition: 'Composition',
   action: 'Pose & Outfit',
+  char_a: 'Character A (Left)',
+  char_b: 'Character B (Right)',
+  duo_guard: 'Separation',
   scene: 'Scene & Lighting',
   aspect: 'Aspect Ratio'
 };
@@ -646,7 +782,7 @@ const GPT_ROLE_LABELS = {
 export function formatPromptBlocksCore(blocks = [], dialect = 'gemini_flux') {
   const valid = (Array.isArray(blocks) ? blocks : [])
     .filter(b => b && typeof b.text === 'string' && b.text.trim())
-    .map(b => ({ role: b.role || '', text: b.text.trim() }));
+    .map(b => ({ role: b.role || '', gptHeading: b.gptHeading || '', text: b.text.trim() }));
   if (valid.length === 0) return '';
 
   if (dialect === 'gpt_image') {
@@ -661,8 +797,9 @@ export function formatPromptBlocksCore(blocks = [], dialect = 'gemini_flux') {
         lines.push(`Pose & Outfit: ${groupedStep1.join(', ')}`);
         groupedStep1.length = 0;
       }
-      if (GPT_ROLE_LABELS[b.role]) {
-        lines.push(`${GPT_ROLE_LABELS[b.role]}: ${b.text}`);
+      const heading = b.gptHeading || GPT_ROLE_LABELS[b.role];
+      if (heading) {
+        lines.push(`${heading}: ${b.text}`);
       } else {
         lines.push(b.text);
       }
@@ -808,10 +945,22 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
   const safeText = String(text || '');
   const dialect = state.modelDialect || 'gemini_flux';
   const isCompact = state.promptDensity !== 'detailed';
-  const fluxMax = isCompact ? 110 : 180;
-  const generalMax = isCompact ? 100 : 160;
-  const slimThreshold = isCompact ? 80 : 160;
+  const isDuo = Boolean(state.duo && state.duo.enabled);
+  const fluxMax = isDuo ? (isCompact ? 160 : 230) : (isCompact ? 110 : 180);
+  const generalMax = isDuo ? (isCompact ? 150 : 210) : (isCompact ? 100 : 160);
+  const slimThreshold = isDuo ? (isCompact ? 130 : 210) : (isCompact ? 80 : 160);
   const warnings = [];
+  const ex = state.extractSteps || { 1: true, 2: true, 3: true };
+  const jpRe = /[\u3040-\u30ff\u3400-\u9fff]/;
+  const freeFields = [
+    state.styleExtra, state.compExtra, state.charExtra,
+    state.actionExtra, state.bgExtra, state.customPrefix, state.customSuffix,
+    ...(isDuo ? [state.duo?.slotA?.poseNote, state.duo?.slotB?.poseNote] : [])
+  ];
+  const hasJpFreeInput = freeFields.some(v => v && jpRe.test(String(v)));
+  const infoNote = (dialect === 'gemini_flux' && hasJpFreeInput)
+    ? '自由入力に日本語が含まれています：Gemini / ChatGPT では反映されますが、FLUX / Ideogram では英語表記を推奨します'
+    : '';
 
   if (/\b(masterpiece|best quality|highly detailed|epic|beautiful)\b/i.test(safeText)) {
     warnings.push('「masterpiece / highly detailed / epic」等の抽象評価語が含まれています。物理名詞への置換を推奨します');
@@ -825,26 +974,36 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
   if (/\b\d+%|rule of thirds/i.test(safeText)) {
     warnings.push('抽象比率(%/rule of thirds)は誤認されやすいため、領域対比（far right quarter 等）を推奨します');
   }
-  if (dialect === 'sdxl_nai' || dialect === 'midjourney') {
-    const jpRe = /[\u3040-\u30ff\u3400-\u9fff]/;
-    const freeFields = [
-      state.styleExtra, state.compExtra, state.charExtra,
-      state.actionExtra, state.bgExtra, state.customPrefix, state.customSuffix
-    ];
-    if (freeFields.some(v => v && jpRe.test(String(v)))) {
-      warnings.push('自由入力に日本語が含まれています。NovelAI / SDXL / Midjourney では英語タグで書くと反映精度が上がります');
+  if ((dialect === 'sdxl_nai' || dialect === 'midjourney') && hasJpFreeInput) {
+    warnings.push('自由入力に日本語が含まれています。NovelAI / SDXL / Midjourney では英語タグで書くと反映精度が上がります');
+  }
+  if (!isDuo && state.step === 1 && state.sheetMode && (ex[2] || ex[3])) {
+    warnings.push('「シート形式」はプロンプト抽出範囲を「①のみ」にすると反映されます');
+  }
+  if (isDuo) {
+    const charA = resolveDuoCharacter(state, 'A');
+    const charB = resolveDuoCharacter(state, 'B');
+    if (isEmptyCharacterData(charB.data)) {
+      warnings.push('2人目（キャラB）が未設定です。テンプレート・ランダム・作成記録からセットしてください');
+    }
+    if (state.includeNegative && getActiveNegativePackIds(state.negativeText || '').includes('np_solo_crop')) {
+      warnings.push('2人シーン中は「人数増え・体切れ」パック（multiple people 等）の併用を解除するのがおすすめです（出力時は自動除外）');
+    }
+    const bleed = detectDuoColorBleedRisk(charA.data, charB.data);
+    if (bleed.hasRisk) {
+      warnings.push(bleed.reason);
     }
   }
   if ((state.lighting || []).length >= 3) {
     warnings.push('光源が3つ以上選択されています。単一主光源＋リムライト程度に絞ると立体感が安定します');
   }
   if (dialect === 'gemini_flux' && wordCount > fluxMax) {
-    warnings.push(`現在${wordCount}語です（FLUX/T5系は${isCompact ? '30〜80語' : '180語以下'}前後が最も安定します）`);
+    warnings.push(`現在${wordCount}語です（FLUX/T5系は${isDuo ? (isCompact ? '160語以下' : '230語以下') : (isCompact ? '30〜80語' : '180語以下')}前後が最も安定します）`);
   }
   if (state.step === 3 && !state.subtractionMode && (state.effect || []).length >= 3) {
     warnings.push('エフェクトが3個以上選択されています。引き算モードで情報を絞ると主役が際立ちます');
   }
-  if (state.step >= 2 && !state.candidGaze && state.viewerDistance !== 'talk' && state.viewerDistance !== 'pov' && /looking at viewer/i.test(safeText)) {
+  if (!isDuo && state.step >= 2 && !state.candidGaze && state.viewerDistance !== 'talk' && state.viewerDistance !== 'pov' && /looking at viewer/i.test(safeText)) {
     warnings.push('Step②/③では「脱カメラ目線（没頭）」をオンにすると自然な一枚絵になります');
   }
   if (state.aspectRatio === 'ar_landscape' && (state.composition || []).includes('cp1')) {
@@ -915,23 +1074,38 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
     + sumTags('deliverable', state.deliverable) + sumTags('style', state.style) + sumTags('linework', state.linework)
     + sumTags('shadingBoundary', state.shadingBoundary) + sumTags('proportion', state.proportion)
     + sumTags('finishing', state.finishing) + cntWords(state.styleExtra);
-  const wSubj = sumTags('gender', state.gender) + sumTags('ageGroup', state.ageGroup)
-    + sumTags('bodyType', state.bodyType) + sumTags('skinTone', state.skinTone) + sumTags('skinTexture', state.skinTexture) + sumTags('skinBlush', state.skinBlush) + sumTags('bodyParts', state.bodyParts) + sumTags('bodySide', state.bodySide) + sumTags('facialHair', state.facialHair)
-    + sumTags('hairColor', state.hairColor) + sumTags('hairColorPattern', state.hairColorPattern) + sumTags('hairSheen', state.hairSheen) + sumTags('hairSide', state.hairSide) + sumTags('hairLength', state.hairLength)
-    + sumTags('hairTexture', state.hairTexture) + sumTags('hairBangs', state.hairBangs)
-    + sumTags('hairArrange', state.hairArrange) + sumTags('hairAnime', state.hairAnime)
-    + sumTags('eyes', state.eyes) + sumTags('eyePupil', state.eyePupil)
-    + sumTags('eyeColor', state.eyeColor) + sumTags('eyelashShape', state.eyelashShape)
-    + sumTags('eyelashColor', state.eyelashColor) + sumTags('charTraits', state.charTraits)
-    + sumTags('expression', state.expression) + sumTags('mangaMarks', state.mangaMarks)
-    + sumTags('pose', state.pose) + sumTags('gaze', state.gaze)
-    + sumTags('motionCue', state.motionCue) + sumTags('composition', state.composition)
-    + sumTags('negativeSpace', state.negativeSpace)
-    + cntWords(getViewerDistancePromptCue(state.viewerDistance, dialect, isCompact))
-    + cntWords(state.charExtra) + cntWords(state.compExtra) + cntWords(state.actionExtra);
-  const wOutfit = sumTags('outfitColor', state.outfitColor) + sumTags('outfitColorPattern', state.outfitColorPattern) + sumTags('outfit', state.outfit) + sumTags('outfitParts', state.outfitParts)
-    + sumTags('outfitBottom', state.outfitBottom) + sumTags('outfitGear', state.outfitGear)
-    + sumTags('outfitMaterial', state.outfitMaterial) + sumTags('heldItem', state.heldItem);
+  let wSubj;
+  let wOutfit;
+  if (isDuo) {
+    const charA = resolveDuoCharacter(state, 'A');
+    const charB = resolveDuoCharacter(state, 'B');
+    const phraseA = buildDuoCharacterPhraseCore(charA.data, config, { dialect, isCompact, poseNote: charA.poseNote });
+    const phraseB = buildDuoCharacterPhraseCore(charB.data, config, { dialect, isCompact, poseNote: charB.poseNote });
+    const outfitSum = (d) => sumTags('outfitColor', d.outfitColor) + sumTags('outfit', d.outfit);
+    wOutfit = outfitSum(charA.data) + outfitSum(charB.data);
+    wSubj = Math.max(0, cntWords(phraseA) + cntWords(phraseB) - wOutfit)
+      + sumTags('composition', state.composition) + sumTags('negativeSpace', state.negativeSpace)
+      + cntWords(getViewerDistancePromptCue(state.viewerDistance, dialect, isCompact))
+      + cntWords(state.compExtra);
+  } else {
+    wSubj = sumTags('gender', state.gender) + sumTags('ageGroup', state.ageGroup)
+      + sumTags('bodyType', state.bodyType) + sumTags('skinTone', state.skinTone) + sumTags('skinTexture', state.skinTexture) + sumTags('skinBlush', state.skinBlush) + sumTags('bodyParts', state.bodyParts) + sumTags('bodySide', state.bodySide) + sumTags('facialHair', state.facialHair)
+      + sumTags('hairColor', state.hairColor) + sumTags('hairColorPattern', state.hairColorPattern) + sumTags('hairSheen', state.hairSheen) + sumTags('hairSide', state.hairSide) + sumTags('hairLength', state.hairLength)
+      + sumTags('hairTexture', state.hairTexture) + sumTags('hairBangs', state.hairBangs)
+      + sumTags('hairArrange', state.hairArrange) + sumTags('hairAnime', state.hairAnime)
+      + sumTags('eyes', state.eyes) + sumTags('eyePupil', state.eyePupil)
+      + sumTags('eyeColor', state.eyeColor) + sumTags('eyelashShape', state.eyelashShape)
+      + sumTags('eyelashColor', state.eyelashColor) + sumTags('charTraits', state.charTraits)
+      + sumTags('expression', state.expression) + sumTags('mangaMarks', state.mangaMarks)
+      + sumTags('pose', state.pose) + sumTags('gaze', state.gaze)
+      + sumTags('motionCue', state.motionCue) + sumTags('composition', state.composition)
+      + sumTags('negativeSpace', state.negativeSpace)
+      + cntWords(getViewerDistancePromptCue(state.viewerDistance, dialect, isCompact))
+      + cntWords(state.charExtra) + cntWords(state.compExtra) + cntWords(state.actionExtra);
+    wOutfit = sumTags('outfitColor', state.outfitColor) + sumTags('outfitColorPattern', state.outfitColorPattern) + sumTags('outfit', state.outfit) + sumTags('outfitParts', state.outfitParts)
+      + sumTags('outfitBottom', state.outfitBottom) + sumTags('outfitGear', state.outfitGear)
+      + sumTags('outfitMaterial', state.outfitMaterial) + sumTags('heldItem', state.heldItem);
+  }
   const wLight = (state.whiteBg ? 0 : sumTags('lighting', state.lighting))
     + sumTags('colorPalette', state.colorPalette) + sumTags('texture', state.texture)
     + (state.hexMainEnabled ? cntWords(state.hexMainTarget) + 2 : 0)
@@ -952,6 +1126,7 @@ export function evaluatePromptLintCore(state, config, text = '', wordCount = 0) 
     activeConflicts,
     status,
     message,
+    infoNote,
     showSlimBtn: wordCount > slimThreshold,
     showFixBtn: activeConflicts.length > 0,
     budget: {
