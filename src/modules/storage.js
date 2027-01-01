@@ -54,6 +54,13 @@ export const LEGACY_HAIR_MAP = {
   hs16: { hairArrange: ['ha3'] }
 };
 
+export const LEGACY_POSE_MAP = {
+  ps38: 'ps32',
+  ps39: 'ps13',
+  ps40: 'ps34',
+  ps41: 'ps7'
+};
+
 export function createBlankAppState(defaultNegative = DEFAULT_CONFIG.defaultNegative) {
   return {
     step: 1,
@@ -75,6 +82,7 @@ export function createBlankAppState(defaultNegative = DEFAULT_CONFIG.defaultNega
     style: '',
     styleExtra: '',
     sheetMode: '',
+    customSheetExpressions: [],
     composition: [],
     compExtra: '',
     gender: '',
@@ -199,7 +207,11 @@ export function mergeWithDefaultConfig(saved) {
         merged.categories[catKey].exclusiveGroups = JSON.parse(JSON.stringify(defCat.exclusiveGroups));
       }
       const defMap = new Map(defCat.items.map(i => [i.id, i]));
-      merged.categories[catKey].items = merged.categories[catKey].items.map(it => {
+      const retiredPoseIds = catKey === 'pose' ? new Set(Object.keys(LEGACY_POSE_MAP)) : null;
+      const sourceItems = retiredPoseIds
+        ? merged.categories[catKey].items.filter(it => !retiredPoseIds.has(it.id))
+        : merged.categories[catKey].items;
+      merged.categories[catKey].items = sourceItems.map(it => {
         const d = defMap.get(it.id);
         return d ? { ...d, ...it, desc: it.desc || d.desc, tagSdxl: it.tagSdxl || d.tagSdxl, presetLine: d.presetLine !== undefined ? d.presetLine : it.presetLine, presetFinish: d.presetFinish || it.presetFinish, genre: d.genre || it.genre, svg: d.svg || it.svg, swatch: it.swatch || d.swatch, swatches: it.swatches || d.swatches } : it;
       });
@@ -342,6 +354,31 @@ export function migrateLegacyHairState(st) {
   const arrayKeys = ['finishing','texture','composition','hairArrange','hairTexture','hairAnime','eyes','eyePupil','eyeColor','pose','mangaMarks','outfitParts','outfitBottom','outfitGear','outfitMaterial','charTraits','heldItem','motionCue','lighting','effect'];
   arrayKeys.forEach(k => { if (!Array.isArray(st[k])) st[k] = []; });
   if (!st.step1OutfitMode) st.step1OutfitMode = 'fixed';
+  if (!Array.isArray(st.customSheetExpressions)) st.customSheetExpressions = [];
+  if (Array.isArray(st.pose) && st.pose.length > 0) {
+    const remapped = [];
+    const seenPose = new Set();
+    st.pose.forEach(id => {
+      const nextId = LEGACY_POSE_MAP[id] || id;
+      if (nextId && !seenPose.has(nextId)) {
+        seenPose.add(nextId);
+        remapped.push(nextId);
+      }
+    });
+    st.pose = remapped;
+  }
+  if (st.tagWeights && typeof st.tagWeights === 'object') {
+    Object.entries(LEGACY_POSE_MAP).forEach(([oldId, newId]) => {
+      const oldKey = `pose:${oldId}`;
+      const newKey = `pose:${newId}`;
+      if (Object.prototype.hasOwnProperty.call(st.tagWeights, oldKey)) {
+        if (!Object.prototype.hasOwnProperty.call(st.tagWeights, newKey)) {
+          st.tagWeights[newKey] = st.tagWeights[oldKey];
+        }
+        delete st.tagWeights[oldKey];
+      }
+    });
+  }
   if (st.extendedMode === undefined) st.extendedMode = false;
   if (st.autoEnrich === undefined) st.autoEnrich = true;
   if (st.promptDensity === undefined) st.promptDensity = 'compact';

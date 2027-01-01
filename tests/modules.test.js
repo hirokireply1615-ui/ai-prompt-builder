@@ -40,8 +40,17 @@ import {
   buildToggleGuideMessage,
   buildDialectGuideMessage,
   buildDensityGuideMessage,
-  buildUiModeGuideMessage
+  buildUiModeGuideMessage,
+  buildActingComboGuideMessage
 } from '../src/modules/guideCompanion.js';
+import {
+  ACTING_COMBOS,
+  EXPRESSION_SHEET_SETS,
+  BATCH_EXPR_SETS,
+  resolveShortExpressionPhrase,
+  buildCustomSheetTagCore,
+  buildBatchExpressionPatchPromptsCore
+} from '../src/modules/actingDirector.js';
 import { createHistoryManager } from '../src/modules/history.js';
 import { computeChipGroupSignature } from '../src/ui/chipsView.js';
 
@@ -480,4 +489,67 @@ test('guideCompanion: density, UI mode, and new toggle guides return valid moods
     assert.ok(buildToggleGuideMessage(key, true));
     assert.ok(buildToggleGuideMessage(key, false));
   }
+});
+
+// --- ver2.60 pose conflicts, actingDirector & guideCompanion tests ---
+test('compatibility: detects pose x framing conflicts and new hand-busy poses (ps48/ps50)', () => {
+  for (const framing of ['cp4', 'cp11']) {
+    for (const fullPose of ['ps33', 'ps44', 'ps47', 'ps10']) {
+      assert.ok(
+        getConflictReasonForState({ composition: [framing] }, 'pose', fullPose),
+        `expected conflict for ${framing} x pose:${fullPose}`
+      );
+      assert.ok(
+        getConflictReasonForState({ pose: [fullPose] }, 'composition', framing),
+        `expected reverse conflict for pose:${fullPose} x composition:${framing}`
+      );
+    }
+  }
+  for (const busyPose of ['ps48', 'ps50']) {
+    assert.ok(getConflictReasonForState({ pose: [busyPose] }, 'heldItem', 'hi1'));
+  }
+  assert.equal(getConflictReasonForState({ composition: ['cp2'] }, 'pose', 'ps48'), '');
+});
+
+test('actingDirector: resolves short phrases, builds custom sm3/sm4 sheet tags, and creates batch expression patches', () => {
+  const natPhrase = resolveShortExpressionPhrase('ex2', DEFAULT_CONFIG, 'gemini_flux');
+  const sdxlPhrase = resolveShortExpressionPhrase('ex2', DEFAULT_CONFIG, 'sdxl_nai');
+  assert.ok(natPhrase.length > 0);
+  assert.ok(sdxlPhrase.length > 0);
+
+  // sm4 4-panel -> 2x2 grid, 6-panel -> 3x2 grid
+  const sm4Four = buildCustomSheetTagCore('sm4', ['ex1', 'ex2', 'ex3', 'ex5'], DEFAULT_CONFIG, 'gemini_flux');
+  assert.ok(sm4Four && sm4Four.includes('2x2 grid') && sm4Four.includes('4'));
+  const sm4SixSdxl = buildCustomSheetTagCore('sm4', EXPRESSION_SHEET_SETS.standard6.ids, DEFAULT_CONFIG, 'sdxl_nai');
+  assert.ok(sm4SixSdxl && sm4SixSdxl.includes('3x2 grid') && sm4SixSdxl.includes('6 portraits'));
+  // invalid count / empty fallback
+  assert.equal(buildCustomSheetTagCore('sm4', ['ex1'], DEFAULT_CONFIG), null);
+  assert.equal(buildCustomSheetTagCore('sm4', [], DEFAULT_CONFIG), null);
+
+  // sm3 requires exactly 3
+  const sm3 = buildCustomSheetTagCore('sm3', ['ex2', 'ex5', 'ex8'], DEFAULT_CONFIG, 'gemini_flux');
+  assert.ok(sm3 && sm3.includes('three expression close-up portraits'));
+  assert.equal(buildCustomSheetTagCore('sm3', ['ex2', 'ex5'], DEFAULT_CONFIG), null);
+
+  // Batch expression patch prompts (max 6, deduped, note included)
+  const batch = buildBatchExpressionPatchPromptsCore(
+    { modelDialect: 'gemini_flux', promptDensity: 'compact' },
+    DEFAULT_CONFIG,
+    [...BATCH_EXPR_SETS.basic6.ids, 'ex1', 'ex4'],
+    '少し赤面'
+  );
+  assert.equal(batch.items.length, 6);
+  assert.ok(batch.items[0].prompt.includes('【表情差分 1/6：'));
+  assert.ok(batch.items[0].prompt.includes('少し赤面'));
+  assert.ok(batch.combinedText.includes('---'));
+  assert.equal(buildBatchExpressionPatchPromptsCore({}, DEFAULT_CONFIG, []), null);
+});
+
+test('guideCompanion: buildActingComboGuideMessage returns valid mood/label/text for all 8 combos', () => {
+  assert.equal(ACTING_COMBOS.length, 8);
+  for (const combo of ACTING_COMBOS) {
+    const msg = buildActingComboGuideMessage(combo);
+    assert.ok(msg && GUIDE_MOOD_LABELS[msg.mood] && msg.label && msg.text.includes(combo.label));
+  }
+  assert.equal(buildActingComboGuideMessage(null), null);
 });

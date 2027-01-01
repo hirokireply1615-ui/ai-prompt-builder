@@ -580,6 +580,20 @@
         <div id="step1-sheet-modes" class="mb-3 pb-3 border-b border-slate-100">
           <div class="text-xs font-medium text-slate-600 mb-2">シート形式（ステップ①専用）</div>
           <div id="chips-sheet-mode" class="flex flex-wrap gap-2"></div>
+          <div id="custom-sheet-expr-box" class="hidden mt-3 p-2.5 rounded-xl bg-blue-50/60 border border-blue-200/80 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-blue-900">表情パネルの中身をカスタム（任意）</div>
+              <span id="custom-sheet-expr-count" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-700">標準おまかせ</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" data-sheet-expr-preset="standard6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">基本6種</button>
+              <button type="button" data-sheet-expr-preset="cool6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">クール6種</button>
+              <button type="button" data-sheet-expr-preset="cute6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">元気・ツンデレ6種</button>
+              <button type="button" data-sheet-expr-preset="drama6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">感情ドラマ6種</button>
+              <button type="button" id="btn-reset-sheet-expr" class="px-2 py-0.5 rounded-md text-[10px] font-medium text-slate-500 hover:text-rose-600 transition-colors">標準に戻す</button>
+            </div>
+            <div id="chips-custom-sheet-expr" class="flex flex-wrap gap-1.5"></div>
+          </div>
           <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
             <div class="text-xs font-bold text-slate-700">立ち絵・設定画の服装どうする？</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -867,6 +881,21 @@
           </div>
         </div>
 
+        <div id="acting-combo-bar" class="mb-3 p-2.5 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[11px] font-bold text-rose-900">🎬 ひとこと演技コンボ（ワンタップ仮セット）</div>
+            <span class="text-[10px] text-rose-700">手動選択済みの項目は上書きしません</span>
+          </div>
+          <div id="acting-combo-chips" class="flex flex-wrap gap-1.5"></div>
+          <div id="acting-provisional-bar" class="hidden flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-[11px] text-sky-900">
+            <span id="acting-provisional-text" class="font-semibold">仮セット中</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btn-confirm-acting-provisional" class="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold transition-colors">確定</button>
+              <button type="button" id="btn-clear-acting-provisional" class="px-2 py-0.5 rounded bg-white border border-sky-300 text-sky-800 hover:bg-sky-100 text-[10px] font-semibold transition-colors">戻す</button>
+            </div>
+          </div>
+        </div>
+
         <div class="mb-3">
           <label class="block text-xs font-medium text-slate-600 mb-1.5">表情・感情（ラジオ選択）</label>
           <div id="chips-expression" class="flex flex-wrap gap-1.5"></div>
@@ -885,7 +914,7 @@
             <div id="pose-genre-tabs" class="flex scroll-pills sm:flex-wrap gap-1 text-[11px] max-w-full">
               <button type="button" data-pose-genre="all" class="pose-genre-btn px-2 py-0.5 rounded-md font-semibold bg-rose-600 text-white">すべて</button>
               <button type="button" data-pose-genre="idol" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">魔法少女・アイドル</button>
-              <button type="button" data-pose-genre="daily" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">日常・生活</button>
+              <button type="button" data-pose-genre="daily" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">日常・仕草</button>
               <button type="button" data-pose-genre="basic" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">基本・立ち座り</button>
               <button type="button" data-pose-genre="action" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">バトル・4コマ</button>
             </div>
@@ -1281,6 +1310,25 @@
             <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
             <span>部分修正用プロンプトをコピー（同一性維持）</span>
           </button>
+          <div id="batch-expr-patch-box" class="pt-3 mt-2 border-t border-teal-200/80 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-teal-900">🎭 表情差分まとめて作成（最大6種）</div>
+              <span id="batch-expr-count" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-700">4種選択中</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" data-batch-expr-preset="basic4" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">基本4種</button>
+              <button type="button" data-batch-expr-preset="basic6" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">基本6種</button>
+              <button type="button" data-batch-expr-preset="cool4" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">クール4種</button>
+              <button type="button" data-batch-expr-preset="cute4" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">元気4種</button>
+              <button type="button" id="btn-clear-batch-expr" class="px-2 py-0.5 rounded-md text-[10px] font-medium text-slate-500 hover:text-rose-600 transition-colors">クリア</button>
+            </div>
+            <div id="batch-expr-chips" class="flex flex-wrap gap-1.5"></div>
+            <button type="button" id="btn-copy-batch-expr-all" class="w-full py-1.5 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>選んだ表情差分を一括コピー</span>
+            </button>
+            <div id="batch-expr-copy-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
         </details>
 
         <!-- Collapsible Advanced Settings & Fine-Tuning -->

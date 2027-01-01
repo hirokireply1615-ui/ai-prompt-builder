@@ -7,6 +7,7 @@ import {
 import { getActiveNegativePackIds } from './negativePacks.js';
 import { getActiveConflictsForState } from './compatibility.js';
 import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES, toSdxlTagFallback } from './sdxlTagMap.js';
+import { buildCustomSheetTagCore } from './actingDirector.js';
 export { COMPACT_TAG_OVERRIDES };
 
 const COMPACT_KEEP_ALL_CATS = new Set([
@@ -157,7 +158,16 @@ export function buildJapaneseRecipeCore(state, config) {
       ...labelsOf('shadingBoundary', state.shadingBoundary),
       ...labelsOf('proportion', state.proportion)
     ];
-    if (isOnlyStep1 && state.sheetMode) sLabels.unshift(findLabelFromConfig(config, 'sheetMode', state.sheetMode));
+    if (isOnlyStep1 && state.sheetMode) {
+      const hasCustomSheet = Boolean(buildCustomSheetTagCore(state.sheetMode, state.customSheetExpressions, config));
+      if (hasCustomSheet) {
+        const exprIdSet = new Set(((config && config.categories && config.categories.expression && config.categories.expression.items) || []).map(i => i.id));
+        const validCount = [...new Set(state.customSheetExpressions || [])].filter(id => exprIdSet.has(id)).length;
+        sLabels.unshift(`表情シート(カスタム${validCount}種)`);
+      } else {
+        sLabels.unshift(findLabelFromConfig(config, 'sheetMode', state.sheetMode));
+      }
+    }
     if (sLabels.length) groups.push(`【画風】${sLabels.join('・')}`);
 
     const cLabels = [
@@ -243,7 +253,8 @@ export function getStep1PartsCore(state, config) {
 
   const b1Parts = [];
   if (isOnlyStep1 && state.sheetMode) {
-    b1Parts.push(tag('sheetMode', state.sheetMode));
+    const customSheetTag = buildCustomSheetTagCore(state.sheetMode, state.customSheetExpressions, config, dialect);
+    b1Parts.push(customSheetTag || tag('sheetMode', state.sheetMode));
   }
   if (state.deliverable && !isOnlyStep1) {
     if (!(ex[3] && state.deliverable === 'dv1')) {
@@ -519,8 +530,16 @@ export function buildPromptBlocksCore(state, config) {
   }
 
   if (isOnlyStep1) {
+    const sm4CustomActive = state.sheetMode === 'sm4' && Boolean(buildCustomSheetTagCore('sm4', state.customSheetExpressions, config));
+    const sm4PanelCount = sm4CustomActive
+      ? (() => {
+          const exprIdSet = new Set(((config && config.categories && config.categories.expression && config.categories.expression.items) || []).map(i => i.id));
+          const n = [...new Set(state.customSheetExpressions || [])].filter(id => exprIdSet.has(id)).length;
+          return (n >= 2 && n <= 6) ? n : 6;
+        })()
+      : 6;
     const defaultStep1Pose = (state.sheetMode === 'sm4')
-      ? 'head-and-shoulders framing only, consistent face and hair across all 6 panels'
+      ? `head-and-shoulders framing only, consistent face and hair across all ${sm4PanelCount} panels`
       : (state.sheetMode === 'sm7')
         ? 'centered head-and-shoulders framing only, bold clear face facing camera'
         : (state.sheetMode === 'sm6')

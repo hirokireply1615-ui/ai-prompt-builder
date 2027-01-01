@@ -25,6 +25,7 @@ import {
   RECORDS_VER_KEY,
   CHAR_STATE_KEYS,
   ACTION_STATE_KEYS,
+  LEGACY_POSE_MAP,
   createBlankAppState,
   mergeWithDefaultConfig,
   sanitizeSvgMarkup,
@@ -442,11 +443,10 @@ test('gacha: pickCompatibleHeldItemForState respects sword/busy-hand pose rules'
   const state = createBlankAppState();
   assert.deepEqual(pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, 'ps6'), ['hi1']);
   assert.deepEqual(pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, 'ps7'), ['hi2']);
-  assert.deepEqual(pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, 'ps41'), ['hi2']);
 
   const rng = createSeededRng(42);
   for (let i = 0; i < 40; i++) {
-    for (const busyPose of ['ps1', 'ps35']) {
+    for (const busyPose of ['ps1', 'ps35', 'ps48', 'ps50']) {
       const picked = pickCompatibleHeldItemForState(state, DEFAULT_CONFIG, busyPose, { rng });
       for (const id of picked) {
         assert.ok(HANDS_FREE_PROPS.includes(id), `busy pose ${busyPose} got handheld item ${id}`);
@@ -731,4 +731,83 @@ test('gacha: 50-run fuzz produces zero conflicts and zero lint warnings in compa
       assert.equal(nextState.whiteBg, true, `pixel art style ${nextState.style} should default to whiteBg=true`);
     }
   }
+});
+
+// --- ver2.60 pose migration & custom expression sheet tests ---
+test('storage: LEGACY_POSE_MAP migrates retired poses and tagWeights, and mergeWithDefaultConfig drops retired pose items', () => {
+  assert.deepEqual(LEGACY_POSE_MAP, { ps38: 'ps32', ps39: 'ps13', ps40: 'ps34', ps41: 'ps7' });
+
+  const migrated = migrateLegacyHairState({
+    hairLength: 'hl5',
+    pose: ['ps38', 'ps32', 'ps39', 'ps40', 'ps41', 'ps5'],
+    tagWeights: { 'pose:ps38': 1.2, 'pose:ps39': 1.35, 'pose:ps13': 0.85 }
+  });
+  assert.deepEqual(migrated.pose, ['ps32', 'ps13', 'ps34', 'ps7', 'ps5']);
+  assert.deepEqual(migrated.customSheetExpressions, []);
+  assert.equal(migrated.tagWeights['pose:ps38'], undefined);
+  assert.equal(migrated.tagWeights['pose:ps39'], undefined);
+  assert.equal(migrated.tagWeights['pose:ps32'], 1.2);
+  // Existing destination weight is preserved
+  assert.equal(migrated.tagWeights['pose:ps13'], 0.85);
+
+  const oldCfg = {
+    version: 'ver2.59',
+    categories: {
+      pose: {
+        name: 'ポーズ・動作',
+        multi: true,
+        items: [
+          { id: 'ps38', genre: 'basic', label: 'old', tag: 'old' },
+          { id: 'ps39', genre: 'daily', label: 'old', tag: 'old' },
+          { id: 'ps40', genre: 'daily', label: 'old', tag: 'old' },
+          { id: 'ps41', genre: 'action', label: 'old', tag: 'old' },
+          { id: 'ps1', genre: 'basic', label: '腕組み', tag: 'standing confidently' }
+        ]
+      }
+    },
+    presets: []
+  };
+  const merged = mergeWithDefaultConfig(oldCfg);
+  const mergedPoseIds = new Set(merged.categories.pose.items.map(i => i.id));
+  for (const retired of ['ps38', 'ps39', 'ps40', 'ps41']) {
+    assert.ok(!mergedPoseIds.has(retired), `retired pose ${retired} should be dropped on merge`);
+  }
+  assert.equal(merged.categories.pose.items.length, 52);
+});
+
+test('promptBuilder: custom sm4 (4/6 panels) and sm3 (3 panels) work across gemini_flux and sdxl_nai with empty fallback', () => {
+  const st = createBlankAppState();
+  st.extractSteps = { 1: true, 2: false, 3: false };
+  st.sheetMode = 'sm4';
+  st.customSheetExpressions = ['ex1', 'ex2', 'ex3', 'ex5'];
+
+  const gem4 = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'gemini_flux');
+  assert.ok(gem4.includes('2x2 grid'));
+  assert.ok(gem4.includes('across all 4 panels'));
+  assert.ok(buildJapaneseRecipeCore(st, DEFAULT_CONFIG).includes('表情シート(カスタム4種)'));
+
+  st.modelDialect = 'sdxl_nai';
+  st.customSheetExpressions = ['ex1', 'ex2', 'ex3', 'ex5', 'ex9', 'ex8'];
+  const sdxl6 = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'sdxl_nai');
+  assert.ok(sdxl6.includes('3x2 grid'));
+  assert.ok(sdxl6.includes('6 portraits'));
+  assert.ok(sdxl6.includes('across all 6 panels'));
+
+  // Fallback when empty
+  st.customSheetExpressions = [];
+  st.modelDialect = 'gemini_flux';
+  const gemFallback = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'gemini_flux');
+  assert.ok(gemFallback.includes('across all 6 panels'));
+  assert.ok(!buildJapaneseRecipeCore(st, DEFAULT_CONFIG).includes('カスタム'));
+
+  // sm3 with 3 expressions
+  st.sheetMode = 'sm3';
+  st.customSheetExpressions = ['ex2', 'ex4', 'ex8'];
+  const sm3Gem = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'gemini_flux');
+  assert.ok(sm3Gem.includes('three expression close-up portraits'));
+  assert.ok(buildJapaneseRecipeCore(st, DEFAULT_CONFIG).includes('表情シート(カスタム3種)'));
+
+  st.modelDialect = 'sdxl_nai';
+  const sm3Sdxl = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'sdxl_nai');
+  assert.ok(sm3Sdxl.includes('3 expression portraits right'));
 });

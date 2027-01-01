@@ -1,4 +1,4 @@
-// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.59)
+// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.60)
 import {
   CHAR_STATE_KEYS,
   ACTION_STATE_KEYS,
@@ -169,6 +169,8 @@ function renderAll({ forceChips = false } = {}) {
   chipsView.updateStyleEffectGuide();
   chipsView.updateLightingEffectGuide();
   chipsView.updateProvisionalBar();
+  chipsView.renderActingCombos();
+  chipsView.renderCustomSheetExpressionUI();
 
   stepNav.syncExtendedModeCheckboxes();
   stepNav.updateModelDialectOptions();
@@ -178,6 +180,7 @@ function renderAll({ forceChips = false } = {}) {
   chipsView.renderAllSnippets();
   chipsView.updateStep1OutfitUI();
   previewPanel.updatePatchPreviewHint();
+  previewPanel.renderBatchExpressionPatchUI();
   previewPanel.renderPromptOutput();
 
   toolsPanel.renderGachaLockChips();

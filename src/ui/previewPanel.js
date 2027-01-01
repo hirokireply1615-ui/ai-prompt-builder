@@ -16,11 +16,13 @@ import {
 import { getActiveConflictsForState } from '../modules/compatibility.js';
 import { isDnaAxisLocked } from '../modules/styleDna.js';
 import { buildToggleGuideMessage, buildDialectGuideMessage, buildDensityGuideMessage } from '../modules/guideCompanion.js';
+import { BATCH_EXPR_SETS, buildBatchExpressionPatchPromptsCore } from '../modules/actingDirector.js';
 import { escapeHtml } from './domUtils.js';
 
 export function createPreviewPanel(ctx) {
   const getState = () => ctx.getState();
   const getConfig = () => ctx.getConfig();
+  let selectedBatchExprIds = [...BATCH_EXPR_SETS.basic4.ids];
 
   function buildJapaneseRecipe() {
     return buildJapaneseRecipeCore(getState(), getConfig());
@@ -46,6 +48,85 @@ export function createPreviewPanel(ctx) {
     } else {
       hint.classList.remove('hidden');
       hint.textContent = `Preserve: ${data.preserveText} | Change ONLY: ${data.changeText.replace(/\n/g, ' ')}`;
+    }
+  }
+
+  function renderBatchExpressionPatchUI() {
+    const chipsContainer = document.getElementById('batch-expr-chips');
+    const copyList = document.getElementById('batch-expr-copy-list');
+    const countEl = document.getElementById('batch-expr-count');
+    if (!chipsContainer && !copyList && !countEl) return;
+
+    const appState = getState();
+    const config = getConfig();
+    const exprItems = ((config.categories && config.categories.expression && config.categories.expression.items) || [])
+      .filter(it => !it.extendedOnly || appState.extendedMode);
+    const validIdSet = new Set(exprItems.map(it => it.id));
+    selectedBatchExprIds = selectedBatchExprIds.filter(id => validIdSet.has(id)).slice(0, 6);
+    const selectedSet = new Set(selectedBatchExprIds);
+
+    if (countEl) {
+      countEl.textContent = selectedBatchExprIds.length > 0 ? `${selectedBatchExprIds.length}種選択中` : '未選択';
+    }
+
+    document.querySelectorAll('.batch-expr-preset-btn').forEach(btn => {
+      const presetKey = btn.dataset.batchExprPreset;
+      const preset = BATCH_EXPR_SETS[presetKey];
+      const isMatch = Boolean(
+        preset &&
+        preset.ids.length === selectedBatchExprIds.length &&
+        preset.ids.every((id, idx) => selectedBatchExprIds[idx] === id)
+      );
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      btn.className = isMatch
+        ? 'batch-expr-preset-btn px-2 py-0.5 rounded-md bg-teal-600 border border-teal-600 text-white text-[10px] font-bold transition-colors'
+        : 'batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors';
+    });
+
+    if (chipsContainer) {
+      chipsContainer.innerHTML = '';
+      exprItems.forEach(item => {
+        const isOn = selectedSet.has(item.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isOn
+          ? 'px-2 py-1 rounded-lg bg-teal-600 border border-teal-600 text-white text-[11px] font-semibold shadow-sm transition-all'
+          : 'px-2 py-1 rounded-lg bg-white border border-teal-200 text-slate-700 hover:bg-teal-50 text-[11px] font-medium transition-all';
+        btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        btn.textContent = `${isOn ? '✓ ' : ''}${item.label}`;
+        btn.addEventListener('click', () => {
+          const idx = selectedBatchExprIds.indexOf(item.id);
+          if (idx >= 0) {
+            selectedBatchExprIds.splice(idx, 1);
+          } else {
+            if (selectedBatchExprIds.length >= 6) {
+              ctx.showToast('表情差分は最大6種まで選べます', 'error');
+              return;
+            }
+            selectedBatchExprIds.push(item.id);
+          }
+          renderBatchExpressionPatchUI();
+        });
+        chipsContainer.appendChild(btn);
+      });
+    }
+
+    if (copyList) {
+      copyList.innerHTML = '';
+      const note = (document.getElementById('input-patch-note')?.value || '').trim();
+      const batch = buildBatchExpressionPatchPromptsCore(appState, config, selectedBatchExprIds, note);
+      if (batch && batch.items.length > 0) {
+        batch.items.forEach((entry, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2 py-1 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-50 text-[10px] font-semibold transition-colors';
+          btn.textContent = `${idx + 1}. ${entry.label}をコピー`;
+          btn.addEventListener('click', () => {
+            ctx.copyText(entry.prompt, `表情差分「${entry.label}」をコピーしました`);
+          });
+          copyList.appendChild(btn);
+        });
+      }
     }
   }
 
@@ -409,8 +490,12 @@ export function createPreviewPanel(ctx) {
         const appState = getState();
         if (stateKey === 'whiteBg') ctx.setWhiteBgManualOverride(true);
         appState[stateKey] = e.target.checked;
-        if (stateKey === 'candidGaze' && appState.candidGaze && appState.gaze === 'gz1') {
-          appState.gaze = '';
+        if (stateKey === 'candidGaze') {
+          if (appState.candidGaze && appState.gaze === 'gz1') appState.gaze = '';
+          if (appState.provisionalKeys && appState.provisionalKeys.candidGaze) {
+            delete appState.provisionalKeys.candidGaze;
+            if (appState.provisionalPrev) delete appState.provisionalPrev.candidGaze;
+          }
         }
         if (stateKey === 'syncExtractWithStep' && appState.syncExtractWithStep) {
           const curStep = appState.step || 1;
@@ -582,7 +667,43 @@ export function createPreviewPanel(ctx) {
       chk.addEventListener('change', updatePatchPreviewHint);
     });
     const inpPatchNote = document.getElementById('input-patch-note');
-    if (inpPatchNote) inpPatchNote.addEventListener('input', updatePatchPreviewHint);
+    if (inpPatchNote) {
+      inpPatchNote.addEventListener('input', () => {
+        updatePatchPreviewHint();
+        renderBatchExpressionPatchUI();
+      });
+    }
+
+    document.querySelectorAll('.batch-expr-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = BATCH_EXPR_SETS[btn.dataset.batchExprPreset];
+        if (!preset) return;
+        selectedBatchExprIds = [...preset.ids];
+        renderBatchExpressionPatchUI();
+        ctx.showToast(`表情差分プリセット「${preset.label}」をセットしました`);
+      });
+    });
+
+    const btnClearBatchExpr = document.getElementById('btn-clear-batch-expr');
+    if (btnClearBatchExpr) {
+      btnClearBatchExpr.addEventListener('click', () => {
+        selectedBatchExprIds = [];
+        renderBatchExpressionPatchUI();
+        ctx.showToast('表情差分の選択をクリアしました');
+      });
+    }
+
+    const btnCopyBatchExprAll = document.getElementById('btn-copy-batch-expr-all');
+    if (btnCopyBatchExprAll) {
+      btnCopyBatchExprAll.addEventListener('click', () => {
+        const note = (document.getElementById('input-patch-note')?.value || '').trim();
+        const batch = buildBatchExpressionPatchPromptsCore(getState(), getConfig(), selectedBatchExprIds, note);
+        if (!batch || batch.items.length === 0) {
+          return ctx.showToast('作成したい表情を1つ以上選んでください', 'error');
+        }
+        ctx.copyText(batch.combinedText, `表情差分 ${batch.items.length}種 を一括コピーしました`);
+      });
+    }
 
     const btnCopyPatch = document.getElementById('btn-copy-patch');
     if (btnCopyPatch) {
@@ -717,6 +838,7 @@ export function createPreviewPanel(ctx) {
     buildJapaneseRecipe,
     getEffectiveNegativeText,
     updatePatchPreviewHint,
+    renderBatchExpressionPatchUI,
     updateDensityUI,
     updateExtractControlsUI,
     updateExtractPartialWarning,
