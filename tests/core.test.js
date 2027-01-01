@@ -12,8 +12,10 @@ import { computeNegativePackToggle } from '../src/modules/negativePacks.js';
 import { getActiveConflictsForState } from '../src/modules/compatibility.js';
 import {
   ATMOSPHERE_FILTERS,
+  COMPACT_TAG_OVERRIDES,
   applyWeightFormat,
   getOutfitPartsArrayCore,
+  getEffectiveNegativeTextCore,
   buildPromptBlocksCore,
   formatPromptBlocksCore,
   buildJapaneseRecipeCore,
@@ -866,4 +868,107 @@ test('ver2.61: viewerDistance emits dialect-aware cues, updates recipe/patch, su
   assert.ok(ACTION_STATE_KEYS.includes('viewerDistance'));
   resetStateKeys(base, ACTION_STATE_KEYS);
   assert.equal(base.viewerDistance, '');
+});
+
+// --- ver2.62 review fixes & Duo prompt assembly tests ---
+test('ver2.62: COMPACT_TAG_OVERRIDES preserves gz1/ex16/cp9/cp12/lt1 semantics, solo decouples from gender, and Step1 merge backfills extractSteps', () => {
+  const st = createBlankAppState();
+  st.promptDensity = 'compact';
+  st.gender = 'gd1';
+  st.gaze = 'gz1';
+  st.expression = 'ex16';
+  st.composition = ['cp9', 'cp12'];
+  st.lighting = ['lt1'];
+  st.whiteBg = false;
+  st.tagWeights = { 'gender:gd1': 1.2 };
+  st.modelDialect = 'sdxl_nai';
+  const sdxlText = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'sdxl_nai');
+  assert.ok(sdxlText.includes('(1girl:1.2), solo'), `expected weighted gender + separate solo, got: ${sdxlText}`);
+
+  st.tagWeights = {};
+  st.modelDialect = 'gemini_flux';
+  const gemText = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'gemini_flux');
+  assert.ok(gemText.includes(COMPACT_TAG_OVERRIDES.gz1));
+  assert.ok(gemText.includes('fang'));
+  assert.ok(gemText.includes('over the shoulder'));
+  assert.ok(gemText.includes('vast landscape'));
+  assert.ok(gemText.includes('rim light'));
+  assert.ok(gemText.includes('1girl, solo'));
+
+  // mergeWithDefaultConfig migrates legacy gender tag with solo and backfills Step 1 preset extractSteps
+  const legacyCfg = {
+    version: 'ver2.61',
+    categories: {
+      gender: {
+        name: '性別',
+        multi: false,
+        items: [{ id: 'gd1', label: '女性（1人）', tag: '1girl, solo' }]
+      }
+    },
+    presets: [
+      { step: 1, title: DEFAULT_CONFIG.presets[0].title, desc: 'old', state: { sheetMode: 'sm1', gender: 'gd1' } }
+    ]
+  };
+  const merged = mergeWithDefaultConfig(legacyCfg);
+  assert.equal(merged.categories.gender.items.find(i => i.id === 'gd1').tag, '1girl');
+  assert.deepEqual(merged.presets[0].state.extractSteps, { 1: true, 2: false, 3: false });
+});
+
+test('ver2.62: sheetMode x extractSteps lint warning and gemini_flux JP infoNote work cleanly', () => {
+  const st = createBlankAppState();
+  st.step = 1;
+  st.sheetMode = 'sm2';
+  st.extractSteps = { 1: true, 2: true, 3: true };
+  const lintWarn = evaluatePromptLintCore(st, DEFAULT_CONFIG, 'test', 1);
+  assert.ok(lintWarn.warnings.some(w => w.includes('シート形式') && w.includes('①のみ')));
+
+  st.extractSteps = { 1: true, 2: false, 3: false };
+  const lintOk = evaluatePromptLintCore(st, DEFAULT_CONFIG, 'test', 1);
+  assert.ok(!lintOk.warnings.some(w => w.includes('シート形式')));
+
+  const jp = createBlankAppState();
+  jp.modelDialect = 'gemini_flux';
+  jp.charExtra = '銀の髪飾り';
+  const jpLint = evaluatePromptLintCore(jp, DEFAULT_CONFIG, 'silver hair', 2);
+  assert.ok(jpLint.infoNote.includes('FLUX / Ideogram'));
+  assert.ok(!jpLint.warnings.some(w => w.includes('日本語')));
+});
+
+test('ver2.62: Duo mode emits distinct 2-char blocks across 4 dialects, omits solo, strips solo negatives, and updates recipe & auto title', () => {
+  const duoPreset = DEFAULT_CONFIG.presets[18];
+  const st = buildPresetAppState(createBlankAppState(), duoPreset, DEFAULT_CONFIG.defaultNegative);
+  st.includeNegative = true;
+  st.negativeText = 'multiple people, 2girls, blurry, bad hands';
+  assert.equal(st.duo.enabled, true);
+
+  const effNeg = getEffectiveNegativeTextCore(st);
+  assert.ok(!effNeg.includes('multiple people'));
+  assert.ok(!effNeg.includes('2girls'));
+  assert.ok(effNeg.includes('blurry'));
+
+  const gem = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'gemini_flux');
+  assert.ok(gem.includes('a woman and a man'));
+  assert.ok(gem.includes('keep both characters distinct'));
+  assert.ok(!/\bsolo\b/i.test(gem));
+
+  const sdxl = formatPromptBlocksCore(buildPromptBlocksCore({ ...st, modelDialect: 'sdxl_nai' }, DEFAULT_CONFIG), 'sdxl_nai');
+  assert.ok(sdxl.includes('1girl, 1boy'));
+  assert.ok(!/\bsolo\b/i.test(sdxl));
+
+  const mj = formatPromptBlocksCore(buildPromptBlocksCore({ ...st, modelDialect: 'midjourney' }, DEFAULT_CONFIG), 'midjourney');
+  assert.ok(mj.includes('--ar 16:9'));
+  assert.ok(!mj.includes('multiple people'));
+
+  const gpt = formatPromptBlocksCore(buildPromptBlocksCore({ ...st, modelDialect: 'gpt_image' }, DEFAULT_CONFIG), 'gpt_image');
+  assert.ok(gpt.includes('Character A ('));
+  assert.ok(gpt.includes('Character B ('));
+  assert.ok(gpt.includes('Separation:'));
+
+  const recipe = buildJapaneseRecipeCore(st, DEFAULT_CONFIG);
+  assert.ok(recipe.includes('【2人シーン】'));
+  assert.ok(recipe.includes('【キャラA】'));
+  assert.ok(recipe.includes('【キャラB】'));
+
+  const title = buildAutoRecordTitleCore(st, DEFAULT_CONFIG);
+  assert.ok(title.startsWith('【2人】'));
 });

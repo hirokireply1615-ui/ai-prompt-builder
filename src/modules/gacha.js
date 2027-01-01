@@ -3,9 +3,13 @@ import {
   getConflictReasonForState,
   getActiveConflictsForState,
   STANDARD_STYLE_MAP,
-  STANDARD_BG_GENRE_MAP
+  STANDARD_BG_GENRE_MAP,
+  HAND_BUSY_POSES_GENERAL,
+  HANDS_FREE_PROPS
 } from './compatibility.js';
 import { isDnaAxisLocked } from './styleDna.js';
+
+export { HANDS_FREE_PROPS };
 
 export const GACHA_AXES = [
   { key: 'style', label: '画風' },
@@ -33,13 +37,7 @@ export const HARMONY_SETS = [
   { hair: 'hc10', eye: 'ec5', outfit: 'oc_powder_blue', palette: 'cpal7' }
 ];
 
-export const HAND_BUSY_POSES = new Set([
-  'ps1', 'ps2', 'ps3', 'ps4', 'ps6', 'ps7', 'ps8', 'ps13', 'ps15', 'ps19',
-  'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps42', 'ps44', 'ps48', 'ps49', 'ps50', 'ps52',
-  'ps55', 'ps56', 'ps57', 'ps58', 'ps59'
-]);
-
-export const HANDS_FREE_PROPS = ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'];
+export const HAND_BUSY_POSES = new Set([...HAND_BUSY_POSES_GENERAL, 'ps6', 'ps7']);
 
 export const MOOD_SCENE_PACKS = {
   dusk_farewell: { label: '夕暮れの別れ', background: 'bg10', lighting: ['lt2'], expression: 'ex9', composition: ['cp5'], effect: ['ef5'] },

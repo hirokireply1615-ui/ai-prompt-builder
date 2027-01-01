@@ -266,6 +266,17 @@ export function createChipsView(ctx) {
         if (Array.isArray(item.presetFinish)) appState.finishing = [...item.presetFinish];
         appState.shadingBoundary = item.presetShading || '';
       }
+      if (catKey === 'sheetMode' && nextVal && appState.step === 1 && !(appState.duo && appState.duo.enabled)) {
+        const ex = appState.extractSteps || { 1: true, 2: true, 3: true };
+        const hasStep23 = (Array.isArray(appState.pose) && appState.pose.length > 0)
+          || Boolean(appState.expression)
+          || Boolean(appState.background)
+          || Boolean(appState.outfit);
+        if ((ex[2] || ex[3]) && !hasStep23) {
+          appState.extractSteps = { 1: true, 2: false, 3: false };
+          ctx.showToast('シート形式を反映するため抽出範囲を「①のみ」に切り替えました');
+        }
+      }
       if (catKey === 'gaze' && nextVal === 'gz1' && appState.candidGaze) {
         appState.candidGaze = false;
         const chkCg = document.getElementById('chk-candid-gaze');
@@ -1111,6 +1122,12 @@ export function createChipsView(ctx) {
         infoBox.className = 'flex flex-wrap items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-xl border bg-amber-50 border-amber-300 text-amber-900 transition-colors';
       }
     }
+    const sheetNotice = document.getElementById('sheet-mode-extract-notice');
+    if (sheetNotice) {
+      const ex = appState.extractSteps || { 1: true, 2: true, 3: true };
+      const shouldShow = !(appState.duo && appState.duo.enabled) && appState.step === 1 && Boolean(appState.sheetMode) && Boolean(ex[2] || ex[3]);
+      sheetNotice.classList.toggle('hidden', !shouldShow);
+    }
   }
 
   function renderAllSnippets() {
@@ -1241,6 +1258,18 @@ export function createChipsView(ctx) {
     const btnClearVd = document.getElementById('btn-clear-viewer-distance');
     if (btnClearVd) {
       btnClearVd.addEventListener('click', () => selectViewerDistanceMode(''));
+    }
+
+    const btnSwitchStep1 = document.getElementById('btn-switch-extract-step1');
+    if (btnSwitchStep1) {
+      btnSwitchStep1.addEventListener('click', () => {
+        ctx.pushHistory();
+        const appState = getState();
+        appState.extractSteps = { 1: true, 2: false, 3: false };
+        appState.manualEdited = false;
+        ctx.renderAll();
+        ctx.showToast('プロンプト抽出範囲を「①のみ」に切り替えました');
+      });
     }
 
     const btnConfirmProv = document.getElementById('btn-confirm-provisional');

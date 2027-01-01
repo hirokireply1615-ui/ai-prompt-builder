@@ -149,6 +149,17 @@ export function createStartScreen(ctx) {
     if (btnBackToStart) {
       btnBackToStart.addEventListener('click', returnToStart);
     }
+
+    const btnStartDuo = document.getElementById('btn-start-duo');
+    if (btnStartDuo) {
+      btnStartDuo.addEventListener('click', () => {
+        ctx.getState().extractSteps = { 1: true, 2: true, 3: true };
+        if (typeof ctx.setDuoEnabled === 'function') {
+          ctx.setDuoEnabled(true, { enterBuilderStep: true });
+        }
+        enterBuilder(2, false);
+      });
+    }
   }
 
   return {

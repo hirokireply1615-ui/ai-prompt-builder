@@ -11,6 +11,7 @@ import { createBlankAppState, buildPresetAppState, sanitizeSvgMarkup } from '../
 import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES } from '../src/modules/sdxlTagMap.js';
 import { ACTING_COMBOS, EXPRESSION_SHEET_SETS, BATCH_EXPR_SETS } from '../src/modules/actingDirector.js';
 import { VIEWER_DISTANCE_MODES, applyViewerDistanceModeCore } from '../src/modules/viewerDistance.js';
+import { DUO_LAYOUTS, DUO_INTERACTIONS, DUO_PARTNER_TEMPLATES } from '../src/modules/duoScene.js';
 import { buildPromptBlocksCore, formatPromptBlocksCore, evaluatePromptLintCore } from '../src/modules/promptBuilder.js';
 import { LUCIDE_ICON_PATHS } from '../src/ui/icons.js';
 
@@ -57,9 +58,9 @@ test('STANDARD_STYLE_MAP covers all 21 styles and COLOR_HEX_MAP covers all 11 pa
   }
 });
 
-test('all 18 presets have clean top-level schema, zero conflicts, and zero lint warnings in compact mode', () => {
+test('all 20 presets have clean top-level schema, zero conflicts, and zero lint warnings in compact mode', () => {
   const allowedKeys = new Set(['step', 'title', 'desc', 'state']);
-  assert.equal(DEFAULT_CONFIG.presets.length, 18);
+  assert.equal(DEFAULT_CONFIG.presets.length, 20);
   DEFAULT_CONFIG.presets.forEach((p, idx) => {
     const extraKeys = Object.keys(p).filter(k => !allowedKeys.has(k));
     assert.deepEqual(extraKeys, [], `preset[${idx}] has misplaced top-level keys: ${extraKeys.join(', ')}`);
@@ -297,18 +298,59 @@ test('index.html contains all top-docked guide bar IDs, undo/redo IDs, and ver2.
     'viewer-distance-quick-summary',
     'viewer-distance-quick-groups',
     'block2-viewer-distance-bar',
-    'block2-viewer-distance-pills'
+    'block2-viewer-distance-pills',
+    'sheet-mode-extract-notice',
+    'btn-switch-extract-step1',
+    'acting-combo-details',
+    'prompt-lint-info',
+    'btn-start-duo',
+    'scene-mode-toggle',
+    'btn-scene-mode-solo',
+    'btn-scene-mode-duo',
+    'duo-composer-panel',
+    'duo-bleed-badge',
+    'btn-duo-swap',
+    'btn-duo-exit',
+    'duo-slot-a-swatches',
+    'duo-slot-a-name',
+    'duo-slot-a-summary',
+    'duo-slot-a-source-note',
+    'select-duo-source-a',
+    'btn-duo-pick-record-a',
+    'btn-duo-a-use-current',
+    'select-duo-expr-a',
+    'input-duo-pose-a',
+    'duo-slot-b-swatches',
+    'duo-slot-b-name',
+    'duo-slot-b-summary',
+    'select-duo-source-b',
+    'btn-duo-pick-record-b',
+    'btn-duo-b-from-current',
+    'btn-duo-b-random',
+    'select-duo-expr-b',
+    'input-duo-pose-b',
+    'duo-layout-chips',
+    'duo-interaction-genre-tabs',
+    'duo-interaction-chips',
+    'chk-duo-anti-bleed',
+    'duo-copy-helpers',
+    'btn-copy-duo-ref-chat',
+    'duo-nai-split-box',
+    'btn-copy-duo-nai-base',
+    'btn-copy-duo-nai-c1',
+    'btn-copy-duo-nai-c2'
   ];
   for (const id of required) {
     assert.ok(html.includes(`id="${id}"`), `missing required ID #${id}`);
   }
 });
 
-test('all 15 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
+test('all 16 domain modules exist under src/modules/ and all 13 UI modules exist under src/ui/', () => {
   const expectedModules = [
     'actingDirector.js',
     'colorHarmony.js',
     'compatibility.js',
+    'duoScene.js',
     'gacha.js',
     'guideCompanion.js',
     'history.js',
@@ -328,6 +370,7 @@ test('all 15 domain modules exist under src/modules/ and all 12 UI modules exist
   const expectedUi = [
     'chipsView.js',
     'domUtils.js',
+    'duoPanel.js',
     'guideBar.js',
     'icons.js',
     'modalManager.js',
@@ -356,6 +399,7 @@ test('SDXL_TAG_OVERRIDES and COMPACT_TAG_OVERRIDES reference valid catalog IDs a
     assert.ok(!LINT_NG.test(tag), `COMPACT_TAG_OVERRIDES lint NG on ${id}: ${tag}`);
   }
   assert.ok(Object.keys(SDXL_TAG_OVERRIDES).length >= 274);
+  assert.ok(Object.keys(COMPACT_TAG_OVERRIDES).length >= 32);
 });
 
 test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS reference valid item IDs', () => {
@@ -475,5 +519,52 @@ test('ver2.61: VIEWER_DISTANCE_MODES quickGroups reference valid IDs and produce
       const lint = evaluatePromptLintCore(st, DEFAULT_CONFIG, text, wc);
       assert.deepEqual(lint.warnings, [], `viewerDistance ${mode.id} (${dialect}) lint warnings: ${lint.warnings.join('; ')}`);
     }
+  }
+});
+
+test('ver2.62: gender omits hardcoded solo, Step 1 sheet presets define extractSteps, and Duo constants pass ID & LINT_NG checks', () => {
+  for (const g of DEFAULT_CONFIG.categories.gender.items) {
+    assert.ok(!/\bsolo\b/i.test(g.tag), `gender:${g.id} tag should not hardcode solo (${g.tag})`);
+  }
+
+  for (const idx of [0, 1, 2]) {
+    const p = DEFAULT_CONFIG.presets[idx];
+    assert.equal(p.step, 1);
+    assert.deepEqual(p.state.extractSteps, { 1: true, 2: false, 3: false }, `preset[${idx}] missing Step 1 extractSteps`);
+  }
+
+  assert.equal(DUO_LAYOUTS.length, 6);
+  for (const l of DUO_LAYOUTS) {
+    for (const s of [l.compact, l.detailed, l.sdxl, l.anchorA, l.anchorB]) {
+      assert.ok(!LINT_NG.test(s), `DUO_LAYOUTS ${l.id} lint NG: ${s}`);
+    }
+  }
+
+  assert.equal(DUO_INTERACTIONS.length, 12);
+  for (const i of DUO_INTERACTIONS) {
+    assert.ok(GUIDE_MOOD_LABELS[i.mood], `DUO_INTERACTIONS ${i.id} invalid mood ${i.mood}`);
+    for (const s of [i.compact, i.detailed, i.sdxl]) {
+      assert.ok(!LINT_NG.test(s), `DUO_INTERACTIONS ${i.id} lint NG: ${s}`);
+    }
+  }
+
+  const hasId = (catKey, id) =>
+    (DEFAULT_CONFIG.categories[catKey]?.items || []).some(item => item.id === id);
+  assert.equal(DUO_PARTNER_TEMPLATES.length, 6);
+  for (const tpl of DUO_PARTNER_TEMPLATES) {
+    const sn = tpl.snapshot;
+    if (sn.gender) assert.ok(hasId('gender', sn.gender), `${tpl.id}: invalid gender ${sn.gender}`);
+    if (sn.ageGroup) assert.ok(hasId('ageGroup', sn.ageGroup), `${tpl.id}: invalid ageGroup ${sn.ageGroup}`);
+    if (sn.bodyType) assert.ok(hasId('bodyType', sn.bodyType), `${tpl.id}: invalid bodyType ${sn.bodyType}`);
+    if (sn.hairColor) assert.ok(hasId('hairColor', sn.hairColor), `${tpl.id}: invalid hairColor ${sn.hairColor}`);
+    if (sn.hairLength) assert.ok(hasId('hairLength', sn.hairLength), `${tpl.id}: invalid hairLength ${sn.hairLength}`);
+    if (sn.hairBangs) assert.ok(hasId('hairBangs', sn.hairBangs), `${tpl.id}: invalid hairBangs ${sn.hairBangs}`);
+    for (const id of sn.hairArrange || []) assert.ok(hasId('hairArrange', id), `${tpl.id}: invalid hairArrange ${id}`);
+    for (const id of sn.eyes || []) assert.ok(hasId('eyes', id), `${tpl.id}: invalid eyes ${id}`);
+    for (const id of sn.eyeColor || []) assert.ok(hasId('eyeColor', id), `${tpl.id}: invalid eyeColor ${id}`);
+    for (const id of sn.charTraits || []) assert.ok(hasId('charTraits', id), `${tpl.id}: invalid charTraits ${id}`);
+    if (sn.outfit) assert.ok(hasId('outfit', sn.outfit), `${tpl.id}: invalid outfit ${sn.outfit}`);
+    if (sn.outfitColor) assert.ok(hasId('outfitColor', sn.outfitColor), `${tpl.id}: invalid outfitColor ${sn.outfitColor}`);
+    if (sn.expression) assert.ok(hasId('expression', sn.expression), `${tpl.id}: invalid expression ${sn.expression}`);
   }
 });
