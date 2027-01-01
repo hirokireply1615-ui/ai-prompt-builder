@@ -467,6 +467,8 @@
             <button type="button" data-mood="dawn_departure" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-medium transition-colors">朝霧の旅立ち</button>
             <button type="button" data-mood="shrine_night" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-medium transition-colors">神社と月夜</button>
             <button type="button" data-mood="battle_resolve" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-medium transition-colors">戦場の決意</button>
+            <button type="button" data-mood="sunset_beach_romance" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-medium transition-colors">夕焼け海辺の約束</button>
+            <button type="button" data-mood="starry_illumination" class="btn-mood-pack px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-medium transition-colors">星空と光のデート</button>
           </div>
         </div>
       </details>
@@ -590,6 +592,7 @@
               <button type="button" data-sheet-expr-preset="cool6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">クール6種</button>
               <button type="button" data-sheet-expr-preset="cute6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">元気・ツンデレ6種</button>
               <button type="button" data-sheet-expr-preset="drama6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">感情ドラマ6種</button>
+              <button type="button" data-sheet-expr-preset="romantic6" class="sheet-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors">ロマンティック6種</button>
               <button type="button" id="btn-reset-sheet-expr" class="px-2 py-0.5 rounded-md text-[10px] font-medium text-slate-500 hover:text-rose-600 transition-colors">標準に戻す</button>
             </div>
             <div id="chips-custom-sheet-expr" class="flex flex-wrap gap-1.5"></div>
@@ -620,6 +623,10 @@
         </div>
 
         <div id="block-2-step2-body">
+        <div id="block2-viewer-distance-bar" class="mb-3 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-[11px] font-bold text-indigo-900">📷 距離感モード連動</div>
+          <div id="block2-viewer-distance-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
         <div class="text-xs font-medium text-slate-600 mb-2">ショットサイズ・アングル</div>
         <div id="chips-composition" class="flex flex-wrap gap-2"></div>
         <details class="builder-detail mt-3 group border border-slate-100 rounded-xl bg-slate-50/70">
@@ -881,6 +888,21 @@
           </div>
         </div>
 
+        <div id="viewer-distance-bar" class="mb-3 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[11px] font-bold text-indigo-950">📷 観覧者との距離感（3モード統合・同じキャラ＆服のまま切替）</div>
+            <div class="flex items-center gap-1.5">
+              <span id="viewer-distance-status-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-700">未選択（手動）</span>
+              <button type="button" id="btn-clear-viewer-distance" class="hidden px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 hover:text-rose-600 hover:border-rose-200 transition-colors">モード解除</button>
+            </div>
+          </div>
+          <div id="viewer-distance-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+          <div id="viewer-distance-quick-panel" class="hidden pt-2 border-t border-indigo-200/70 space-y-1.5">
+            <div id="viewer-distance-quick-summary" class="text-[10px] font-medium text-indigo-900"></div>
+            <div id="viewer-distance-quick-groups" class="space-y-1.5"></div>
+          </div>
+        </div>
+
         <div id="acting-combo-bar" class="mb-3 p-2.5 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-[11px] font-bold text-rose-900">🎬 ひとこと演技コンボ（ワンタップ仮セット）</div>
@@ -917,6 +939,7 @@
               <button type="button" data-pose-genre="daily" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">日常・仕草</button>
               <button type="button" data-pose-genre="basic" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">基本・立ち座り</button>
               <button type="button" data-pose-genre="action" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">バトル・4コマ</button>
+              <button type="button" data-pose-genre="romantic" class="pose-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">💕 ロマンティック</button>
             </div>
           </div>
           <div id="chips-pose" class="flex flex-wrap gap-1.5"></div>
@@ -1065,6 +1088,7 @@
                 <button type="button" data-bg-genre="nature" class="bg-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">自然</button>
                 <button type="button" data-bg-genre="battle" class="bg-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">戦場・異能</button>
                 <button type="button" data-bg-genre="space" class="bg-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">宇宙・異空間</button>
+                <button type="button" data-bg-genre="romantic" class="bg-genre-btn px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">💕 ロマンティック</button>
               </div>
             </div>
             <div id="chips-background" class="flex flex-wrap gap-1.5"></div>
@@ -1320,6 +1344,7 @@
               <button type="button" data-batch-expr-preset="basic6" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">基本6種</button>
               <button type="button" data-batch-expr-preset="cool4" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">クール4種</button>
               <button type="button" data-batch-expr-preset="cute4" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">元気4種</button>
+              <button type="button" data-batch-expr-preset="romantic4" class="batch-expr-preset-btn px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold transition-colors">ロマンティック4種</button>
               <button type="button" id="btn-clear-batch-expr" class="px-2 py-0.5 rounded-md text-[10px] font-medium text-slate-500 hover:text-rose-600 transition-colors">クリア</button>
             </div>
             <div id="batch-expr-chips" class="flex flex-wrap gap-1.5"></div>

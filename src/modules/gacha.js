@@ -35,7 +35,8 @@ export const HARMONY_SETS = [
 
 export const HAND_BUSY_POSES = new Set([
   'ps1', 'ps2', 'ps3', 'ps4', 'ps6', 'ps7', 'ps8', 'ps13', 'ps15', 'ps19',
-  'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps42', 'ps44', 'ps48', 'ps49', 'ps50', 'ps52'
+  'ps30', 'ps33', 'ps35', 'ps36', 'ps37', 'ps42', 'ps44', 'ps48', 'ps49', 'ps50', 'ps52',
+  'ps55', 'ps56', 'ps57', 'ps58', 'ps59'
 ]);
 
 export const HANDS_FREE_PROPS = ['hi10', 'hi11', 'hi31', 'hi32', 'hi33', 'hi34'];
@@ -46,7 +47,9 @@ export const MOOD_SCENE_PACKS = {
   campfire_rest: { label: '焚き火の休息', background: 'bg1', lighting: ['lt7'], expression: 'ex2', composition: ['cp3'], effect: ['ef6'] },
   dawn_departure: { label: '朝霧の旅立ち', background: 'bg19', lighting: ['lt10'], expression: 'ex1', composition: ['cp1'], effect: ['ef5'] },
   shrine_night: { label: '神社と月夜', background: 'bg7', lighting: ['lt9'], expression: 'ex10', composition: ['cp3'], effect: ['ef2'] },
-  battle_resolve: { label: '戦場の決意', background: 'bg18', lighting: ['lt1'], expression: 'ex5', composition: ['cp6'], effect: ['ef11'] }
+  battle_resolve: { label: '戦場の決意', background: 'bg18', lighting: ['lt1'], expression: 'ex5', composition: ['cp6'], effect: ['ef11'] },
+  sunset_beach_romance: { label: '夕焼け海辺の約束', background: 'bg51', lighting: ['lt2'], expression: 'ex19', composition: ['cp3', 'cp5'], effect: ['ef5'] },
+  starry_illumination: { label: '星空と光のデート', background: 'bg54', lighting: ['lt1'], expression: 'ex20', composition: ['cp3', 'cp13'], effect: ['ef1'] }
 };
 
 function isItemAllowedInMode(catKey, item, extendedMode) {

@@ -25,7 +25,7 @@ export const ACTION_STATE_KEYS = [
   'expression', 'mangaMarks', 'pose', 'outfit', 'outfitColor',
   'outfitColorPattern', 'outfitParts', 'outfitBottom', 'outfitGear',
   'outfitMaterial', 'gaze', 'motionCue', 'heldItem', 'colorPalette',
-  'candidGaze', 'actionExtra'
+  'candidGaze', 'viewerDistance', 'actionExtra'
 ];
 
 export const BG_STATE_KEYS = [
@@ -105,6 +105,7 @@ export function createBlankAppState(defaultNegative = DEFAULT_CONFIG.defaultNega
     negativeSpace: '',
     aspectRatio: '',
     candidGaze: false,
+    viewerDistance: '',
     subtractionMode: false,
     autoEnrich: true,
     ageGroup: '',
@@ -385,6 +386,7 @@ export function migrateLegacyHairState(st) {
   if (st.uiMode === undefined) st.uiMode = 'simple';
   if (st.emitNsfwTag === undefined) st.emitNsfwTag = false;
   if (st.syncExtractWithStep === undefined) st.syncExtractWithStep = false;
+  if (st.viewerDistance === undefined) st.viewerDistance = '';
   if (st.ageGroup === undefined) st.ageGroup = '';
   if (st.facialHair === undefined) st.facialHair = '';
   if (st.hairColorPattern === undefined) st.hairColorPattern = '';

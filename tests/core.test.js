@@ -772,7 +772,7 @@ test('storage: LEGACY_POSE_MAP migrates retired poses and tagWeights, and mergeW
   for (const retired of ['ps38', 'ps39', 'ps40', 'ps41']) {
     assert.ok(!mergedPoseIds.has(retired), `retired pose ${retired} should be dropped on merge`);
   }
-  assert.equal(merged.categories.pose.items.length, 52);
+  assert.equal(merged.categories.pose.items.length, 60);
 });
 
 test('promptBuilder: custom sm4 (4/6 panels) and sm3 (3 panels) work across gemini_flux and sdxl_nai with empty fallback', () => {
@@ -810,4 +810,60 @@ test('promptBuilder: custom sm4 (4/6 panels) and sm3 (3 panels) work across gemi
   st.modelDialect = 'sdxl_nai';
   const sm3Sdxl = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), 'sdxl_nai');
   assert.ok(sm3Sdxl.includes('3 expression portraits right'));
+});
+
+// --- ver2.61 viewerDistance prompt, lint, recipe, reset & migration tests ---
+test('ver2.61: viewerDistance emits dialect-aware cues, updates recipe/patch, suppresses candidGaze lint for talk/pov, and migrates/resets cleanly', () => {
+  const migrated = migrateLegacyHairState({ hairLength: 'hl5' });
+  assert.equal(migrated.viewerDistance, '');
+
+  const base = createBlankAppState();
+  base.step = 3;
+  base.viewerDistance = 'pov';
+  base.gaze = 'gz1';
+  base.candidGaze = false;
+  base.composition = ['cp3', 'cp13'];
+  base.pose = ['ps55', 'ps61'];
+  base.expression = 'ex20';
+  base.background = 'bg59';
+
+  // Compact gemini_flux
+  const gemText = formatPromptBlocksCore(buildPromptBlocksCore(base, DEFAULT_CONFIG), 'gemini_flux');
+  assert.ok(gemText.includes('first-person POV, close viewer interaction'));
+  const gemLint = evaluatePromptLintCore(base, DEFAULT_CONFIG, gemText, gemText.split(/\s+/).length);
+  assert.equal(gemLint.warnings.some(w => w.includes('脱カメラ目線')), false);
+
+  // Detailed gemini_flux
+  const det = { ...base, promptDensity: 'detailed' };
+  const detText = formatPromptBlocksCore(buildPromptBlocksCore(det, DEFAULT_CONFIG), 'gemini_flux');
+  assert.ok(detText.includes('immersive first-person POV perspective'));
+
+  // SDXL
+  const sdxl = { ...base, modelDialect: 'sdxl_nai' };
+  const sdxlText = formatPromptBlocksCore(buildPromptBlocksCore(sdxl, DEFAULT_CONFIG), 'sdxl_nai');
+  assert.ok(sdxlText.includes('pov, close viewer interaction, looking at viewer'));
+
+  // Midjourney & GPT Image
+  const mjText = formatPromptBlocksCore(buildPromptBlocksCore({ ...base, modelDialect: 'midjourney' }, DEFAULT_CONFIG), 'midjourney');
+  assert.ok(mjText.includes('first-person POV, close viewer interaction'));
+  const gptText = formatPromptBlocksCore(buildPromptBlocksCore({ ...base, modelDialect: 'gpt_image' }, DEFAULT_CONFIG), 'gpt_image');
+  assert.ok(gptText.includes('Composition: first-person POV, close viewer interaction'));
+
+  // talk mode also suppresses candidGaze warning
+  const talkState = { ...base, viewerDistance: 'talk', composition: ['cp3', 'cp5'], pose: ['ps11'] };
+  const talkText = formatPromptBlocksCore(buildPromptBlocksCore(talkState, DEFAULT_CONFIG), 'gemini_flux');
+  const talkLint = evaluatePromptLintCore(talkState, DEFAULT_CONFIG, talkText, talkText.split(/\s+/).length);
+  assert.equal(talkLint.warnings.some(w => w.includes('脱カメラ目線')), false);
+
+  // Japanese recipe includes mode label
+  assert.ok(buildJapaneseRecipeCore(base, DEFAULT_CONFIG).includes('距離感:主観視点 POV'));
+
+  // Patch prompt pose builder includes viewerDistance cue
+  const patch = buildPatchPromptDataCore(base, DEFAULT_CONFIG, ['pose'], '');
+  assert.ok(patch && patch.changeText.includes('first-person POV, close viewer interaction'));
+
+  // ACTION_STATE_KEYS reset clears viewerDistance
+  assert.ok(ACTION_STATE_KEYS.includes('viewerDistance'));
+  resetStateKeys(base, ACTION_STATE_KEYS);
+  assert.equal(base.viewerDistance, '');
 });

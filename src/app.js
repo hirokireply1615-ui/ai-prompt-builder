@@ -1,4 +1,4 @@
-// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.60)
+// Thin application orchestrator wiring pure domain modules and src/ui/* views (ver2.61)
 import {
   CHAR_STATE_KEYS,
   ACTION_STATE_KEYS,
@@ -169,6 +169,7 @@ function renderAll({ forceChips = false } = {}) {
   chipsView.updateStyleEffectGuide();
   chipsView.updateLightingEffectGuide();
   chipsView.updateProvisionalBar();
+  chipsView.renderViewerDistanceUI();
   chipsView.renderActingCombos();
   chipsView.renderCustomSheetExpressionUI();
 

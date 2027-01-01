@@ -7,8 +7,14 @@ import {
 } from '../modules/compatibility.js';
 import { isDnaAxisLocked } from '../modules/styleDna.js';
 import { findLabelFromConfig } from '../modules/promptBuilder.js';
-import { buildSelectionGuideMessage, buildActingComboGuideMessage } from '../modules/guideCompanion.js';
+import { buildSelectionGuideMessage, buildActingComboGuideMessage, buildViewerDistanceGuideMessage } from '../modules/guideCompanion.js';
 import { ACTING_COMBOS, EXPRESSION_SHEET_SETS } from '../modules/actingDirector.js';
+import {
+  VIEWER_DISTANCE_MODES,
+  getViewerDistanceMode,
+  applyViewerDistanceModeCore,
+  shouldDetachViewerDistance
+} from '../modules/viewerDistance.js';
 import { escapeHtml } from './domUtils.js';
 
 export const CHIP_GROUP_SPECS = [
@@ -54,14 +60,20 @@ export const CHIP_GROUP_SPECS = [
   { containerId: 'chips-eyelash-color', catKey: 'eyelashColor', stateKey: 'eyelashColor', activeColorClass: 'bg-amber-600 border-amber-600 text-white', radio: true },
   { containerId: 'chips-eyebrow-shape', catKey: 'eyebrowShape', stateKey: 'eyebrowShape', activeColorClass: 'bg-amber-600 border-amber-600 text-white', radio: true },
   { containerId: 'chips-mouth-makeup', catKey: 'mouthMakeup', stateKey: 'mouthMakeup', activeColorClass: 'bg-amber-600 border-amber-600 text-white' },
-  { containerId: 'chips-expression', catKey: 'expression', stateKey: 'expression', activeColorClass: 'bg-rose-600 border-rose-600 text-white', radio: true, tile: true, limit: 8 },
+  {
+    containerId: 'chips-expression', catKey: 'expression', stateKey: 'expression', activeColorClass: 'bg-rose-600 border-rose-600 text-white', radio: true, tile: true,
+    subGroups: [
+      { label: '基本・感情表現', limit: 8, ids: ['ex2', 'ex3', 'ex1', 'ex4', 'ex15', 'ex13', 'ex5', 'ex7', 'ex6', 'ex8', 'ex9', 'ex10', 'ex11', 'ex12', 'ex14', 'ex16', 'ex17', 'ex18', 'ex_ext1', 'ex_ext2'] },
+      { label: '💕 ロマンティック・親密', limit: 6, ids: ['ex19', 'ex20', 'ex21', 'ex22', 'ex23', 'ex24'] }
+    ]
+  },
   { containerId: 'chips-manga-marks', catKey: 'mangaMarks', stateKey: 'mangaMarks', activeColorClass: 'bg-rose-600 border-rose-600 text-white', tile: true },
   {
     containerId: 'chips-pose', catKey: 'pose', stateKey: 'pose', activeColorClass: 'bg-rose-600 border-rose-600 text-white', tile: true, genreKey: 'pose',
     subGroups: [
-      { label: '① 基本体勢（立ち・座り・移動 / 排他）', limit: 8, ids: ['ps32', 'ps5', 'ps43', 'ps44', 'ps45', 'ps46', 'ps33', 'ps20', 'ps17', 'ps30', 'ps31', 'ps10', 'ps47', 'ps9', 'ps37', 'ps42', 'ps_ext2'] },
-      { label: '② 手・腕の仕草（重ねがけOK）', limit: 8, ids: ['ps2', 'ps1', 'ps3', 'ps4', 'ps13', 'ps11', 'ps34', 'ps29', 'ps48', 'ps49', 'ps50', 'ps51', 'ps52', 'ps28', 'ps18', 'ps23', 'ps24', 'ps12', 'ps25', 'ps26', 'ps27', 'ps6', 'ps7', 'ps8', 'ps35', 'ps19', 'ps21', 'ps22', 'ps36', 'ps15'] },
-      { label: '③ 身体の向き・ニュアンス（重ねがけOK）', limit: 6, ids: ['ps53', 'ps54', 'ps14', 'ps_ext1', 'ps16'] }
+      { label: '① 基本体勢（立ち・座り・移動 / 排他）', limit: 8, ids: ['ps32', 'ps5', 'ps43', 'ps44', 'ps45', 'ps46', 'ps33', 'ps20', 'ps17', 'ps30', 'ps31', 'ps10', 'ps47', 'ps9', 'ps37', 'ps42', 'ps_ext2', 'ps60', 'ps62'] },
+      { label: '② 手・腕の仕草（重ねがけOK）', limit: 8, ids: ['ps2', 'ps1', 'ps3', 'ps4', 'ps13', 'ps11', 'ps34', 'ps29', 'ps48', 'ps49', 'ps50', 'ps51', 'ps52', 'ps28', 'ps18', 'ps23', 'ps24', 'ps12', 'ps25', 'ps26', 'ps27', 'ps6', 'ps7', 'ps8', 'ps35', 'ps19', 'ps21', 'ps22', 'ps36', 'ps15', 'ps55', 'ps56', 'ps57', 'ps58', 'ps59'] },
+      { label: '③ 身体の向き・ニュアンス（重ねがけOK）', limit: 6, ids: ['ps53', 'ps54', 'ps14', 'ps_ext1', 'ps16', 'ps61'] }
     ]
   },
   { containerId: 'chips-outfit', catKey: 'outfit', stateKey: 'outfit', activeColorClass: 'bg-rose-600 border-rose-600 text-white', radio: true, tile: true, limit: 7, genreKey: 'outfit' },
@@ -273,6 +285,9 @@ export function createChipsView(ctx) {
     if (autoUnlockedWhiteBg) {
       ctx.showToast('「白背景固定」を解除し、選択した背景・光を反映しました');
     }
+    if (appState.viewerDistance && shouldDetachViewerDistance(appState)) {
+      appState.viewerDistance = '';
+    }
     appState.manualEdited = false;
     ctx.renderAll();
     if (wasAdded) {
@@ -295,6 +310,7 @@ export function createChipsView(ctx) {
     container.innerHTML = '';
     const useRadio = Boolean(spec.radio && !cat.multi);
     const useTile = Boolean(spec.tile);
+    const hasSubGroups = Array.isArray(spec.subGroups) && spec.subGroups.length > 0;
     const limit = spec.limit || 0;
     const genreFilter = spec.genreKey ? (activeGenres[spec.genreKey] || 'all') : 'all';
 
@@ -307,7 +323,7 @@ export function createChipsView(ctx) {
     if (useRadio) {
       const noneSelected = !appState[stateKey];
       const noneLabel = document.createElement('label');
-      if (useTile) {
+      if (useTile && !hasSubGroups) {
         noneLabel.className = `relative flex flex-col items-center justify-center text-center gap-1 p-2 rounded-xl text-[11px] font-medium border cursor-pointer transition-all select-none min-h-[68px] ${
           noneSelected
             ? 'bg-slate-700 border-slate-700 text-white shadow-sm'
@@ -326,6 +342,9 @@ export function createChipsView(ctx) {
         ctx.pushHistory();
         const st = getState();
         st[stateKey] = '';
+        if (st.viewerDistance && shouldDetachViewerDistance(st)) {
+          st.viewerDistance = '';
+        }
         st.manualEdited = false;
         ctx.renderAll();
       });
@@ -348,7 +367,7 @@ export function createChipsView(ctx) {
     const isExpanded = expandedChipGroups.has(containerId);
     let renderedList = filteredVisible;
     let hiddenCount = 0;
-    if (!spec.subGroups && limit > 0 && !isExpanded && filteredVisible.length > limit) {
+    if (!spec.subGroups && genreFilter === 'all' && limit > 0 && !isExpanded && filteredVisible.length > limit) {
       const kept = [];
       filteredVisible.forEach((entry, idx) => {
         if (idx < limit || entry.isSelected) kept.push(entry);
@@ -544,9 +563,158 @@ export function createChipsView(ctx) {
     linework: '線', shadingBoundary: '塗り境界', proportion: '頭身',
     finishing: '仕上げ', lighting: '照明', foreground: '手前ボケ',
     expression: '表情', pose: 'ポーズ', gaze: '視線',
-    composition: '構図', motionCue: '動き', mangaMarks: '漫符', candidGaze: '目線外し'
+    composition: '構図', negativeSpace: '余白', viewerDistance: '距離感',
+    motionCue: '動き', mangaMarks: '漫符', candidGaze: '目線外し'
   };
-  const ACTING_PROV_KEYS = new Set(['expression', 'pose', 'gaze', 'composition', 'motionCue', 'mangaMarks', 'candidGaze']);
+  const ACTING_PROV_KEYS = new Set(['expression', 'pose', 'gaze', 'composition', 'negativeSpace', 'viewerDistance', 'motionCue', 'mangaMarks', 'candidGaze']);
+
+  const VD_CARD_ACTIVE = {
+    story: 'text-left p-2.5 rounded-xl border-2 border-blue-600 bg-blue-600 text-white shadow-sm transition-all',
+    talk: 'text-left p-2.5 rounded-xl border-2 border-rose-600 bg-rose-600 text-white shadow-sm transition-all',
+    pov: 'text-left p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-600 text-white shadow-sm transition-all'
+  };
+  const VD_CARD_INACTIVE = 'text-left p-2.5 rounded-xl border border-indigo-200/80 bg-white text-slate-800 hover:bg-indigo-50/70 hover:border-indigo-300 transition-all';
+  const VD_PILL_ACTIVE = {
+    story: 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-600 border border-blue-600 text-white shadow-sm transition-all',
+    talk: 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-600 border border-rose-600 text-white shadow-sm transition-all',
+    pov: 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 border border-indigo-600 text-white shadow-sm transition-all'
+  };
+  const VD_PILL_INACTIVE = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-indigo-200 text-indigo-900 hover:bg-indigo-100 transition-all';
+
+  function selectViewerDistanceMode(modeId) {
+    const appState = getState();
+    const nextModeId = (!modeId || appState.viewerDistance === modeId) ? '' : modeId;
+    ctx.pushHistory();
+    const res = applyViewerDistanceModeCore(appState, nextModeId);
+    ctx.setState(res.nextState);
+    ctx.renderAll();
+
+    const guideMsg = buildViewerDistanceGuideMessage(nextModeId);
+    if (guideMsg) {
+      ctx.setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
+    }
+
+    if (!nextModeId) {
+      ctx.showToast('距離感モードを解除しました（現在の視線・構図は保持）');
+      return;
+    }
+
+    const notes = [];
+    if (res.dnaCompLocked) notes.push('構図はJSON固定を維持');
+    if (res.removedConflictPoses.length > 0) {
+      notes.push(`視線と競合するポーズ${res.removedConflictPoses.length}件を外しました`);
+    }
+    if (res.appliedKeys.length > 0) {
+      notes.push(`${res.appliedKeys.map(k => PROVISIONAL_LABELS[k] || k).join('・')}を仮セット`);
+    }
+    const base = `${res.mode.label}に切り替えました（キャラ・衣装・背景は維持）`;
+    ctx.showToast(notes.length ? `${base}／${notes.join('・')}` : base);
+  }
+
+  function renderViewerDistanceUI() {
+    const appState = getState();
+    const config = getConfig();
+    const activeId = appState.viewerDistance || '';
+    const activeMode = getViewerDistanceMode(activeId);
+
+    const statusBadge = document.getElementById('viewer-distance-status-badge');
+    const clearBtn = document.getElementById('btn-clear-viewer-distance');
+    if (statusBadge) {
+      if (activeMode) {
+        statusBadge.textContent = `${activeMode.icon} ${activeMode.shortLabel} 適用中`;
+        statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white';
+      } else {
+        statusBadge.textContent = '未選択（手動）';
+        statusBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-700';
+      }
+    }
+    if (clearBtn) clearBtn.classList.toggle('hidden', !activeMode);
+
+    const cardsEl = document.getElementById('viewer-distance-cards');
+    if (cardsEl) {
+      cardsEl.innerHTML = '';
+      VIEWER_DISTANCE_MODES.forEach(mode => {
+        const isActive = mode.id === activeId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        btn.className = isActive ? (VD_CARD_ACTIVE[mode.id] || VD_CARD_INACTIVE) : VD_CARD_INACTIVE;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-xs font-bold leading-tight">${escapeHtml(mode.icon)} ${escapeHtml(mode.shortLabel)}</span>
+            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded ${isActive ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700'} shrink-0">${escapeHtml(isActive ? '選択中' : '切替')}</span>
+          </div>
+          <div class="text-[10px] mt-1 ${isActive ? 'text-white/90' : 'text-slate-500'}">${escapeHtml(mode.useCase)}</div>
+          <div class="text-[10px] mt-1 font-medium ${isActive ? 'text-white/95' : 'text-indigo-700'}">${escapeHtml(mode.summaryBadge)}</div>
+        `;
+        btn.addEventListener('click', () => selectViewerDistanceMode(mode.id));
+        cardsEl.appendChild(btn);
+      });
+    }
+
+    const pillsEl = document.getElementById('block2-viewer-distance-pills');
+    if (pillsEl) {
+      pillsEl.innerHTML = '';
+      VIEWER_DISTANCE_MODES.forEach(mode => {
+        const isActive = mode.id === activeId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = `${mode.label}：${mode.desc}`;
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        btn.className = isActive ? (VD_PILL_ACTIVE[mode.id] || VD_PILL_INACTIVE) : VD_PILL_INACTIVE;
+        btn.textContent = `${mode.icon} ${mode.shortLabel}`;
+        btn.addEventListener('click', () => selectViewerDistanceMode(mode.id));
+        pillsEl.appendChild(btn);
+      });
+    }
+
+    const quickPanel = document.getElementById('viewer-distance-quick-panel');
+    const quickSummary = document.getElementById('viewer-distance-quick-summary');
+    const quickGroups = document.getElementById('viewer-distance-quick-groups');
+    if (!quickPanel || !quickSummary || !quickGroups) return;
+
+    quickPanel.classList.toggle('hidden', !activeMode);
+    if (!activeMode) return;
+
+    const gazeLbl = appState.gaze ? findLabel('gaze', appState.gaze) : '未指定';
+    const compLbls = (appState.composition || []).map(id => findLabel('composition', id)).filter(Boolean);
+    const nsLbl = appState.negativeSpace ? findLabel('negativeSpace', appState.negativeSpace) : 'なし';
+    const candidTxt = appState.candidGaze ? '目線外しON' : '目線外しOFF';
+    quickSummary.textContent = `現在：${candidTxt} ／ 視線：${gazeLbl} ／ 構図：${compLbls.length ? compLbls.join('・') : '未指定'} ／ 余白：${nsLbl}`;
+
+    quickGroups.innerHTML = '';
+    activeMode.quickGroups.forEach(group => {
+      const cat = config.categories[group.catKey];
+      if (!cat) return;
+      const itemMap = new Map((cat.items || []).map(it => [it.id, it]));
+      const row = document.createElement('div');
+      row.className = 'flex flex-wrap items-center gap-1.5';
+      const lbl = document.createElement('span');
+      lbl.className = 'text-[10px] font-bold text-indigo-800 shrink-0 mr-0.5';
+      lbl.textContent = `${group.label}:`;
+      row.appendChild(lbl);
+
+      group.ids.forEach(id => {
+        const item = itemMap.get(id);
+        if (!item || (item.extendedOnly && !appState.extendedMode)) return;
+        const val = appState[group.stateKey];
+        const isSel = cat.multi ? (Array.isArray(val) && val.includes(id)) : (val === id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = item.desc || item.tag || '';
+        btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+        btn.className = isSel
+          ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-600 border border-indigo-600 text-white shadow-sm transition-all'
+          : 'px-2 py-0.5 rounded-md text-[10px] font-medium bg-white border border-indigo-200 text-slate-700 hover:bg-indigo-100 transition-all';
+        btn.textContent = `${isSel ? '✓ ' : ''}${item.label}`;
+        btn.addEventListener('click', () => {
+          applyCategorySelection(group.catKey, group.stateKey, item, !cat.multi);
+        });
+        row.appendChild(btn);
+      });
+      quickGroups.appendChild(row);
+    });
+  }
 
   function updateProvisionalBar() {
     const appState = getState();
@@ -600,6 +768,11 @@ export function createChipsView(ctx) {
       btn.textContent = `${combo.icon} ${combo.label}`;
       btn.addEventListener('click', () => {
         const applied = applyStandardSet(combo.updates, combo.label);
+        const st = getState();
+        if (st.viewerDistance && shouldDetachViewerDistance(st)) {
+          st.viewerDistance = '';
+          ctx.renderAll();
+        }
         if (applied > 0) {
           const guideMsg = buildActingComboGuideMessage(combo);
           if (guideMsg) ctx.setGuideMood(guideMsg.mood, guideMsg.text, guideMsg.label);
@@ -857,6 +1030,8 @@ export function createChipsView(ctx) {
         ['composition', appState.composition], ['lens', appState.lens],
         ['negativeSpace', appState.negativeSpace], ['aspectRatio', appState.aspectRatio]
       ]);
+      const vdMode = getViewerDistanceMode(appState.viewerDistance);
+      if (vdMode) b2.unshift(`距離感:${vdMode.shortLabel}`);
       if (isDnaAxisLocked(appState.styleDna, 'composition')) b2.unshift('JSON固定中');
       setBlockSummaryText(2, b2, appState.compExtra?.trim() ? 1 : 0);
     }
@@ -878,6 +1053,8 @@ export function createChipsView(ctx) {
       ['heldItem', appState.heldItem], ['gaze', appState.gaze],
       ['motionCue', appState.motionCue]
     ]);
+    const vdModeB4 = getViewerDistanceMode(appState.viewerDistance);
+    if (vdModeB4) b4.unshift(`距離感:${vdModeB4.shortLabel}`);
     setBlockSummaryText(4, b4, appState.actionExtra?.trim() ? 1 : 0);
 
     if (appState.whiteBg) {
@@ -1061,6 +1238,11 @@ export function createChipsView(ctx) {
       ctx.showToast('仮セットを元の状態に戻しました');
     };
 
+    const btnClearVd = document.getElementById('btn-clear-viewer-distance');
+    if (btnClearVd) {
+      btnClearVd.addEventListener('click', () => selectViewerDistanceMode(''));
+    }
+
     const btnConfirmProv = document.getElementById('btn-confirm-provisional');
     if (btnConfirmProv) btnConfirmProv.addEventListener('click', confirmProvisional);
     const btnClearProv = document.getElementById('btn-clear-provisional');
@@ -1147,6 +1329,7 @@ export function createChipsView(ctx) {
     applyCategorySelection,
     renderChangedCategories,
     updateProvisionalBar,
+    renderViewerDistanceUI,
     renderActingCombos,
     renderCustomSheetExpressionUI,
     updateStyleEffectGuide,

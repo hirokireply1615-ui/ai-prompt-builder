@@ -10,6 +10,7 @@ import { HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, HANDS_FREE_PROPS } fro
 import { createBlankAppState, buildPresetAppState, sanitizeSvgMarkup } from '../src/modules/storage.js';
 import { SDXL_TAG_OVERRIDES, COMPACT_TAG_OVERRIDES } from '../src/modules/sdxlTagMap.js';
 import { ACTING_COMBOS, EXPRESSION_SHEET_SETS, BATCH_EXPR_SETS } from '../src/modules/actingDirector.js';
+import { VIEWER_DISTANCE_MODES, applyViewerDistanceModeCore } from '../src/modules/viewerDistance.js';
 import { buildPromptBlocksCore, formatPromptBlocksCore, evaluatePromptLintCore } from '../src/modules/promptBuilder.js';
 import { LUCIDE_ICON_PATHS } from '../src/ui/icons.js';
 
@@ -20,17 +21,17 @@ function readAllUiSources() {
   return ['src/app.js', ...uiFiles].map(path => ({ path, code: fs.readFileSync(path, 'utf8') }));
 }
 
-test('DEFAULT_CONFIG has valid version, 56 categories, 707 items, and zero duplicate IDs', () => {
+test('DEFAULT_CONFIG has valid version, 56 categories, 731 items, and zero duplicate IDs', () => {
   assert.match(APP_VERSION, /^ver\d+\.\d+$/);
   const cats = Object.entries(DEFAULT_CONFIG.categories);
   assert.equal(cats.length, 56);
   const allIds = cats.flatMap(([, c]) => (c.items || []).map(i => i.id));
-  assert.equal(allIds.length, 707);
+  assert.equal(allIds.length, 731);
   const dupIds = allIds.filter((id, idx) => allIds.indexOf(id) !== idx);
   assert.deepEqual(dupIds, []);
 });
 
-test('all 707 catalog items pass extended Lint NG and all SVGs pass sanitizeSvgMarkup', () => {
+test('all 731 catalog items pass extended Lint NG and all SVGs pass sanitizeSvgMarkup', () => {
   let svgCount = 0;
   for (const [catKey, cat] of Object.entries(DEFAULT_CONFIG.categories)) {
     for (const item of cat.items || []) {
@@ -44,7 +45,7 @@ test('all 707 catalog items pass extended Lint NG and all SVGs pass sanitizeSvgM
       }
     }
   }
-  assert.ok(svgCount >= 360, `expected >= 360 SVGs, got ${svgCount}`);
+  assert.ok(svgCount >= 384, `expected >= 384 SVGs, got ${svgCount}`);
 });
 
 test('STANDARD_STYLE_MAP covers all 21 styles and COLOR_HEX_MAP covers all 11 palettes', () => {
@@ -56,9 +57,9 @@ test('STANDARD_STYLE_MAP covers all 21 styles and COLOR_HEX_MAP covers all 11 pa
   }
 });
 
-test('all 16 presets have clean top-level schema, zero conflicts, and zero lint warnings in compact mode', () => {
+test('all 18 presets have clean top-level schema, zero conflicts, and zero lint warnings in compact mode', () => {
   const allowedKeys = new Set(['step', 'title', 'desc', 'state']);
-  assert.equal(DEFAULT_CONFIG.presets.length, 16);
+  assert.equal(DEFAULT_CONFIG.presets.length, 18);
   DEFAULT_CONFIG.presets.forEach((p, idx) => {
     const extraKeys = Object.keys(p).filter(k => !allowedKeys.has(k));
     assert.deepEqual(extraKeys, [], `preset[${idx}] has misplaced top-level keys: ${extraKeys.join(', ')}`);
@@ -73,7 +74,7 @@ test('all 16 presets have clean top-level schema, zero conflicts, and zero lint 
   });
 });
 
-test('outfitColor (22), heldItem (34 categorized), and background (50 incl. everyday modern) are valid', () => {
+test('outfitColor (22), heldItem (34 categorized), and background (60 incl. everyday modern & romantic) are valid', () => {
   const oc = DEFAULT_CONFIG.categories.outfitColor.items;
   assert.equal(oc.length, 22);
   for (const item of oc) {
@@ -91,12 +92,20 @@ test('outfitColor (22), heldItem (34 categorized), and background (50 incl. ever
   }
 
   const bgs = DEFAULT_CONFIG.categories.background.items;
-  assert.equal(bgs.length, 50);
+  assert.equal(bgs.length, 60);
   for (let n = 39; n <= 50; n++) {
     const bg = bgs.find(b => b.id === `bg${n}`);
     assert.ok(bg, `missing bg${n}`);
     assert.equal(bg.genre, 'modern', `bg${n} should have genre modern`);
     assert.ok(bg.svg && bg.svg.startsWith('<svg') && bg.svg.endsWith('</svg>'), `bad svg on bg${n}`);
+    assert.ok(!LINT_NG.test(bg.tag), `lint NG in bg${n}: ${bg.tag}`);
+  }
+  for (let n = 51; n <= 60; n++) {
+    const bg = bgs.find(b => b.id === `bg${n}`);
+    assert.ok(bg, `missing bg${n}`);
+    assert.equal(bg.genre, 'romantic', `bg${n} should have genre romantic`);
+    assert.ok(bg.svg && bg.svg.startsWith('<svg') && bg.svg.endsWith('</svg>'), `bad svg on bg${n}`);
+    assert.ok(bg.desc && bg.desc.trim().length > 0, `missing desc on bg${n}`);
     assert.ok(!LINT_NG.test(bg.tag), `lint NG in bg${n}: ${bg.tag}`);
   }
 });
@@ -279,14 +288,23 @@ test('index.html contains all top-docked guide bar IDs, undo/redo IDs, and ver2.
     'btn-clear-batch-expr',
     'batch-expr-chips',
     'btn-copy-batch-expr-all',
-    'batch-expr-copy-list'
+    'batch-expr-copy-list',
+    'viewer-distance-bar',
+    'viewer-distance-status-badge',
+    'btn-clear-viewer-distance',
+    'viewer-distance-cards',
+    'viewer-distance-quick-panel',
+    'viewer-distance-quick-summary',
+    'viewer-distance-quick-groups',
+    'block2-viewer-distance-bar',
+    'block2-viewer-distance-pills'
   ];
   for (const id of required) {
     assert.ok(html.includes(`id="${id}"`), `missing required ID #${id}`);
   }
 });
 
-test('all 14 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
+test('all 15 domain modules exist under src/modules/ and all 12 UI modules exist under src/ui/', () => {
   const expectedModules = [
     'actingDirector.js',
     'colorHarmony.js',
@@ -301,7 +319,8 @@ test('all 14 domain modules exist under src/modules/ and all 12 UI modules exist
     'searchHelper.js',
     'specCardExporter.js',
     'storage.js',
-    'styleDna.js'
+    'styleDna.js',
+    'viewerDistance.js'
   ].sort();
   const actualModules = fs.readdirSync('src/modules').filter(f => f.endsWith('.js')).sort();
   assert.deepEqual(actualModules, expectedModules);
@@ -336,7 +355,7 @@ test('SDXL_TAG_OVERRIDES and COMPACT_TAG_OVERRIDES reference valid catalog IDs a
     assert.ok(validIds.has(id), `COMPACT_TAG_OVERRIDES has unknown id: ${id}`);
     assert.ok(!LINT_NG.test(tag), `COMPACT_TAG_OVERRIDES lint NG on ${id}: ${tag}`);
   }
-  assert.ok(Object.keys(SDXL_TAG_OVERRIDES).length >= 250);
+  assert.ok(Object.keys(SDXL_TAG_OVERRIDES).length >= 274);
 });
 
 test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS reference valid item IDs', () => {
@@ -360,9 +379,9 @@ test('HARMONY_SETS, MOOD_SCENE_PACKS, HAND_BUSY_POSES, and HANDS_FREE_PROPS refe
   for (const id of HANDS_FREE_PROPS) assert.ok(hasId('heldItem', id), `invalid HANDS_FREE_PROPS ${id}`);
 });
 
-test('ver2.60: all 52 poses have SVGs and SDXL overrides, exclusiveGroups valid, and actingDirector combos are conflict- and lint-clean', () => {
+test('ver2.61: all 60 poses & 26 expressions have SVGs and SDXL overrides, exclusiveGroups valid, and actingDirector combos are conflict- and lint-clean', () => {
   const poseCat = DEFAULT_CONFIG.categories.pose;
-  assert.equal(poseCat.items.length, 52);
+  assert.equal(poseCat.items.length, 60);
   const poseIdSet = new Set(poseCat.items.map(i => i.id));
   for (const retired of ['ps38', 'ps39', 'ps40', 'ps41']) {
     assert.ok(!poseIdSet.has(retired), `retired pose ${retired} should not exist`);
@@ -370,6 +389,16 @@ test('ver2.60: all 52 poses have SVGs and SDXL overrides, exclusiveGroups valid,
   for (const p of poseCat.items) {
     assert.ok(p.svg && sanitizeSvgMarkup(p.svg), `missing/invalid svg on pose ${p.id}`);
     assert.ok(SDXL_TAG_OVERRIDES[p.id], `missing SDXL_TAG_OVERRIDES on pose ${p.id}`);
+  }
+  const exprCat = DEFAULT_CONFIG.categories.expression;
+  assert.equal(exprCat.items.length, 26);
+  for (const ex of exprCat.items) {
+    assert.ok(ex.svg && sanitizeSvgMarkup(ex.svg), `missing/invalid svg on expression ${ex.id}`);
+    assert.ok(SDXL_TAG_OVERRIDES[ex.id], `missing SDXL_TAG_OVERRIDES on expression ${ex.id}`);
+  }
+  for (let n = 19; n <= 24; n++) {
+    const ex = exprCat.items.find(i => i.id === `ex${n}`);
+    assert.ok(ex && ex.desc && ex.desc.trim().length > 0, `missing romantic expression ex${n} or desc`);
   }
   for (const catKey of ['mangaMarks', 'motionCue']) {
     for (const it of DEFAULT_CONFIG.categories[catKey].items) {
@@ -384,7 +413,7 @@ test('ver2.60: all 52 poses have SVGs and SDXL overrides, exclusiveGroups valid,
   const hasId = (catKey, id) =>
     (DEFAULT_CONFIG.categories[catKey]?.items || []).some(i => i.id === id);
 
-  assert.equal(ACTING_COMBOS.length, 8);
+  assert.equal(ACTING_COMBOS.length, 10);
   const exclSet = new Set(poseCat.exclusiveGroups[0]);
   for (const combo of ACTING_COMBOS) {
     assert.ok(GUIDE_MOOD_LABELS[combo.mood], `invalid mood on combo ${combo.id}`);
@@ -415,5 +444,36 @@ test('ver2.60: all 52 poses have SVGs and SDXL overrides, exclusiveGroups valid,
   }
   for (const [key, setObj] of Object.entries(BATCH_EXPR_SETS)) {
     for (const id of setObj.ids) assert.ok(hasId('expression', id), `BATCH_EXPR_SETS.${key}: invalid ${id}`);
+  }
+});
+
+test('ver2.61: VIEWER_DISTANCE_MODES quickGroups reference valid IDs and produce zero conflicts and zero lint warnings across all 4 dialects', () => {
+  assert.equal(VIEWER_DISTANCE_MODES.length, 3);
+  const hasId = (catKey, id) =>
+    (DEFAULT_CONFIG.categories[catKey]?.items || []).some(i => i.id === id);
+
+  for (const mode of VIEWER_DISTANCE_MODES) {
+    assert.ok(GUIDE_MOOD_LABELS[mode.mood], `invalid mood on viewerDistance ${mode.id}`);
+    for (const cue of Object.values(mode.promptCue)) {
+      assert.ok(!LINT_NG.test(cue), `lint NG in viewerDistance ${mode.id} cue: ${cue}`);
+    }
+    for (const grp of mode.quickGroups) {
+      for (const id of grp.ids) {
+        assert.ok(hasId(grp.catKey, id), `viewerDistance ${mode.id}: invalid ${grp.catKey}:${id}`);
+      }
+    }
+
+    const base = createBlankAppState();
+    base.step = 3;
+    const { nextState } = applyViewerDistanceModeCore(base, mode.id);
+    assert.deepEqual(getActiveConflictsForState(nextState), [], `viewerDistance ${mode.id} conflict`);
+
+    for (const dialect of ['gemini_flux', 'sdxl_nai', 'midjourney', 'gpt_image']) {
+      const st = { ...nextState, modelDialect: dialect };
+      const text = formatPromptBlocksCore(buildPromptBlocksCore(st, DEFAULT_CONFIG), dialect);
+      const wc = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const lint = evaluatePromptLintCore(st, DEFAULT_CONFIG, text, wc);
+      assert.deepEqual(lint.warnings, [], `viewerDistance ${mode.id} (${dialect}) lint warnings: ${lint.warnings.join('; ')}`);
+    }
   }
 });

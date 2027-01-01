@@ -65,6 +65,22 @@ export const ACTING_COMBOS = [
     desc: 'ダッチアングル×冷や汗×大慌ての4コマ風リアクション',
     mood: 'shocked',
     updates: { expression: 'ex8', pose: ['ps42'], gaze: '', composition: ['cp1', 'cp8'], mangaMarks: ['mm2'], candidGaze: false }
+  },
+  {
+    id: 'romantic_umbrella',
+    icon: '☔',
+    label: '相合傘の誘い',
+    desc: '傘をそっと差し出して見上げる、雨の主観POVカット',
+    mood: 'shy',
+    updates: { viewerDistance: 'pov', expression: 'ex20', pose: ['ps55', 'ps61'], gaze: 'gz1', composition: ['cp3', 'cp13'], candidGaze: false }
+  },
+  {
+    id: 'romantic_twilight',
+    icon: '🌹',
+    label: '黄昏の恋心',
+    desc: '手すりにもたれて胸に手を当て、目線を外す映画スチル風',
+    mood: 'wink',
+    updates: { viewerDistance: 'story', expression: 'ex19', pose: ['ps62', 'ps57'], gaze: 'gz4', composition: ['cp2', 'cp5'], motionCue: ['mc1'], candidGaze: true }
   }
 ];
 
@@ -72,14 +88,16 @@ export const EXPRESSION_SHEET_SETS = {
   standard6: { label: '基本6種', ids: ['ex1', 'ex2', 'ex3', 'ex5', 'ex9', 'ex8'] },
   cool6: { label: 'クール6種', ids: ['ex10', 'ex2', 'ex4', 'ex5', 'ex9', 'ex13'] },
   cute6: { label: '元気・ツンデレ6種', ids: ['ex3', 'ex11', 'ex15', 'ex16', 'ex17', 'ex7'] },
-  drama6: { label: '感情ドラマ6種', ids: ['ex2', 'ex6', 'ex12', 'ex8', 'ex9', 'ex5'] }
+  drama6: { label: '感情ドラマ6種', ids: ['ex2', 'ex6', 'ex12', 'ex8', 'ex9', 'ex5'] },
+  romantic6: { label: 'ロマンティック6種', ids: ['ex19', 'ex20', 'ex21', 'ex22', 'ex23', 'ex24'] }
 };
 
 export const BATCH_EXPR_SETS = {
   basic4: { label: '基本4種', ids: ['ex2', 'ex3', 'ex5', 'ex8'] },
   basic6: { label: '基本6種', ids: ['ex1', 'ex2', 'ex3', 'ex5', 'ex9', 'ex8'] },
   cool4: { label: 'クール4種', ids: ['ex10', 'ex4', 'ex5', 'ex9'] },
-  cute4: { label: '元気4種', ids: ['ex3', 'ex11', 'ex15', 'ex7'] }
+  cute4: { label: '元気4種', ids: ['ex3', 'ex11', 'ex15', 'ex7'] },
+  romantic4: { label: 'ロマンティック4種', ids: ['ex19', 'ex20', 'ex21', 'ex24'] }
 };
 
 function getExpressionItemMap(config) {

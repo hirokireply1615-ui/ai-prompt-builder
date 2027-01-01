@@ -17,6 +17,7 @@ import { getActiveConflictsForState } from '../modules/compatibility.js';
 import { isDnaAxisLocked } from '../modules/styleDna.js';
 import { buildToggleGuideMessage, buildDialectGuideMessage, buildDensityGuideMessage } from '../modules/guideCompanion.js';
 import { BATCH_EXPR_SETS, buildBatchExpressionPatchPromptsCore } from '../modules/actingDirector.js';
+import { shouldDetachViewerDistance } from '../modules/viewerDistance.js';
 import { escapeHtml } from './domUtils.js';
 
 export function createPreviewPanel(ctx) {
@@ -495,6 +496,9 @@ export function createPreviewPanel(ctx) {
           if (appState.provisionalKeys && appState.provisionalKeys.candidGaze) {
             delete appState.provisionalKeys.candidGaze;
             if (appState.provisionalPrev) delete appState.provisionalPrev.candidGaze;
+          }
+          if (appState.viewerDistance && shouldDetachViewerDistance(appState)) {
+            appState.viewerDistance = '';
           }
         }
         if (stateKey === 'syncExtractWithStep' && appState.syncExtractWithStep) {
